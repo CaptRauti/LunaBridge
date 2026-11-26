@@ -3,3 +3,5 @@ obj/
 *.user
 .vs/
 TestResults/
+*.hevc
+osc_capture.bin

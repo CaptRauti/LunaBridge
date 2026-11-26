@@ -11,15 +11,22 @@ own Wi-Fi adapter to talk to.
 
 ## The lever: station mode
 
-The camera can join an existing network (a router's WLAN, or a phone hotspot) as
-a **client** — this is a documented feature ("Add setup moves the Luna onto a
-router's Wi-Fi or this phone's hotspot (station mode)"). Consequences:
+> **Likely not available on the Luna.** OpenInstaCine's support page states the
+> Luna **"only connects over its own Wi-Fi: router and hotspot setups are not
+> supported"**. Cross-checked 2026-11: treat infrastructure/station mode as
+> **unconfirmed and probably absent**. If that holds, two Lunas cannot share one
+> network — each needs its own adapter (and its own AP at `192.168.42.1`), so
+> multi-device becomes "N adapters, N isolated AP links", not "N cameras on one
+> LAN". Re-verify against firmware before designing around it.
+
+The camera *can* reportedly join an existing network as a **client** on some
+Insta360 models (documented for OpenCine apps generally). If the Luna turns out to
+support it, the consequences would be:
 
 - The camera gets a **DHCP address on the infrastructure LAN** instead of being
-  the AP. No dedicated second Wi-Fi adapter is needed *per camera*.
-- Two (or N) cameras can coexist on one network, each with its own address.
-- The controller service reaches each camera over the normal LAN at its own
-  `IP:6666`.
+  the AP, so **no dedicated second adapter per camera** and multiple cameras can
+  coexist on one network.
+- The controller service reaches each camera at its own `IP:6666`.
 - Bluetooth LE is still **per camera** (identity + credentials + wake).
 
 ## Metal consequences for the service

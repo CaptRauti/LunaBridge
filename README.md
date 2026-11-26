@@ -49,8 +49,8 @@ carries a `192.168.42.0/24` route, so the main adapter keeps internet/LAN.
 | --- | --- | --- |
 | 0 | UCD2 codec, checksum, mock camera server, protocol tests | ✅ done |
 | 1 | BLE bootstrap (wake, P-256/AES-GCM handshake, Wi-Fi creds) | ⬜ needs camera |
-| 2 | Wi-Fi join on 2nd adapter + TCP session | ⬜ needs camera |
-| 3 | Live start, HEVC demux, verify against the real camera | ⬜ needs camera |
+| 2 | Wi-Fi join on 2nd adapter + TCP session | ✅ verified (real camera) |
+| 3 | Live start, HEVC demux, verify against the real camera | ✅ verified (real camera) |
 | 4 | Decode to frames, shared-memory ring | ⬜ |
 | 5 | DirectShow virtual camera filter | ⬜ |
 | 6 | Service packaging, config, reconnect, tray | ⬜ |
@@ -66,7 +66,7 @@ real Luna Ultra to verify against.
 
 ```bash
 dotnet build
-dotnet test          # 12 tests, incl. a real HEVC round trip verified with ffprobe
+dotnet test          # 17 tests, incl. a real HEVC round trip verified with ffprobe
 ```
 
 ## Run the mock camera (no hardware)
@@ -83,6 +83,8 @@ dotnet run --project src/LunaBridge.Mock.Cli -- --port 6666 --hevc tests/LunaBri
 src/LunaBridge.Core/      UCD2 codec, checksum, protobuf, Annex-B, protocol types
 src/LunaBridge.Mock/      fake Luna Ultra server (UCD2 + media streaming)
 src/LunaBridge.Mock.Cli/  runnable mock
+src/LunaBridge.Probe/     bring-up CLI: probe a real camera (TCP 6666, live capture)
+src/LunaBridge.Client/    WPF app (settings: adapter picker + BLE pairing flow)
 tests/LunaBridge.Core.Tests/
 docs/PROTOCOL-NOTES.md    verified protocol facts and sources
 ```
