@@ -1,0 +1,109 @@
+using System.Buffers.Binary;
+
+namespace LunaBridge.Core.Protocol;
+
+/// <summary>Command codes and helpers for UCD2 Message frames (type 0x04).</summary>
+public static class LunaCommands
+{
+    public const ushort StartLive = 1;      // cmd 1: enable live preview
+    public const ushort StopLive = 2;       // cmd 2
+    public const ushort SetOptions = 7;     // cmd 7
+    public const ushort GetOptions = 8;     // cmd 8
+    public const ushort CaptureStatus = 15; // cmd 15
+    public const ushort AuthCheck = 39;     // cmd 39
+    public const ushort WakeGimbal = 118;   // cmd 118 {1:5} - wakes folded gimbal before live
+    public const ushort ResponseOk = 200;   // response code 200 (binary, not HTTP)
+
+    /// <summary>Request-flag bit set by the request builder (messageId OR 0x80000000).</summary>
+    public const uint RequestFlag = 0x80000000u;
+    public const uint MessageIdMask = 0x3FFFFFFFu;
+
+    /// <summary>
+    /// The exact captured live-start protobuf body (official app, fw 1.1.15):
+    ///   10 01 20 80 f7 02 38 2b 50 0e 60 01
+    /// Decodes to fields 2=1, 4=48000, 7=43, 10=14, 12=1.
+    /// </summary>
+    public static byte[] LiveStartBody() =>
+        new byte[] { 0x10, 0x01, 0x20, 0x80, 0xf7, 0x02, 0x38, 0x2b, 0x50, 0x0e, 0x60, 0x01 };
+
+    /// <summary>Build a type-4 Message frame body: 9-byte inner header + protobuf payload.</summary>
+    public static byte[] BuildMessageBody(ushort code, uint messageId, ReadOnlySpan<byte> protobuf, bool request = true)
+    {
+        var body = new byte[Ucd2Frame.InnerHeaderLength + protobuf.Length];
+        Span<byte> s = body;
+        BinaryPrimitives.WriteUInt16LittleEndian(s.Slice(0, 2), code);
+        s[2] = 0x02; // content type = protobuf
+        uint id = request ? (messageId | RequestFlag) : messageId;
+        BinaryPrimitives.WriteUInt32LittleEndian(s.Slice(3, 4), id);
+        // s[7..8] reserved zero
+        protobuf.CopyTo(s.Slice(Ucd2Frame.InnerHeaderLength));
+        return body;
+    }
+}
+
+/// <summary>A decoded type-4 command/response message.</summary>
+public sealed class LunaMessage
+{
+    public ushort Code { get; init; }
+    public uint RawMessageId { get; init; }
+    public uint MessageId => RawMessageId & LunaCommands.MessageIdMask;
+    public bool IsRequest => (RawMessageId & LunaCommands.RequestFlag) != 0;
+    public byte[] Payload { get; init; } = Array.Empty<byte>();
+    public bool IsOk => Code == LunaCommands.ResponseOk;
+
+    public static bool TryParse(Ucd2Frame frame, out LunaMessage? message)
+    {
+        message = null;
+        if (frame.Type != Ucd2FrameType.Message) return false;
+        if (frame.Body.Length < Ucd2Frame.InnerHeaderLength) return false;
+        var b = frame.Body;
+        message = new LunaMessage
+        {
+            Code = BinaryPrimitives.ReadUInt16LittleEndian(b.AsSpan(0, 2)),
+            RawMessageId = BinaryPrimitives.ReadUInt32LittleEndian(b.AsSpan(3, 4)),
+            Payload = b.AsSpan(Ucd2Frame.InnerHeaderLength).ToArray(),
+        };
+        return true;
+    }
+}
+
+/// <summary>Media-frame subtypes seen on UCD2 type-1 frames.</summary>
+public static class LunaMediaSubtype
+{
+    public const byte Video = 0x20;      // HEVC Annex-B access unit
+    public const byte Imu = 0x30;        // u64 ms + 6 x f64 (accel g, gyro rad/s)
+    public const byte Shutter = 0x40;    // f64 seconds
+    public const byte DeepTrack = 0x85;  // protobuf {1:ms, 2:state, 4:{x,y,w,h}}
+}
+
+/// <summary>Per-packet type-1 media header: subtype:u8 | timestamp:u64le(ms) | data.</summary>
+public sealed class LunaMediaPayload
+{
+    public byte Subtype { get; init; }
+    public ulong TimestampMs { get; init; }
+    public byte[] Data { get; init; } = Array.Empty<byte>();
+
+    public static bool TryParse(Ucd2Frame frame, out LunaMediaPayload? payload)
+    {
+        payload = null;
+        if (frame.Type != Ucd2FrameType.Media) return false;
+        if (frame.Body.Length < Ucd2Frame.InnerHeaderLength) return false;
+        var b = frame.Body;
+        payload = new LunaMediaPayload
+        {
+            Subtype = b[0],
+            TimestampMs = BinaryPrimitives.ReadUInt64LittleEndian(b.AsSpan(1, 8)),
+            Data = b.AsSpan(Ucd2Frame.InnerHeaderLength).ToArray(),
+        };
+        return true;
+    }
+
+    public static byte[] BuildBody(byte subtype, ulong timestampMs, ReadOnlySpan<byte> data)
+    {
+        var body = new byte[Ucd2Frame.InnerHeaderLength + data.Length];
+        body[0] = subtype;
+        BinaryPrimitives.WriteUInt64LittleEndian(body.AsSpan(1, 8), timestampMs);
+        data.CopyTo(body.AsSpan(Ucd2Frame.InnerHeaderLength));
+        return body;
+    }
+}

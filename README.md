@@ -1,0 +1,97 @@
+# LunaBridge
+
+Turn an **Insta360 Luna Ultra** into a **Windows webcam** — over Wi-Fi, no phone in the loop.
+
+The camera's live preview is a reverse-engineered HEVC stream on the camera's own
+Wi-Fi AP (`192.168.42.1`, TCP `6666`, UCD2 framing). LunaBridge connects to that
+stream and republishes it as a **virtual camera** so OBS, Zoom, Teams, Chrome and
+ffmpeg see it as a normal capture device.
+
+> Independent project. Not affiliated with, endorsed by, or supported by Insta360
+> (Arashi Vision Inc.). "Insta360" and "Luna" are trademarks of Arashi Vision Inc.,
+> used here for identification only. No Insta360 SDK is used.
+
+## Why this is possible
+
+The protocol work is already public (see [Protocol notes](docs/PROTOCOL-NOTES.md)).
+The part we build is the **Windows side**: a background service that owns the
+camera link and a virtual-camera device that consumes it.
+
+## Architecture
+
+```
+[Luna Ultra] --BLE (BE80/81/82)--> [Controller service]   wake / pair / decrypt Wi-Fi credentials
+[Luna Ultra] --Wi-Fi AP 192.168.42.x--> [Controller service]  TCP 6666: UCD2 handshake + live
+                                          |
+                                UCD2 demux -> HEVC Annex-B access units
+                                          |
+                                decode (Media Foundation / GPU) -> NV12 frames
+                                          |
+                                shared-memory ring buffer  <----+
+                                                                 |
+[OBS / Zoom / Chrome] --enumerate--> [DirectShow filter DLL]  reads frames, presents a capture device
+```
+
+* **Controller service** — the producer. Owns the radio link, does the UCD2
+  handshake, demuxes type-1 media frames, decodes, writes frames to a shared
+  ring buffer.
+* **Virtual camera filter** — a thin DirectShow source filter registered with
+  `regsvr32`. It runs inside the consuming app's process and reads frames from
+  the ring buffer. This is the same model OBS Virtual Camera uses, and it is why
+  the camera shows up in every DirectShow consumer.
+
+**Networking:** a **dedicated second Wi-Fi adapter** joins the camera AP and
+carries a `192.168.42.0/24` route, so the main adapter keeps internet/LAN.
+
+## Status
+
+| Phase | Scope | State |
+| --- | --- | --- |
+| 0 | UCD2 codec, checksum, mock camera server, protocol tests | ✅ done |
+| 1 | BLE bootstrap (wake, P-256/AES-GCM handshake, Wi-Fi creds) | ⬜ needs camera |
+| 2 | Wi-Fi join on 2nd adapter + TCP session | ⬜ needs camera |
+| 3 | Live start, HEVC demux, verify against the real camera | ⬜ needs camera |
+| 4 | Decode to frames, shared-memory ring | ⬜ |
+| 5 | DirectShow virtual camera filter | ⬜ |
+| 6 | Service packaging, config, reconnect, tray | ⬜ |
+
+Phases 0 is hardware-independent and carries the protocol risk. Phases 1–3 need a
+real Luna Ultra to verify against.
+
+## Build & test
+
+```bash
+dotnet build
+dotnet test          # 12 tests, incl. a real HEVC round trip verified with ffprobe
+```
+
+## Run the mock camera (no hardware)
+
+```bash
+dotnet run --project src/LunaBridge.Mock.Cli -- --port 6666 --loop
+# feed a real elementary stream and split it into access units:
+dotnet run --project src/LunaBridge.Mock.Cli -- --port 6666 --hevc tests/LunaBridge.Core.Tests/TestData/preview.hevc
+```
+
+## Layout
+
+```
+src/LunaBridge.Core/      UCD2 codec, checksum, protobuf, Annex-B, protocol types
+src/LunaBridge.Mock/      fake Luna Ultra server (UCD2 + media streaming)
+src/LunaBridge.Mock.Cli/  runnable mock
+tests/LunaBridge.Core.Tests/
+docs/PROTOCOL-NOTES.md    verified protocol facts and sources
+```
+
+## Credits
+
+Protocol knowledge and public references:
+
+* [`diamondfsd/luna-ai-cut`](https://github.com/diamondfsd/luna-ai-cut) — BLE/TCP codec, P-256 + AES-GCM handshake (MIT).
+* [`erik-sutton95/OpenInstaCine`](https://github.com/erik-sutton95/OpenInstaCine) — protocol handbook, live-view and media documentation (Apache-2.0).
+* [`Ripwords/insta360-luna-ultra-desktop`](https://github.com/Ripwords/insta360-luna-ultra-desktop) — measured command IDs and captures.
+* [`iliakonnov/insta360-nas`](https://github.com/iliakonnov/insta360-nas) — community protobuf schema.
+
+## License
+
+Apache-2.0 (to be finalised).
