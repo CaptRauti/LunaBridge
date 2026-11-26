@@ -13,6 +13,7 @@ public static class LunaCommands
     public const ushort AuthCheck = 39;     // cmd 39
     public const ushort WakeGimbal = 118;   // cmd 118 {1:5} - wakes folded gimbal before live
     public const ushort ResponseOk = 200;   // response code 200 (binary, not HTTP)
+    public const ushort StreamInfo = 8234;  // notification after cmd 1: {2:w, 3:h, 4:rate, 5:1}
 
     /// <summary>Request-flag bit set by the request builder (messageId OR 0x80000000).</summary>
     public const uint RequestFlag = 0x80000000u;

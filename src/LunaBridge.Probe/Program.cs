@@ -3,6 +3,8 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using LunaBridge.Core.Protocol;
+using LunaBridge.Core.Video;
+using LunaBridge.Core.Imaging;
 
 // lunabridge-probe — talk to a real Luna Ultra over TCP 6666.
 //
@@ -15,6 +17,8 @@ int seconds = 15;
 string outFile = "preview.hevc";
 bool listenOnly = false;
 bool oscOnly = false;
+bool ringSnapshot = false;
+string ringName = FrameRing.DefaultName;
 
 for (int i = 0; i < args.Length; i++)
 {
@@ -26,10 +30,18 @@ for (int i = 0; i < args.Length; i++)
         case "--out": outFile = args[++i]; break;
         case "--listen": listenOnly = true; break;
         case "--osc": oscOnly = true; break;
+        case "--ring-snapshot": ringSnapshot = true; break;
+        case "--ring": ringName = args[++i]; break;
     }
 }
 
 Console.WriteLine($"lunabridge-probe -> {ip}:{port}  ({seconds}s, out={outFile})");
+
+if (ringSnapshot)
+{
+    await RingSnapshotAsync(ringName, outFile, seconds);
+    return;
+}
 
 if (oscOnly)
 {
@@ -174,6 +186,36 @@ static (bool ok, string output) Run(string file, string argLine)
         return (p.ExitCode == 0, o.Trim());
     }
     catch (Exception ex) { return (false, ex.Message); }
+}
+
+static async Task RingSnapshotAsync(string name, string outFile, int seconds)
+{
+    Console.WriteLine($"opening frame ring '{name}' ...");
+    using var ring = FrameRing.OpenWhenReady(name, TimeSpan.FromSeconds(Math.Max(5, seconds)));
+    Console.WriteLine($"ring '{name}': {ring.Width}x{ring.Height}, stride={ring.Stride}, " +
+                      $"{ring.Slots} slots, {ring.FrameBytes} bytes/frame");
+
+    var nv12 = new byte[ring.FrameBytes];
+    var rgb = new byte[ring.Width * ring.Height * 3];
+
+    // wait for the writer to publish at least one frame
+    var deadline = DateTime.UtcNow.AddSeconds(Math.Max(5, seconds));
+    long seq = 0, ts = 0;
+    while (DateTime.UtcNow < deadline)
+    {
+        if (ring.TryReadLatest(nv12, out ts, out seq)) break;
+        await Task.Delay(200);
+    }
+    if (seq == 0) { Console.WriteLine("no frame published yet — is the service running and the camera awake?"); return; }
+
+    Nv12.ToRgb24(nv12, ring.Width, ring.Height, ring.Stride, rgb);
+    PngWriter.WriteRgb24(outFile, ring.Width, ring.Height, rgb);
+    Console.WriteLine($"snapshot: seq={seq} ts={ts}ms -> {outFile}  ({new FileInfo(outFile).Length / 1024} KiB)");
+
+    // also report whether frames are still advancing
+    long before = ring.PublishedSeq;
+    await Task.Delay(2000);
+    Console.WriteLine($"ring advancing: {before} -> {ring.PublishedSeq} ({(ring.PublishedSeq - before) / 2.0:0.0} fps)");
 }
 
 static async Task OscProbeAsync(string ip)

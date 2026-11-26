@@ -4,8 +4,10 @@ Turn an **Insta360 Luna Ultra** into a **Windows webcam** — over Wi-Fi, no pho
 
 The camera's live preview is a reverse-engineered HEVC stream on the camera's own
 Wi-Fi AP (`192.168.42.1`, TCP `6666`, UCD2 framing). LunaBridge connects to that
-stream and republishes it as a **virtual camera** so OBS, Zoom, Teams, Chrome and
-ffmpeg see it as a normal capture device.
+stream and republishes it as a **virtual camera**. DirectShow consumers — OBS, the
+bundled ffmpeg, most Win32 capture apps — see it as a normal capture device. Apps
+that capture through **Media Foundation only** (Chrome, the Windows 11 Camera app)
+need the Media Foundation virtual-camera path instead; see [Status](#status).
 
 > Independent project. Not affiliated with, endorsed by, or supported by Insta360
 > (Arashi Vision Inc.). "Insta360" and "Luna" are trademarks of Arashi Vision Inc.,
@@ -51,8 +53,8 @@ carries a `192.168.42.0/24` route, so the main adapter keeps internet/LAN.
 | 1 | BLE bootstrap (wake, P-256/AES-GCM handshake, Wi-Fi creds) | ⬜ needs camera |
 | 2 | Wi-Fi join on 2nd adapter + TCP session | ✅ verified (real camera) |
 | 3 | Live start, HEVC demux, verify against the real camera | ✅ verified (real camera) |
-| 4 | Decode to frames, shared-memory ring | ⬜ |
-| 5 | DirectShow virtual camera filter | ⬜ |
+| 4 | Decode to frames, shared-memory ring | ✅ verified (mock, end-to-end) |
+| 5 | DirectShow virtual camera filter | ✅ verified (mock, ffmpeg capture) |
 | 6 | Service packaging, config, reconnect, tray | ⬜ |
 
 Phases 0 is hardware-independent and carries the protocol risk. Phases 1–3 need a
@@ -76,6 +78,35 @@ dotnet run --project src/LunaBridge.Mock.Cli -- --port 6666 --loop
 # feed a real elementary stream and split it into access units:
 dotnet run --project src/LunaBridge.Mock.Cli -- --port 6666 --hevc tests/LunaBridge.Core.Tests/TestData/preview.hevc
 ```
+
+## Run the virtual camera (no hardware)
+
+```bash
+# 1. mock camera: loop the HEVC fixture as UCD2 access units
+dotnet run --project src/LunaBridge.Mock.Cli -- --port 6666 --loop \
+    --hevc tests/LunaBridge.Core.Tests/TestData/preview.hevc
+
+# 2. producer: camera link -> HEVC demux -> decode -> NV12 shared-memory ring
+dotnet run --project src/LunaBridge.Service -- --ip 127.0.0.1 --seconds 0
+
+# 3. build + register the filter (per-user, no admin required)
+native/LunaBridge.VirtualCam/build.bat
+native/LunaBridge.VirtualCam/register-user.bat <path-to-ax printed by build>
+
+# 4. consume it
+ffmpeg -f dshow -list_options true -i "video=LunaBridge Virtual Camera"
+ffmpeg -f dshow -i "video=LunaBridge Virtual Camera" -frames:v 1 out.png
+```
+
+The filter reads the ring (`LunaBridgeFrames`) and repeats the newest frame at
+25 fps; with no producer running it delivers black rather than stalling the graph.
+Contract between the two sides: `[0..4096) header + slots × (stride × height × 3/2)`
+bytes, magic `'LBR1'` — `src/LunaBridge.Core/Video/FrameRing.cs` and the
+`RingHeader` struct in the filter must stay in sync.
+
+**Consumer matrix (what actually sees the device):** ffmpeg/DirectShow ✅ verified.
+Media Foundation-only consumers (Chrome, Windows 11 Camera) do not see a
+DirectShow-only filter — that is what the MF virtual-camera path is for.
 
 ## Layout
 

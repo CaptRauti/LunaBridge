@@ -5,3 +5,16 @@ obj/
 TestResults/
 *.hevc
 osc_capture.bin
+
+# native virtual-camera build output
+native/**/build/
+*.ax
+*.pdb
+# ad-hoc captures from manual camera tests
+cam_*.png
+ring_snapshot.png
+
+# local test captures
+preview.mp4
+# Microsoft DirectShow baseclasses (SDK sample source, kept local)
+native/baseclasses/
