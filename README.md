@@ -58,6 +58,10 @@ carries a `192.168.42.0/24` route, so the main adapter keeps internet/LAN.
 Phases 0 is hardware-independent and carries the protocol risk. Phases 1–3 need a
 real Luna Ultra to verify against.
 
+**Later (evaluation):** run the Luna as a **client in an infrastructure WLAN**
+(station mode) and support **multiple cameras** in one service — see
+[`docs/design/station-mode-multi-device.md`](docs/design/station-mode-multi-device.md).
+
 ## Build & test
 
 ```bash
