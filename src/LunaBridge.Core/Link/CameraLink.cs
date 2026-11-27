@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
 using LunaBridge.Core.Protocol;
@@ -8,10 +9,63 @@ public sealed class CameraLinkOptions
 {
     public string Host { get; init; } = "192.168.42.1";
     public int Port { get; init; } = 6666;
-    public bool SendAuthCheck { get; init; } = false; // cmd 39: no reply on the real camera
-    public bool WakeGimbal { get; init; } = true;      // cmd 118 {1:5}
+    /// <summary>
+    /// cmd 39 auth check. Mandatory on the real camera: without it the camera accepts cmd 1 but
+    /// only ever sends empty stream frames (0 video AUs) - measured 2026-11-26 twice. With it the
+    /// camera answers <c>code=8302</c> and video flows at ~750-800 KB/s. The old note "no reply on
+    /// the real camera" was wrong.
+    /// </summary>
+    public bool SendAuthCheck { get; init; } = true;
+    /// <summary>
+    /// cmd 118 {1:5}. Kept for the legacy path only: cmd 118 is **not** a gimbal command
+    /// (it is <c>SET_ACCESS_CAMERA_FILE_STATE</c> in the APK) and is not needed to stream.
+    /// The old claim that skipping it keeps the camera's own display usable is **wrong** —
+    /// measured 2026-11-27: a running stream blacks the device preview out regardless, and the
+    /// official app cannot show both either. Use <see cref="SendGimbalBackCenter"/> (cmd 226)
+    /// to home the head instead.
+    /// </summary>
+    public bool WakeGimbal { get; init; } = false;
     public TimeSpan ConnectTimeout { get; init; } = TimeSpan.FromSeconds(8);
     public TimeSpan ReconnectDelay { get; init; } = TimeSpan.FromSeconds(2);
+    /// <summary>
+    /// The camera drops a client that sends nothing for ~30 s - measured twice at exactly
+    /// 30019 ms, even while video was flowing, so "the stream keeps the session alive" is
+    /// wrong: the watchdog counts client-&gt;camera traffic only. The app feeds the same
+    /// watchdog; nothing command-specific is needed, any message resets it (118, 39, 1 and
+    /// 129 all survived past 30 s at an 8 s interval). TimeSpan.Zero disables it.
+    /// </summary>
+    public TimeSpan KeepAliveInterval { get; init; } = TimeSpan.FromSeconds(10);
+    /// <summary>Read-only GET used as the heartbeat: traffic, but no state change.</summary>
+    public ushort KeepAliveCommand { get; init; } = LunaCommands.PreviewModeGet;
+    /// <summary>
+    /// Send cmd 226 <c>BACK_CENTER</c> when the live feed is (re)started. On by default: the user
+    /// wants "start the stream" to mean "gimbal to its start pose + feed running". The camera's own
+    /// display goes dark with a running stream anyway (measured; the official app does the same),
+    /// so homing the head no longer costs the preview button.
+    /// </summary>
+    public bool SendGimbalBackCenter { get; init; } = true;
+    /// <summary>
+    /// Codes sent in order, <see cref="StartStepDelayMs"/> apart, right after connect. The default
+    /// reproduces the known-good handshake [39 auth, 226 gimbal start pose, 1 start-live]. Override
+    /// it to drive the app's full camera-live pipeline step by step, e.g. [39, 221 prepare, 137
+    /// camera-live, 1] or to isolate a single command ([221] alone, [137] alone). cmd 1 sends
+    /// LiveStartBody(); cmd 226 sends GimbalBackCenterBody(); cmd 118 sends the legacy wake body;
+    /// every other code sends an empty body. Empty list = nothing on connect.
+    /// </summary>
+    public IReadOnlyList<ushort> StartSequence { get; init; } =
+        new ushort[] { LunaCommands.AuthCheck, LunaCommands.StartLive };
+
+    /// <summary>
+    /// Delay between the camera announcing a running stream (notification 8234) and the gimbal
+    /// start-pose command (226 BACK_CENTER). The head only accepts the command once the live
+    /// pipeline is up: sent earlier it is ACKed (<c>code=200</c>) but does not move.
+    /// </summary>
+    public int GimbalHomeDelayMs { get; init; } = 700;
+    /// <summary>Gap between two <see cref="StartSequence"/> steps (ms).</summary>
+    public int StartStepDelayMs { get; init; } = 400;
+    /// <summary>Stop live (cmd 2) before closing the socket, the way the app leaves a session.</summary>
+    public bool StopLiveOnExit { get; init; } = true;
+    public TimeSpan ExitTimeout { get; init; } = TimeSpan.FromSeconds(2);
 }
 
 public sealed record VideoAccessUnit(byte[] Data, long TimestampMs);
@@ -24,8 +78,14 @@ public sealed record VideoAccessUnit(byte[] Data, long TimestampMs);
 public sealed class CameraLink : IAsyncDisposable
 {
     private readonly CameraLinkOptions _opt;
+    private readonly SemaphoreSlim _writeLock = new(1, 1);
     private TcpClient? _client;
     private NetworkStream? _stream;
+    private byte _seq;
+    private uint _nextId = 100; // handshake uses 1..3, control sends start above
+    private int _liveStopped;   // cmd 2 is sent at most once per session
+    private int _liveHold;      // 1 = leave live off so the camera keeps its own preview
+    private int _gimbalHomed;   // 1 once the gimbal start pose was sent for the current live run
 
     public CameraLink(CameraLinkOptions? opt = null) => _opt = opt ?? new();
 
@@ -36,9 +96,21 @@ public sealed class CameraLink : IAsyncDisposable
     public long VideoAusReceived { get; private set; }
     public long BytesReceived { get; private set; }
 
+    /// <summary>Commands sent to the camera that are still waiting for their reply (UI: "busy").</summary>
+    public int PendingReplies => _pending.Count;
+
     public event Action<VideoAccessUnit>? VideoFrame;
     public event Action<int, int, int>? StreamGeometry; // width, height, fps
     public event Action<string>? Log;
+
+    /// <summary>
+    /// Every inbound type-4 message: the camera's notifications (8234 geometry, 8302 gimbal state)
+    /// and the <c>code=200</c> replies. The control channel and the UI subscribe here.
+    /// </summary>
+    public event Action<LunaMessage>? Message;
+
+    /// <summary>Replies we are waiting for, keyed by message id (the camera echoes it on <c>code=200</c>).</summary>
+    private readonly ConcurrentDictionary<uint, TaskCompletionSource<byte[]>> _pending = new();
 
     public async Task RunAsync(CancellationToken ct)
     {
@@ -53,14 +125,17 @@ public sealed class CameraLink : IAsyncDisposable
             catch (Exception ex)
             {
                 Log?.Invoke($"link error: {ex.Message}");
-            }
-            finally
-            {
                 IsConnected = false;
-                DisposeClient();
+                DisposeClient();     // hard failure: the socket is gone anyway
             }
 
-            if (ct.IsCancellationRequested) break;
+            if (ct.IsCancellationRequested)
+            {
+                // Shutdown on request: keep the socket open so the exit command can still go
+                // out. Tearing it down here is what silently skipped cmd 2 and parked the head.
+                Log?.Invoke("run cancelled - socket kept open for the exit command");
+                break;
+            }
             Log?.Invoke($"reconnecting in {_opt.ReconnectDelay.TotalSeconds:0.#}s ...");
             try { await Task.Delay(_opt.ReconnectDelay, ct); } catch { break; }
         }
@@ -76,6 +151,7 @@ public sealed class CameraLink : IAsyncDisposable
         _client = client;
         _stream = client.GetStream();
         IsConnected = true;
+        Interlocked.Exchange(ref _liveStopped, 0); // new session: cmd 2 is allowed again
         Log?.Invoke($"connected to {_opt.Host}:{_opt.Port}");
     }
 
@@ -83,18 +159,30 @@ public sealed class CameraLink : IAsyncDisposable
     {
         var parser = new Ucd2StreamParser();
         var buf = new byte[64 * 1024];
-        byte seq = 0;
-        var writeLock = new SemaphoreSlim(1, 1);
 
-        async Task SendAsync(ushort code, uint id, byte[] payload)
+        // The camera closes a session that sends nothing for ~30 s (measured: 30019 ms, twice,
+        // with video flowing both times). Feed the watchdog with read-only chatter - this runs
+        // in every mode, including while live is held, or the session dies under the app's feet.
+        _ = Task.Run(async () =>
         {
-            var body = LunaCommands.BuildMessageBody(code, id, payload, request: true);
-            var frame = Ucd2Codec.Encode(Ucd2FrameType.Message, seq++, body);
-            await writeLock.WaitAsync(ct);
-            try { await _stream!.WriteAsync(frame, ct); await _stream!.FlushAsync(ct); }
-            finally { writeLock.Release(); }
-            Log?.Invoke($"-> cmd {code}");
-        }
+            var every = _opt.KeepAliveInterval;
+            if (every <= TimeSpan.Zero) return;
+            int sent = 0;
+            try
+            {
+                while (!ct.IsCancellationRequested)
+                {
+                    await Task.Delay(every, ct);
+                    if (!IsConnected) continue;
+                    if (await TrySendAsync(_opt.KeepAliveCommand, Array.Empty<byte>(),
+                                           TimeSpan.FromSeconds(3), quiet: true))
+                        sent++;
+                }
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception ex) { Log?.Invoke($"keepalive stopped: {ex.Message}"); }
+            if (sent > 0) Log?.Invoke($"keepalive ended after {sent} heartbeat(s)");
+        }, ct);
 
         // handshake: give the camera a moment, then wake + start live
         _ = Task.Run(async () =>
@@ -102,9 +190,28 @@ public sealed class CameraLink : IAsyncDisposable
             try
             {
                 await Task.Delay(600, ct);
-                if (_opt.SendAuthCheck) await SendAsync(LunaCommands.AuthCheck, 1, Array.Empty<byte>());
-                if (_opt.WakeGimbal) { await SendAsync(LunaCommands.WakeGimbal, 2, new byte[] { 0x08, 0x05 }); await Task.Delay(400, ct); }
-                await SendAsync(LunaCommands.StartLive, 3, LunaCommands.LiveStartBody());
+                if (Volatile.Read(ref _liveHold) != 0)
+                {
+                    // Released: stay connected but keep our hands off the pipeline, or the
+                    // camera blacks its own preview out again on the next reconnect.
+                    Log?.Invoke("live held - the camera keeps its own preview");
+                    return;
+                }
+                if (_opt.StartSequence.Count > 0)
+                {
+                    uint id = 1;
+                    for (int i = 0; i < _opt.StartSequence.Count; i++)
+                    {
+                        var code = _opt.StartSequence[i];
+                        var payload = code == LunaCommands.StartLive ? LunaCommands.LiveStartBody()
+                                    : code == LunaCommands.GimbalControl ? LunaCommands.GimbalBackCenterBody()
+                                    : code == LunaCommands.WakeGimbal ? WakeGimbalBody()
+                                    : Array.Empty<byte>();
+                        await SendAsync(code, id++, payload, ct);
+                        if (i < _opt.StartSequence.Count - 1)
+                            await Task.Delay(_opt.StartStepDelayMs, ct);
+                    }
+                }
             }
             catch (Exception ex) { Log?.Invoke($"handshake error: {ex.Message}"); }
         }, ct);
@@ -136,8 +243,219 @@ public sealed class CameraLink : IAsyncDisposable
         }
     }
 
+    // ---- control commands (usable from outside the pump) -------------------
+
+    private static byte[] WakeGimbalBody() => new byte[] { 0x08, 0x05 };
+
+    private async Task SendAsync(ushort code, uint id, byte[] payload, CancellationToken ct, bool quiet = false)
+    {
+        var body = LunaCommands.BuildMessageBody(code, id, payload, request: true);
+        var frame = Ucd2Codec.Encode(Ucd2FrameType.Message, _seq++, body);
+        await _writeLock.WaitAsync(ct);
+        try
+        {
+            var stream = _stream ?? throw new IOException("not connected");
+            await stream.WriteAsync(frame, ct);
+            await stream.FlushAsync(ct);
+        }
+        finally { _writeLock.Release(); }
+        if (!quiet) Log?.Invoke($"-> cmd {code}");
+    }
+
+    /// <summary>Best-effort command send; false when not connected or on I/O error.</summary>
+    public async Task<bool> TrySendAsync(ushort code, byte[] payload, TimeSpan timeout, bool quiet = false)
+    {
+        if (!IsConnected) return false;
+        using var cts = new CancellationTokenSource(timeout);
+        try
+        {
+            await SendAsync(code, Interlocked.Increment(ref _nextId), payload, cts.Token, quiet);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Log?.Invoke($"cmd {code} failed: {ex.Message}");
+            return false;
+        }
+    }
+
+    /// <summary>cmd 2 - tell the camera live is over (mirrors the app leaving the shooting view).</summary>
+    public Task<bool> StopLiveAsync(TimeSpan? timeout = null)
+        => TrySendAsync(LunaCommands.StopLive, Array.Empty<byte>(), timeout ?? _opt.ExitTimeout);
+
+    /// <summary>
+    /// Ends the session politely: cmd 2 (stop live) while the socket is still open.
+    /// Deliberately NOT gated on <see cref="IsConnected"/> - cancelling the run token must
+    /// not be able to skip this, which is exactly how the camera ends up parked.
+    /// Idempotent: one session sends it at most once.
+    /// </summary>
+    public async Task StopLiveOnExitAsync(TimeSpan? timeout = null)
+    {
+        if (!_opt.StopLiveOnExit) { Log?.Invoke("exit: StopLiveOnExit is disabled in options"); return; }
+        // TcpClient.Connected is unreliable - it flips to false after a cancelled read even
+        // though the socket is still usable. Gate on the objects we have, then let the write
+        // itself decide; otherwise the exit command is silently skipped and the camera parks.
+        if (_client is null || _stream is null)
+        {
+            Log?.Invoke("exit: no socket object to send cmd 2 on (never connected?)");
+            return;
+        }
+        if (Interlocked.Exchange(ref _liveStopped, 1) == 1)
+        {
+            Log?.Invoke("exit: cmd 2 already consumed for this session");
+            return;
+        }
+        using var cts = new CancellationTokenSource(timeout ?? _opt.ExitTimeout);
+        try
+        {
+            await SendAsync(LunaCommands.StopLive, Interlocked.Increment(ref _nextId),
+                Array.Empty<byte>(), cts.Token);
+        }
+        catch (Exception ex) { Log?.Invoke($"stop live on exit failed: {ex.Message}"); }
+    }
+
+    /// <summary>cmd 118 {1:5} - unfold the gimbal; the app sends this on entering live view.</summary>
+    public Task<bool> WakeGimbalAsync(TimeSpan? timeout = null)
+        => TrySendAsync(LunaCommands.WakeGimbal, WakeGimbalBody(), timeout ?? _opt.ExitTimeout);
+
+    /// <summary>cmd 226 {gimbal_action:2 = BACK_CENTER} - move the head to its start pose.</summary>
+    public Task<bool> GimbalBackCenterAsync(TimeSpan? timeout = null)
+        => TrySendAsync(LunaCommands.GimbalControl, LunaCommands.GimbalBackCenterBody(),
+            timeout ?? _opt.ExitTimeout);
+
+    /// <summary>True while we deliberately leave the live pipeline to the camera.</summary>
+    public bool LiveHeld => Volatile.Read(ref _liveHold) != 0;
+
+    /// <summary>
+    /// Hand the camera screen back: a connected app blacks it out (the device says so itself -
+    /// "App connected, will automatically close the preview to save power"), and cmd 2 is what
+    /// releases it. Sticky across reconnects until <see cref="AcquireLiveAsync"/>; unlike the
+    /// exit path it may be used repeatedly, so it does not go through the once-only guard.
+    /// </summary>
+    public async Task<bool> ReleaseForCameraPreviewAsync(TimeSpan? timeout = null)
+    {
+        Interlocked.Exchange(ref _liveHold, 1);
+        Interlocked.Exchange(ref _liveStopped, 1);   // the exit path must not repeat cmd 2
+        if (_client is null || _stream is null)
+        {
+            Log?.Invoke("live held (not connected - nothing to release)");
+            return false;
+        }
+        using var cts = new CancellationTokenSource(timeout ?? _opt.ExitTimeout);
+        try
+        {
+            await SendAsync(LunaCommands.StopLive, Interlocked.Increment(ref _nextId),
+                Array.Empty<byte>(), cts.Token);
+            Log?.Invoke("live released - the camera owns its preview again");
+            return true;
+        }
+        catch (Exception ex) { Log?.Invoke($"release failed: {ex.Message}"); return false; }
+    }
+
+    /// <summary>
+    /// Take the live pipeline back after a release (cmd 1). The gimbal wake (cmd 118 {1:5}) is no
+    /// longer sent unconditionally: it is unnecessary for the stream - the camera's own preview
+    /// button wakes the gimbal - and it blocks the camera's display. Only send it when the caller
+    /// explicitly asked for it via <see cref="CameraLinkOptions.WakeGimbal"/>.
+    /// </summary>
+    public async Task<bool> AcquireLiveAsync(TimeSpan? timeout = null)
+    {
+        Interlocked.Exchange(ref _liveHold, 0);
+        Interlocked.Exchange(ref _liveStopped, 0);
+        Interlocked.Exchange(ref _gimbalHomed, 0); // re-home the head on the next live start
+        var t = timeout ?? TimeSpan.FromSeconds(3);
+        if (_opt.WakeGimbal)
+        {
+            if (!await WakeGimbalAsync(t)) return false;
+            try { await Task.Delay(400); } catch { }
+        }
+        var ok = await TrySendAsync(LunaCommands.StartLive, LunaCommands.LiveStartBody(), t);
+        if (ok) Log?.Invoke("live acquired again");
+        return ok;
+    }
+
+    /// <summary>
+    /// Last-resort recovery: wake the gimbal (cmd 118 {1:5}) and start live again. Only useful when
+    /// the gimbal is physically folded and the camera refuses to stream at all - note that this is
+    /// the very command that blocks the camera's own display, so it is no longer part of the normal
+    /// live start (that is <see cref="AcquireLiveAsync"/>, which works without it).
+    /// </summary>
+    public async Task<bool> RestartLiveAsync(TimeSpan? timeout = null)
+    {
+        var t = timeout ?? TimeSpan.FromSeconds(3);
+        // Re-home the head on its start pose (cmd 226 BACK_CENTER). cmd 118 is not a gimbal command
+        // (SET_ACCESS_CAMERA_FILE_STATE) and is only kept as the fallback when back-center is off.
+        var home = _opt.SendGimbalBackCenter ? GimbalBackCenterAsync(t) : WakeGimbalAsync(t);
+        if (!await home) return false;
+        try { await Task.Delay(400); } catch { }
+        return await TrySendAsync(LunaCommands.StartLive, LunaCommands.LiveStartBody(), t);
+    }
+
+    /// <summary>
+    /// cmd 226 <see cref="GimbalAction.SetAngle"/> - absolute roll/pitch/yaw in degrees, handle-relative.
+    /// Moves an AWAKE head only (a sleeping head ignores it - measured 2026-11-27), and the proof is a
+    /// <see cref="GetGimbalAngleAsync"/> read-back, never the <c>code=200</c>.
+    /// </summary>
+    public Task<bool> SetGimbalAngleAsync(double roll, double pitch, double yaw, TimeSpan? timeout = null)
+        => TrySendAsync(LunaCommands.GimbalControl, LunaGimbal.SetAngleBody(roll, pitch, yaw),
+            timeout ?? _opt.ExitTimeout);
+
+    /// <summary>
+    /// cmd 226 <see cref="GimbalAction.GetAngle"/> with a real reply wait: returns the angle from the
+    /// camera's <c>code=200</c> body (<c>GimbalControlResp</c>), or null when it times out or is
+    /// unparsable. This read-back is what counts as evidence that the head moved.
+    /// </summary>
+    public async Task<GimbalAngle?> GetGimbalAngleAsync(TimeSpan? timeout = null)
+    {
+        var t = timeout ?? _opt.ExitTimeout;
+        if (!IsConnected || _stream is null) return null;
+
+        uint id = Interlocked.Increment(ref _nextId);
+        var tcs = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _pending[id] = tcs;
+        try
+        {
+            using var sendCts = new CancellationTokenSource(t);
+            await SendAsync(LunaCommands.GimbalControl, id, LunaGimbal.GetAngleBody(), sendCts.Token);
+            using var waitCts = new CancellationTokenSource(t);
+            var payload = await tcs.Task.WaitAsync(waitCts.Token);
+            return LunaGimbal.TryParseAngle(payload, out var angle) ? angle : null;
+        }
+        catch (OperationCanceledException)
+        {
+            Log?.Invoke($"GET_ANGLE: no reply within {t.TotalSeconds:0.#}s");
+            return null;
+        }
+        catch (Exception ex)
+        {
+            Log?.Invoke($"GET_ANGLE failed: {ex.Message}");
+            return null;
+        }
+        finally { _pending.TryRemove(id, out _); }
+    }
+
+    /// <summary>
+    /// The wake ladder measured on 2026-11-27: cmd 248 <c>{1:1}</c> (REQUEST_WAKEUP) then cmd 118
+    /// <c>{1:5}</c>, after which the camera's own <c>8302</c> flips field 5 (sleep) <c>1 -&gt; 0</c> and
+    /// <c>SET_ANGLE</c> is honoured. The wake is slow - allow ~10-20 s before judging the picture, and
+    /// treat <c>8302</c> as the observation, not as proof of which command did it.
+    /// </summary>
+    public async Task<bool> WakeHeadAsync(TimeSpan? timeout = null)
+    {
+        var t = timeout ?? _opt.ExitTimeout;
+        var a = await TrySendAsync(LunaCommands.RequestWakeup, LunaGimbal.RequestWakeupBody(), t);
+        try { await Task.Delay(200); } catch { }
+        var b = await TrySendAsync(LunaCommands.WakeGimbal, LunaGimbal.WakeBody(), t);
+        return a && b;
+    }
+
     private void HandleMessage(LunaMessage m)
     {
+        // Resolve a pending request/response wait first (the camera echoes our message id),
+        // then let subscribers see everything - the UI needs 8234 and 8302 as well.
+        if (_pending.TryRemove(m.MessageId, out var pending)) pending.TrySetResult(m.Payload);
+        Message?.Invoke(m);
+
         if (m.Code == LunaCommands.StreamInfo) // notification 8234
         {
             var w = ProtoVarint.GetField(m.Payload, 2);
@@ -148,11 +466,25 @@ public sealed class CameraLink : IAsyncDisposable
                 StreamWidth = (int)w.Value; StreamHeight = (int)h.Value; StreamFps = (int)(f ?? 0);
                 Log?.Invoke($"stream geometry: {StreamWidth}x{StreamHeight} @ {StreamFps}");
                 StreamGeometry?.Invoke(StreamWidth, StreamHeight, StreamFps);
+
+                // The live pipeline is up now - this is the first moment the gimbal accepts a
+                // command. Home the head on its start pose (cmd 226 BACK_CENTER), once per live run.
+                if (_opt.SendGimbalBackCenter && Interlocked.Exchange(ref _gimbalHomed, 1) == 0)
+                {
+                    _ = Task.Run(async () =>
+                    {
+                        try { await Task.Delay(_opt.GimbalHomeDelayMs); } catch { }
+                        try { await GimbalBackCenterAsync(); } catch { }
+                    });
+                }
             }
         }
         else
         {
-            Log?.Invoke($"<- msg code={m.Code} id=0x{m.RawMessageId:X8} len={m.Payload.Length}");
+            Log?.Invoke($"<- msg code={m.Code} id=0x{m.RawMessageId:X8} len={m.Payload.Length}" +
+                        (m.Payload.Length > 0
+                            ? $" body={Convert.ToHexString(m.Payload.AsSpan(0, Math.Min(m.Payload.Length, 64)))}"
+                            : ""));
         }
     }
 
@@ -165,7 +497,9 @@ public sealed class CameraLink : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        // Leave the camera in a defined state: live off, gimbal left where it is.
+        // We deliberately do NOT send 118 {1:1} - that folds the head down again.
+        try { await StopLiveOnExitAsync(); } catch { }
         DisposeClient();
-        await Task.CompletedTask;
     }
 }

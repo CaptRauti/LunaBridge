@@ -10,15 +10,29 @@ public sealed class LunaBridgeSettings
     public string? WifiAdapterId { get; set; }
     public string? WifiAdapterName { get; set; }
 
-    /// <summary>BLE name the camera advertises (Luna Ultra + serial suffix).</summary>
-    public string CameraBleName { get; set; } = "Luna Ultra";
+    /// <summary>The model-name placeholder older builds stored as <see cref="CameraBleName"/>.</summary>
+    public const string DefaultBleNamePlaceholder = "Luna Ultra";
+
+    /// <summary>
+    /// BLE name filter for the camera. The Luna Ultra advertises only the tail of
+    /// its serial (e.g. "9SVKRS"), not the model name, so the default is empty:
+    /// the scan then takes the strongest BE80 device and the session verifies it
+    /// against the camera's own device info.
+    /// </summary>
+    public string CameraBleName { get; set; } = string.Empty;
 
     /// <summary>Camera AP SSID used as the Wi-Fi fallback.</summary>
     public string CameraSsid { get; set; } = "Insta360 Luna Ultra.OSC";
 
+    /// <summary>Camera address once the PC has joined its WLAN (fixed by the camera firmware).</summary>
+    public string CameraHost { get; set; } = "192.168.42.1";
+
     /// <summary>Name/serial of the paired camera, once pairing succeeded.</summary>
     public string? PairedCameraName { get; set; }
     public string? PairedCameraSerial { get; set; }
+
+    /// <summary>AP password read from the camera during pairing; needed to join the camera WLAN.</summary>
+    public string? CameraWifiPassword { get; set; }
 
     // Desired preview format — left null until the real camera is probed.
     public int? PreferredWidth { get; set; }
