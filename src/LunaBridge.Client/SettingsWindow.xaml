@@ -41,7 +41,8 @@
                 </Grid.RowDefinitions>
 
                 <TextBlock Grid.Row="0" Grid.Column="0" Text="BLE-Name:" VerticalAlignment="Center" Margin="0,0,0,6"/>
-                <TextBox Grid.Row="0" Grid.Column="1" x:Name="BleNameBox" Margin="0,0,0,6"/>
+                <TextBox Grid.Row="0" Grid.Column="1" x:Name="BleNameBox" Margin="0,0,0,6"
+                         ToolTip="Anzeigename aus dem BLE-Scan. Die Luna Ultra meldet nur das Seriennummern-Ende, z. B. 9SVKRS. Leer lassen = stärkstes Gerät mit Dienst BE80; die Kamera wird über ihre Geräteinfo geprüft."/>
 
                 <TextBlock Grid.Row="1" Grid.Column="0" Text="Kamera-SSID:" VerticalAlignment="Center" Margin="0,0,0,6"/>
                 <TextBox Grid.Row="1" Grid.Column="1" x:Name="SsidBox" Margin="0,0,0,6"/>
@@ -50,11 +51,13 @@
                     <Button x:Name="PairButton" Content="Pairing starten" Padding="12,4" Click="Pair_Click"/>
                     <Button x:Name="CancelPairButton" Content="Abbrechen" Padding="12,4" Margin="8,0,0,0"
                             IsEnabled="False" Click="CancelPair_Click"/>
+                    <CheckBox x:Name="SimulateCheck" Content="Simulation (ohne Kamera)" Margin="12,0,0,0"
+                              VerticalAlignment="Center"/>
                     <TextBlock x:Name="PairStatusText" VerticalAlignment="Center" Margin="12,0,0,0" FontWeight="SemiBold"/>
                 </StackPanel>
 
                 <TextBlock Grid.Row="3" Grid.Column="1" Foreground="#666" TextWrapping="Wrap" Margin="0,6,0,0"
-                           Text="Erstverbindung: die Kamera fragt die Freigabe am eigenen Display ab — bitte dort bestätigen."/>
+                           Text="Erstverbindung: die Kamera fragt die Freigabe am eigenen Display ab — bitte dort bestätigen. Der BLE-Name ist optional: die Kamera meldet nur das Ende ihrer Seriennummer (z. B. 9SVKRS); ohne Eintrag wird das stärkste BE80-Gerät genommen und anhand der Geräteinfo geprüft."/>
             </Grid>
         </GroupBox>
 

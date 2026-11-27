@@ -25,6 +25,9 @@ public sealed record PairedCamera(string Name, string? SerialNumber, string? Wif
 public interface IPairingService
 {
     IAsyncEnumerable<PairingProgress> PairAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>The camera from the last successful run; null while unpaired.</summary>
+    PairedCamera? PairedCamera { get; }
 }
 
 /// <summary>

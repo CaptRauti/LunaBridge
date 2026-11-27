@@ -7,8 +7,38 @@ namespace LunaBridge.Core.Protocol;
 public static class ProtoVarint
 {
     public static void WriteTag(List<byte> output, int field)
+        => WriteTag(output, field, 0);
+
+    /// <summary>Tag for a field with an explicit wire type (0=varint, 2=length-delimited, 5=fixed32).</summary>
+    public static void WriteTag(List<byte> output, int field, int wireType)
     {
-        WriteValue(output, (ulong)(field << 3)); // wire type 0
+        WriteValue(output, (ulong)((field << 3) | wireType));
+    }
+
+    /// <summary>Field with a 32-bit float value (wire type 5). .NET is little-endian on every platform we run.</summary>
+    public static void WriteFloatField(List<byte> output, int field, float value)
+    {
+        WriteTag(output, field, 5);
+        output.AddRange(BitConverter.GetBytes(value));
+    }
+
+    public static bool TryReadFloatAt(ReadOnlySpan<byte> data, ref int pos, out float value)
+    {
+        value = 0;
+        if (pos + 4 > data.Length) return false;
+        value = BitConverter.ToSingle(data.Slice(pos, 4));
+        pos += 4;
+        return true;
+    }
+
+    /// <summary>Read one tag; the caller decides what to do with the wire type.</summary>
+    public static bool TryReadTag(ReadOnlySpan<byte> data, ref int pos, out int field, out int wireType)
+    {
+        field = 0; wireType = 0;
+        if (!TryReadValue(data, ref pos, out var tag)) return false;
+        field = (int)(tag >> 3);
+        wireType = (int)(tag & 7);
+        return true;
     }
 
     public static void WriteValue(List<byte> output, ulong value)

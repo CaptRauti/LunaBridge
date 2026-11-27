@@ -18,8 +18,16 @@ public sealed class MockCameraServer : IAsyncDisposable
     private TcpClient? _client;
     private NetworkStream? _stream;
     private byte _seq;
+    private readonly List<ushort> _codes = new();
 
     public int Port { get; }
+
+    /// <summary>Control command codes the client sent, in order (test diagnostics).</summary>
+    public IReadOnlyList<ushort> ReceivedCodes { get { lock (_codes) return _codes.ToArray(); } }
+    public int CountOf(ushort code) { lock (_codes) return _codes.Count(c => c == code); }
+
+    /// <summary>True when cmd 118 arrived with body {1:1} - the app's "fold the head" signal.</summary>
+    public bool ReceivedGimbalFold { get; private set; }
     public int FrameIntervalMs { get; init; } = 40;
     public bool LoopStream { get; init; }
     public byte VideoSubtype { get; init; } = LunaMediaSubtype.Video;
@@ -69,6 +77,10 @@ public sealed class MockCameraServer : IAsyncDisposable
                 while (parser.TryRead(out var frame) && frame is not null)
                 {
                     if (!LunaMessage.TryParse(frame, out var msg) || msg is null) continue;
+                    lock (_codes) _codes.Add(msg.Code);
+                    if (msg.Code == LunaCommands.WakeGimbal && msg.Payload.Length == 2
+                        && msg.Payload[0] == 0x08 && msg.Payload[1] == 0x01)
+                        ReceivedGimbalFold = true;
                     // Reply 200 with the same message id (response flag cleared).
                     var body = LunaCommands.BuildMessageBody(
                         LunaCommands.ResponseOk, msg.MessageId, ReadOnlySpan<byte>.Empty, request: false);
@@ -82,7 +94,12 @@ public sealed class MockCameraServer : IAsyncDisposable
         catch (OperationCanceledException) { }
         catch (IOException) { }
 
-        if (streaming is not null) await streaming;
+        if (streaming is not null)
+        {
+            try { await streaming; }
+            catch (IOException) { }
+            catch (ObjectDisposedException) { }
+        }
     }
 
     private async Task StreamVideoAsync(CancellationToken ct)
@@ -94,7 +111,9 @@ public sealed class MockCameraServer : IAsyncDisposable
             {
                 if (ct.IsCancellationRequested) return;
                 var body = LunaMediaPayload.BuildBody(VideoSubtype, ts, au);
-                SendFrame(Ucd2FrameType.Media, body);
+                try { SendFrame(Ucd2FrameType.Media, body); }
+                catch (IOException) { return; }              // client went away
+                catch (ObjectDisposedException) { return; }
                 ts += (ulong)FrameIntervalMs;
                 try { await Task.Delay(FrameIntervalMs, ct); }
                 catch (OperationCanceledException) { return; }

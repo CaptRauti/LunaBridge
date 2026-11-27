@@ -1,31 +1,101 @@
+using System.Runtime.CompilerServices;
+using System.Runtime.ExceptionServices;
+using System.Threading.Channels;
 using LunaBridge.Core.Pairing;
 
 namespace LunaBridge.Client;
 
 /// <summary>
-/// Real BLE pairing/bootstrap against the Luna Ultra (service BE80/81/82).
-///
-/// NOT IMPLEMENTED YET — this is Phase 1 and needs the camera present. The
-/// sequence to port (from diamondfsd/luna-ai-cut, MIT):
-///   1. BluetoothLEAdvertisementWatcher filtered on service BE80;
-///      the short name ends in the camera serial suffix.
-///   2. GATT connect; subscribe notifications on BE82, write on BE81
-///      (ATT write-with-response, <= 206 bytes per write).
-///   3. UCD2 init handshake; P-256 key agreement; AES-GCM (scheme 3) unlock.
-///   4. Authorization check (cmd 39); the camera shows an approval prompt on its
-///      own display on first connect.
-///   5. Read the encrypted Wi-Fi credentials (SSID + password).
-///
-/// WinRT APIs (Windows.Devices.Bluetooth.*) are available because the client
-/// targets net8.0-windows10.0.19041.0.
+/// Real BLE pairing/bootstrap against the Luna Ultra (service BE80/81/82):
+/// scan, connect, P-256 + AES-GCM handshake, approval on the camera display and
+/// the encrypted Wi-Fi credential read.
 /// </summary>
+/// <remarks>
+/// The conversation itself is <see cref="LunaBleSession"/>; this class owns the
+/// WinRT transport, forwards the session's progress into the UI as an async
+/// sequence and keeps the result (camera name, Wi-Fi credentials) for the caller.
+/// </remarks>
 public sealed class BleLunaPairingService : IPairingService
 {
-    public async IAsyncEnumerable<PairingProgress> PairAsync(
-        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
+    private readonly string? _nameFilter;
+    private readonly TimeSpan _scanTimeout;
+    private readonly TimeSpan _approvalTimeout;
+
+    public BleLunaPairingService(string? nameFilter = null, TimeSpan? scanTimeout = null, TimeSpan? approvalTimeout = null)
     {
-        yield return new PairingProgress(PairingState.Failed,
-            "BLE-Pairing ist noch nicht implementiert (Phase 1, benötigt die Kamera).");
-        await Task.CompletedTask;
+        _nameFilter = nameFilter;
+        // The camera stops advertising while its display sleeps, so give the user
+        // time to wake it instead of failing after a few seconds.
+        _scanTimeout = scanTimeout ?? TimeSpan.FromSeconds(30);
+        // The camera shows its approval prompt on the touchscreen, so the user
+        // needs time to tap it — well above the protocol's 20 s default.
+        _approvalTimeout = approvalTimeout ?? TimeSpan.FromSeconds(90);
+    }
+
+    /// <summary>Set after a successful run; null while unpaired.</summary>
+    public PairedCamera? PairedCamera { get; private set; }
+
+    /// <summary>The credentials the camera handed over (SSID + AP password).</summary>
+    public LunaWifiCredentials? Credentials { get; private set; }
+
+    /// <summary>Receives the raw TX/RX frame trace; wire this to the UI log.</summary>
+    public Action<string>? Trace { get; set; }
+
+    public async IAsyncEnumerable<PairingProgress> PairAsync(
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        PairedCamera = null;
+        Credentials = null;
+
+        var progress = Channel.CreateUnbounded<PairingProgress>(
+            new UnboundedChannelOptions { SingleReader = true, SingleWriter = false });
+
+        await using var transport = new LunaWinRtBleTransport(_nameFilter, _scanTimeout, message => Trace?.Invoke(message));
+        await using var session = new LunaBleSession(transport)
+        {
+            AuthorizationTimeoutMs = (int)_approvalTimeout.TotalMilliseconds,
+        };
+        session.OnProgress = (state, message) => progress.Writer.TryWrite(new PairingProgress(state, message));
+
+        yield return new PairingProgress(PairingState.Scanning,
+            _nameFilter is null
+                ? "Suche BLE-Geräte (Dienst BE80) …"
+                : $"Suche BLE-Geräte (Dienst BE80, Name „{_nameFilter}“) …");
+
+        // The session drives scan → connect → handshake → approval → credential read.
+        var run = session.ReadWifiCredentialsAsync(cancellationToken);
+
+        Exception? failure = null;
+        LunaWifiCredentials? credentials = null;
+        try
+        {
+            credentials = await run;
+        }
+        catch (Exception ex)
+        {
+            failure = ex;
+        }
+
+        progress.Writer.TryComplete();
+        while (progress.Reader.TryRead(out var queued))
+        {
+            yield return queued;
+        }
+
+        if (failure is not null)
+        {
+            // Preserve the original stack and exception type (incl. cancellation).
+            ExceptionDispatchInfo.Capture(failure).Throw();
+        }
+
+        Credentials = credentials!;
+        PairedCamera = new PairedCamera(
+            session.DeviceModel ?? transport.DeviceName ?? "Luna Ultra",
+            SerialNumber: session.DeviceSerial,   // read from the camera's device info (option 15)
+            WifiSsid: credentials!.Ssid);
+
+        yield return new PairingProgress(PairingState.Paired,
+            $"Gekoppelt: {PairedCamera.Name} · S/N {PairedCamera.SerialNumber ?? "unbekannt"} · " +
+            $"WLAN „{credentials.Ssid}“ (Passwort gelesen, {credentials.Password.Length} Zeichen)");
     }
 }

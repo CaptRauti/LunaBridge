@@ -9,8 +9,8 @@ public partial class SettingsWindow : Window
 {
     public LunaBridgeSettings Settings { get; }
 
-    // Swapped to BleLunaPairingService once the BLE handshake is implemented.
-    private readonly IPairingService _pairing = new MockPairingService();
+    // Swapped in Pair_Click: real BLE service by default, mock when "Simulation" is ticked.
+    private IPairingService? _pairing;
     private CancellationTokenSource? _pairCts;
 
     public SettingsWindow(LunaBridgeSettings settings)
@@ -18,7 +18,11 @@ public partial class SettingsWindow : Window
         Settings = settings;
         InitializeComponent();
         LoadAdapters();
-        BleNameBox.Text = settings.CameraBleName;
+        // Older builds defaulted this to the model name, which the camera never
+        // advertises — treat that stored placeholder as "no filter".
+        BleNameBox.Text = settings.CameraBleName == LunaBridgeSettings.DefaultBleNamePlaceholder
+            ? string.Empty
+            : settings.CameraBleName;
         SsidBox.Text = settings.CameraSsid;
         Log("Bereit. WLAN-Karte wählen, dann Pairing starten.");
     }
@@ -47,22 +51,47 @@ public partial class SettingsWindow : Window
 
     private async void Pair_Click(object sender, RoutedEventArgs e)
     {
+        var simulate = SimulateCheck.IsChecked == true;
+        IPairingService pairing;
+        if (simulate)
+        {
+            pairing = new MockPairingService();
+            Log("Simulation aktiv — es wird kein Bluetooth kontaktiert.");
+        }
+        else
+        {
+            var real = new BleLunaPairingService(BleNameBox.Text.Trim());
+            real.Trace = Log;
+            pairing = real;
+        }
+        _pairing = pairing;
+
         _pairCts = new CancellationTokenSource();
         PairButton.IsEnabled = false;
         CancelPairButton.IsEnabled = true;
         PairStatusText.Text = "läuft …";
         try
         {
-            await foreach (var progress in _pairing.PairAsync(_pairCts.Token))
+            await foreach (var progress in pairing.PairAsync(_pairCts.Token))
             {
                 Log($"[{progress.State}] {progress.Message}");
                 PairStatusText.Text = progress.State.ToString();
                 if (progress.State == PairingState.Paired)
                 {
-                    if (_pairing is MockPairingService mock && mock.PairedCamera is { } cam)
+                    if (pairing.PairedCamera is { } cam)
                     {
                         Settings.PairedCameraName = cam.Name;
                         Settings.PairedCameraSerial = cam.SerialNumber;
+                        if (!string.IsNullOrWhiteSpace(cam.WifiSsid))
+                        {
+                            Settings.CameraSsid = cam.WifiSsid;
+                            SsidBox.Text = cam.WifiSsid;
+                        }
+                    }
+                    if (pairing is BleLunaPairingService { Credentials: { } credentials })
+                    {
+                        Settings.CameraWifiPassword = credentials.Password;
+                        Log("WLAN-Passwort der Kamera übernommen (wird nicht protokolliert).");
                     }
                     PairStatusText.Text = "gekoppelt";
                 }

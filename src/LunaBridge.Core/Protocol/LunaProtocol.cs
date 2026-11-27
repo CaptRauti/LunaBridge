@@ -12,6 +12,17 @@ public static class LunaCommands
     public const ushort CaptureStatus = 15; // cmd 15
     public const ushort AuthCheck = 39;     // cmd 39
     public const ushort WakeGimbal = 118;   // cmd 118 {1:5} - wakes folded gimbal before live
+    public const ushort RequestWakeup = 248; // cmd 248 {1:1} - REQUEST_WAKEUP (WakeupTrigger ALBUM_PAGE)
+    public const ushort PreviewModeSet = 128;// cmd 128 - preview mode
+    public const ushort PreviewModeGet = 129;// cmd 129 - read-only query, used as heartbeat
+    public const ushort OpenOled = 49;      // cmd 49 - camera screen on
+    // --- app's camera-live pipeline (from the APK, DeviceSdkDriverFacade) ---
+    public const ushort SetCameraLivePrepare = 221; // cmd 221 - prepare camera live (empty body)
+    public const ushort StartCameraLive = 137;      // cmd 137 - start camera live (empty body)
+    public const ushort StopCameraLive = 144;       // cmd 144 - stop camera live
+    public const ushort StreamIframe = 105;         // cmd 105 - _IFRAME_REQUEST
+    public const ushort GimbalControl = 226;        // cmd 226 - real gimbal control (GimbalAction)
+    public const ushort SwitchLiveStream = 250;     // cmd 250 - switch live feed between clients
     public const ushort ResponseOk = 200;   // response code 200 (binary, not HTTP)
     public const ushort StreamInfo = 8234;  // notification after cmd 1: {2:w, 3:h, 4:rate, 5:1}
 
@@ -26,6 +37,14 @@ public static class LunaCommands
     /// </summary>
     public static byte[] LiveStartBody() =>
         new byte[] { 0x10, 0x01, 0x20, 0x80, 0xf7, 0x02, 0x38, 0x2b, 0x50, 0x0e, 0x60, 0x01 };
+
+    /// <summary>
+    /// cmd 226 <c>GIMBAL_CONTROL</c> body moving the head to its **start pose**:
+    /// <c>GimbalControl{gimbal_action: 2}</c> = <c>GimbalAction BACK_CENTER = 2</c>.
+    /// Live-verified on fw 1.1.15: answers <c>code=200</c>. Note cmd 118 {1:5} is NOT a
+    /// gimbal command (it is SET_ACCESS_CAMERA_FILE_STATE) - see the skill.
+    /// </summary>
+    public static byte[] GimbalBackCenterBody() => new byte[] { 0x08, 0x02 };
 
     /// <summary>Build a type-4 Message frame body: 9-byte inner header + protobuf payload.</summary>
     public static byte[] BuildMessageBody(ushort code, uint messageId, ReadOnlySpan<byte> protobuf, bool request = true)

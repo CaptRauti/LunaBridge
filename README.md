@@ -50,15 +50,16 @@ carries a `192.168.42.0/24` route, so the main adapter keeps internet/LAN.
 | Phase | Scope | State |
 | --- | --- | --- |
 | 0 | UCD2 codec, checksum, mock camera server, protocol tests | ✅ done |
-| 1 | BLE bootstrap (wake, P-256/AES-GCM handshake, Wi-Fi creds) | ⬜ needs camera |
+| 1 | BLE bootstrap (wake, P-256/AES-GCM handshake, Wi-Fi creds) | ✅ verified (real camera) |
 | 2 | Wi-Fi join on 2nd adapter + TCP session | ✅ verified (real camera) |
 | 3 | Live start, HEVC demux, verify against the real camera | ✅ verified (real camera) |
-| 4 | Decode to frames, shared-memory ring | ✅ verified (mock, end-to-end) |
-| 5 | DirectShow virtual camera filter | ✅ verified (mock, ffmpeg capture) |
+| 4 | Decode to frames, shared-memory ring | ✅ verified (real camera, 720p30) |
+| 5 | DirectShow virtual camera filter | ✅ verified (real camera, ffmpeg capture) |
 | 6 | Service packaging, config, reconnect, tray | ⬜ |
 
-Phases 0 is hardware-independent and carries the protocol risk. Phases 1–3 need a
-real Luna Ultra to verify against.
+Phases 0–5 are verified against a real Luna Ultra: BLE bootstrap and Wi-Fi join on
+the real hardware, then live HEVC demux, Media Foundation decode (720p30) into the
+shared ring and an ffmpeg capture from the DirectShow virtual camera.
 
 **Later (evaluation):** run the Luna as a **client in an infrastructure WLAN**
 (station mode) and support **multiple cameras** in one service — see
@@ -68,8 +69,24 @@ real Luna Ultra to verify against.
 
 ```bash
 dotnet build
-dotnet test          # 17 tests, incl. a real HEVC round trip verified with ffprobe
+dotnet test          # 55 tests, incl. a real HEVC round trip verified with ffprobe
 ```
+
+## Session hygiene (why the gimbal stays awake)
+
+The head parks - points down, flat/grey picture - whenever nothing holds it: that is
+the camera's standby state, and on current firmware a bare start-live no longer
+unfolds it. So the service
+
+* sends **cmd 118 `{1:5}`** before every start-live (again after every reconnect), and
+  never sends **118 `{1:1}`**, which is the app's "fold for album" signal;
+* detects the parked state from the decoded frames itself: `ParkedFrameDetector` watches
+  the luma spread and, after ~50 flat frames, re-wakes the head and restarts live
+  (rate-limited to one attempt per 15 s; `--no-rewake` turns it off);
+* sends **cmd 2** (stop live) on a clean shutdown, the way the app leaves a session.
+
+The camera still parks on its own **Auto Power Off** timer once no session is running -
+set that to *Never* on the device if the head must stay out.
 
 ## Run the mock camera (no hardware)
 
