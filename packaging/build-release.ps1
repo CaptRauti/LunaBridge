@@ -1,0 +1,173 @@
+#Requires -Version 5.1
+<#
+.SYNOPSIS
+  Baut das LunaBridge-Release-Archiv: native Komponenten (Release x64), beide
+  .NET-Anwendungen self-contained und daraus ein ZIP mit Installer.
+
+.DESCRIPTION
+  Ergebnis: packaging\out\LunaBridge-<Version>-win-x64.zip
+  Inhalt des ZIPs:
+    Install.cmd, Uninstall.cmd, Diagnose.cmd, Install-LunaBridge.ps1,
+    README-INSTALL.md, THIRD-PARTY.md, VERSION
+    payload\  app\  client\  bin\ffmpeg.exe  lunabridge_virtualcam.ax
+              LunaBridgeMediaSource.dll  checksums.sha256
+
+  Self-contained heisst: der Ziel-PC braucht KEIN .NET. Die virtuellen Kameras
+  brauchen nur, was Windows mitbringt (Media Foundation / DirectShow).
+
+.PARAMETER Version
+  Versionsbezeichnung (Standard: Datum JJJJ.MM.TT). Landet in VERSION, im
+  Apps-Eintrag und im Dateinamen.
+
+.EXAMPLE
+  powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 0.1.0
+#>
+[CmdletBinding()]
+param(
+    [string]$Version = (Get-Date -Format 'yyyy.MM.dd'),
+    [switch]$SkipNative,
+    [switch]$SkipPublish
+)
+
+$ErrorActionPreference = 'Stop'
+$RepoRoot    = Split-Path -Parent $PSScriptRoot
+$StagingRoot = Join-Path $PSScriptRoot 'staging'
+$Payload     = Join-Path $StagingRoot 'payload'
+$OutDir      = Join-Path $PSScriptRoot 'out'
+
+$MsBuild = 'C:\Program Files (x86)\Microsoft Visual Studio\2019\BuildTools\MSBuild\Current\Bin\MSBuild.exe'
+$FilterAx = 'lunabridge_virtualcam.ax'
+$MediaSourceDll = 'LunaBridgeMediaSource.dll'
+$VcamHostDll = 'LunaBridgeVcamHost.dll'
+
+function Step([string]$Text) { Write-Host "`n=== $Text ===" -ForegroundColor Cyan }
+function Fail([string]$Text) { throw $Text }
+
+Step 'Aufraeumen'
+# Nur die Ordner leeren, die wirklich neu erzeugt werden - so kann man mit
+# -SkipNative -SkipPublish auch aus einem fertigen Payload neu packen.
+New-Item -ItemType Directory -Force -Path (Join-Path $Payload 'app'),
+    (Join-Path $Payload 'client'), (Join-Path $Payload 'bin') | Out-Null
+if (-not $SkipPublish) {
+    foreach ($d in @('app', 'client')) {
+        Get-ChildItem (Join-Path $Payload $d) -Force -ErrorAction SilentlyContinue |
+            Remove-Item -Recurse -Force
+    }
+}
+
+if (-not $SkipNative) {
+    Step 'Native Release x64 (Media-Source, VcamHost)'
+    foreach ($proj in @('native\LunaBridge.MediaSource\LunaBridgeMediaSource.vcxproj',
+                        'native\LunaBridge.VcamHost\LunaBridgeVcamHost.vcxproj')) {
+        $full = Join-Path $RepoRoot $proj
+        Write-Host "  $proj"
+        & $MsBuild $full -p:Configuration=Release -p:Platform=x64 -m -v:minimal -nologo
+        if ($LASTEXITCODE -ne 0) { Fail "MSBuild fehlgeschlagen fuer $proj (exit=$LASTEXITCODE)" }
+    }
+
+    Step 'DirectShow-Filter (.ax)'
+    Push-Location (Join-Path $RepoRoot 'native\LunaBridge.VirtualCam')
+    try {
+        & cmd /c build.bat
+        if ($LASTEXITCODE -ne 0) { Fail "build.bat fehlgeschlagen (exit=$LASTEXITCODE)" }
+    } finally { Pop-Location }
+}
+
+if (-not $SkipPublish) {
+    Step 'dotnet publish (self-contained, win-x64)'
+    Push-Location $RepoRoot
+    try {
+        foreach ($pair in @(@{ P = 'src\LunaBridge.Service\LunaBridge.Service.csproj'; O = 'app' },
+                            @{ P = 'src\LunaBridge.Client\LunaBridge.Client.csproj';   O = 'client' })) {
+            Write-Host "  $($pair.P) -> payload\$($pair.O)"
+            & dotnet publish $pair.P -c Release -r win-x64 --self-contained true `
+                -o (Join-Path $Payload $pair.O) --nologo -v minimal
+            if ($LASTEXITCODE -ne 0) { Fail "dotnet publish fehlgeschlagen fuer $($pair.P)" }
+        }
+    } finally { Pop-Location }
+}
+
+Step 'Payload zusammenstellen'
+# Debug-Symbole und PDBs gehoeren nicht in ein Release.
+Get-ChildItem -Path $Payload -Recurse -Include '*.pdb', '*.xml', '*createdump.exe' |
+    Remove-Item -Force -ErrorAction SilentlyContinue
+Get-ChildItem -Path (Join-Path $Payload 'app') -Filter 'lunabridge-service*' |
+    Where-Object { $_.Extension -eq '' } | Out-Null
+
+$filterSrc = Get-ChildItem -Path (Join-Path $RepoRoot 'native\LunaBridge.VirtualCam\build') `
+                -Filter 'lunabridge_virtualcam*.ax' | Sort-Object LastWriteTime -Descending |
+                Select-Object -First 1
+if (-not $filterSrc) { Fail 'keine .ax gefunden - native\LunaBridge.VirtualCam\build.bat ausfuehren' }
+
+# build.bat rotiert den Ausgabenamen, wenn die alte .ax noch geladen ist
+# (z. B. von OBS), und die frisch gebaute Datei unterscheidet sich von der
+# installierten nur durch den eingebauten Build-Stempel. Ausgeliefert wird das
+# Binary, das auf dem Entwicklungsrechner schon nachgewiesen laeuft - so ist
+# "verifiziert" und "im Release" dieselbe Datei.
+$deployed = 'C:\ProgramData\LunaBridge\lunabridge_virtualcam.ax'
+$chosen = $filterSrc
+if (Test-Path $deployed) {
+    $a = [IO.File]::ReadAllBytes($deployed); $b = [IO.File]::ReadAllBytes($filterSrc.FullName)
+    if ($a.Length -eq $b.Length) {
+        $diff = 0
+        for ($i = 0; $i -lt $a.Length; $i++) { if ($a[$i] -ne $b[$i]) { $diff++ } }
+        if ($diff -le 8) {
+            $chosen = Get-Item $deployed
+            Write-Host ("  frischer Bau {0} weicht in {1} Byte(n) ab (Build-Stempel) - es wird das nachgewiesene Binary uebernommen" -f $filterSrc.Name, $diff)
+        } else {
+            Write-Host ("  ACHTUNG: frischer Bau weicht in {0} Bytes vom installierten ab - uebernommen wird der frische Bau" -f $diff) -ForegroundColor Yellow
+        }
+    }
+}
+Copy-Item $chosen.FullName (Join-Path $Payload $FilterAx) -Force
+Write-Host ("  Filter: {0} ({1})  sha256 {2}" -f $chosen.Name, $chosen.LastWriteTime,
+    (Get-FileHash $chosen.FullName -Algorithm SHA256).Hash.Substring(0, 16))
+
+$msDll = Join-Path $RepoRoot "native\LunaBridge.MediaSource\x64\Release\$MediaSourceDll"
+$vcHost = Join-Path $RepoRoot "native\LunaBridge.VcamHost\x64\Release\$VcamHostDll"
+foreach ($p in @(@{ S = $msDll; D = (Join-Path $Payload $MediaSourceDll) },
+                 @{ S = $vcHost; D = (Join-Path $Payload 'app') })) {
+    if (-not (Test-Path $p.S)) { Fail "Quelle fehlt: $($p.S)" }
+    Copy-Item $p.S $p.D -Force
+    Write-Host "  $(Split-Path -Leaf $p.S) -> $($p.D)"
+}
+
+# ffmpeg: freier Static-Build. Er wird mitgeliefert, damit der Ziel-PC nichts
+# nachinstallieren muss (LocalSystem sieht keinen Benutzer-PATH).
+$ffDst = Join-Path $Payload 'bin\ffmpeg.exe'
+$candidates = @(
+    'C:\ProgramData\LunaBridge\bin\ffmpeg.exe',
+    (Get-ChildItem "$env:LOCALAPPDATA\Microsoft\WinGet\Packages" -Recurse -Filter 'ffmpeg.exe' -ErrorAction SilentlyContinue |
+        Select-Object -First 1 -ExpandProperty FullName)
+) | Where-Object { $_ -and (Test-Path $_) }
+if ($candidates.Count -eq 0) {
+    Fail 'ffmpeg.exe nicht gefunden. Installieren mit:  winget install Gyan.FFmpeg   (oder ffmpeg.exe nach payload\bin\ legen)'
+}
+Copy-Item ($candidates[0]) $ffDst -Force
+Write-Host "  ffmpeg: $($candidates[0]) -> $($ffDst)"
+
+# Installer-Beigaben
+Copy-Item (Join-Path $PSScriptRoot 'install\*') $StagingRoot -Force
+Set-Content -Path (Join-Path $Payload 'VERSION') -Value $Version -Encoding ASCII
+Set-Content -Path (Join-Path $StagingRoot 'VERSION') -Value $Version -Encoding ASCII
+
+Step 'Pruefsummen'
+$sums = Get-ChildItem -Path $Payload -Recurse -File |
+        Where-Object { $_.Name -ne 'checksums.sha256' } |
+        Sort-Object FullName |
+        ForEach-Object {
+            $rel = $_.FullName.Substring($Payload.Length + 1).Replace('\', '/')
+            '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $rel
+        }
+Set-Content -Path (Join-Path $Payload 'checksums.sha256') -Value $sums -Encoding ASCII
+Write-Host "  $($sums.Count) Dateien"
+
+Step 'Archiv'
+New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
+$zip = Join-Path $OutDir "LunaBridge-$Version-win-x64.zip"
+if (Test-Path $zip) { Remove-Item $zip -Force }
+Compress-Archive -Path (Join-Path $StagingRoot '*') -DestinationPath $zip -CompressionLevel Optimal
+$size = (Get-Item $zip).Length
+Write-Host ("`nFERTIG: {0}  ({1:N1} MB)" -f $zip, ($size / 1MB)) -ForegroundColor Green
+Write-Host ("SHA256: {0}" -f (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower())
+Write-Host ("Inhalt: {0} Dateien" -f (Get-ChildItem $StagingRoot -Recurse -File).Count)

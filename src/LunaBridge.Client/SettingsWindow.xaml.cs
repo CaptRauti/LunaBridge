@@ -1,4 +1,5 @@
 using System.Windows;
+using LunaBridge.Client.Localization;
 using LunaBridge.Core.Config;
 using LunaBridge.Core.Networking;
 using LunaBridge.Core.Pairing;
@@ -24,7 +25,12 @@ public partial class SettingsWindow : Window
             ? string.Empty
             : settings.CameraBleName;
         SsidBox.Text = settings.CameraSsid;
-        Log("Bereit. WLAN-Karte waehlen, dann Kopplung starten.");
+
+        LanguageCombo.ItemsSource = Loc.Languages;
+        LanguageCombo.SelectedItem = Loc.Languages.FirstOrDefault(l => l.Code == Loc.Normalize(settings.Language))
+                                     ?? Loc.Languages[0];
+
+        Log(Loc.T("Set_LogReady"));
     }
 
     private void LoadAdapters()
@@ -43,7 +49,8 @@ public partial class SettingsWindow : Window
             AdapterCombo.SelectedIndex = 0;
         }
 
-        Log($"{adapters.Count} Adapter gelistet ({(wirelessOnly ? "nur WLAN" : "alle")}).");
+        Log(Loc.F("Set_LogAdapters", adapters.Count,
+            Loc.T(wirelessOnly ? "Set_OnlyWireless" : "Set_All")));
     }
 
     private void WirelessOnly_Click(object sender, RoutedEventArgs e) => LoadAdapters();
@@ -56,7 +63,7 @@ public partial class SettingsWindow : Window
         if (simulate)
         {
             pairing = new MockPairingService();
-            Log("Simulation aktiv — es wird kein Bluetooth kontaktiert.");
+            Log(Loc.T("Set_LogSimulation"));
         }
         else
         {
@@ -69,11 +76,14 @@ public partial class SettingsWindow : Window
         _pairCts = new CancellationTokenSource();
         PairButton.IsEnabled = false;
         CancelPairButton.IsEnabled = true;
-        PairStatusText.Text = "laeuft …";
+        PairStatusText.Text = Loc.T("Set_StatusRunning");
         try
         {
             await foreach (var progress in pairing.PairAsync(_pairCts.Token))
             {
+                // Zwischenzustaende bleiben der Enum-Name: das sind technische Kennungen aus dem
+                // Pairing-Verlauf, die im Protokoll wiedererkennbar bleiben sollen. Nur die
+                // sichtbaren Endzustaende sind uebersetzt.
                 Log($"[{progress.State}] {progress.Message}");
                 PairStatusText.Text = progress.State.ToString();
                 if (progress.State == PairingState.Paired)
@@ -91,21 +101,21 @@ public partial class SettingsWindow : Window
                     if (pairing is BleLunaPairingService { Credentials: { } credentials })
                     {
                         Settings.CameraWifiPassword = credentials.Password;
-                        Log("WLAN-Passwort der Kamera uebernommen (wird nicht protokolliert).");
+                        Log(Loc.T("Set_LogPassword"));
                     }
-                    PairStatusText.Text = "gekoppelt";
+                    PairStatusText.Text = Loc.T("Set_StatusPaired");
                 }
             }
         }
         catch (OperationCanceledException)
         {
-            Log("Kopplung abgebrochen.");
-            PairStatusText.Text = "abgebrochen";
+            Log(Loc.T("Set_LogPairCancelled"));
+            PairStatusText.Text = Loc.T("Set_StatusCancelled");
         }
         catch (Exception ex)
         {
-            Log($"Fehler: {ex.Message}");
-            PairStatusText.Text = "Fehler";
+            Log(Loc.F("Set_LogError", ex.Message));
+            PairStatusText.Text = Loc.T("Set_StatusError");
         }
         finally
         {
@@ -127,6 +137,11 @@ public partial class SettingsWindow : Window
         }
         Settings.CameraBleName = BleNameBox.Text.Trim();
         Settings.CameraSsid = SsidBox.Text.Trim();
+
+        if (LanguageCombo.SelectedItem is LanguageOption language)
+        {
+            Settings.Language = language.Code;
+        }
 
         // Das Live-Bild ist fest auf 1280x720 — es gibt keine Aufloesungswahl mehr.
         Settings.PreferredWidth = Settings.PreferredHeight = Settings.PreferredFps = null;

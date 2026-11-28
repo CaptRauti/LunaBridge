@@ -8,6 +8,6 @@ cd /d "%~dp0"
 if not exist build mkdir build
 cd build
 cl /nologo /EHsc /W3 /MT /D_WIN32_WINNT=0x0601 /DUNICODE /D_UNICODE ^
-   ..\dsdump.cpp /Fe:dsdump.exe /Fo:dsdump.obj /link strmiids.lib ole32.lib oleaut32.lib 1> dsdump.log 2>&1
+   ..\dsdump.cpp /Fe:dsdump.exe /Fo:dsdump.obj /link strmiids.lib ole32.lib oleaut32.lib user32.lib 1> dsdump.log 2>&1
 if errorlevel 1 ( echo dsdump build FAILED & findstr /C:"error" dsdump.log & exit /b 1 )
 echo dsdump.exe OK

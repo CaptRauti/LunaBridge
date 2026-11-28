@@ -1,0 +1,159 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+
+    <!-- Deutsch. Die Werte sind woertlich die der bisherigen Oberflaeche — die Umstellung auf
+         Schluessel hat die sichtbaren Texte absichtlich nicht angetastet.
+         Die Schluessel-Liste fuehrt Strings.en.xaml. -->
+
+    <!-- Hauptfenster: Rahmen -->
+    <sys:String x:Key="App_Title">LunaBridge — Kamera-Steuerung</sys:String>
+    <sys:String x:Key="App_Subtitle">  Insta360 Luna Ultra → Kamera am PC</sys:String>
+    <sys:String x:Key="Btn_Settings">Einstellungen…</sys:String>
+
+    <!-- Hauptfenster: Status -->
+    <sys:String x:Key="Grp_Status">Status</sys:String>
+    <sys:String x:Key="Lb_Service">Dienst:</sys:String>
+    <sys:String x:Key="Lb_Link">Steuerkanal:</sys:String>
+    <sys:String x:Key="Lb_Stream">Bild:</sys:String>
+    <sys:String x:Key="Lb_Angle">Kopfwinkel:</sys:String>
+    <sys:String x:Key="Lb_Adapter">WLAN-Karte:</sys:String>
+    <sys:String x:Key="Lb_Camera">Kamera:</sys:String>
+
+    <!-- Hauptfenster: Bild -->
+    <sys:String x:Key="Grp_Video">Bild</sys:String>
+    <sys:String x:Key="Txt_VideoInfo">Das Bild startet automatisch, sobald die Verbindung steht. OBS, Teams oder Zoom wählen dann „LunaBridge Virtual Camera“ als Kamera.</sys:String>
+    <sys:String x:Key="Btn_ReturnDisplay">Display zurückgeben</sys:String>
+    <sys:String x:Key="Tip_ReturnDisplay">Gibt das Display der Kamera zurück. Das Live-Bild pausiert dabei.</sys:String>
+    <sys:String x:Key="Btn_GetVideo">Bild wieder holen</sys:String>
+    <sys:String x:Key="Tip_GetVideo">Holt das Live-Bild nach einer Display-Freigabe zurück.</sys:String>
+    <sys:String x:Key="Txt_ExclusiveNote">Kamera-Display und Live-Bild schließen sich am Gerät gegenseitig aus — das ist bei der Kamera so gebaut, die offizielle App verhält sich genauso.</sys:String>
+
+    <!-- Hauptfenster: Erweitert -->
+    <sys:String x:Key="Exp_Advanced">Erweitert (Dienst, Diagnose)</sys:String>
+    <sys:String x:Key="Lb_CameraIp">Kamera-IP:</sys:String>
+    <sys:String x:Key="Btn_Connect">Verbinden</sys:String>
+    <sys:String x:Key="Tip_Connect">Verbindet dieses Fenster mit dem laufenden Dienst. Passiert beim Start automatisch.</sys:String>
+    <sys:String x:Key="Btn_ServiceStart">Dienst starten</sys:String>
+    <sys:String x:Key="Tip_ServiceStart">Nur nötig, wenn der Windows-Dienst nicht läuft. Läuft er bereits, passiert nichts.</sys:String>
+    <sys:String x:Key="Btn_ServiceStop">Dienst stoppen</sys:String>
+    <sys:String x:Key="Btn_RestartVideo">Bild neu starten</sys:String>
+    <sys:String x:Key="Tip_RestartVideo">Notfallhilfe, wenn das Bild steht.</sys:String>
+    <sys:String x:Key="Btn_StopVideo">Bild stoppen</sys:String>
+    <sys:String x:Key="Txt_ServiceNote">Der Dienst läuft normalerweise automatisch im Hintergrund und hält die Kameraverbindung. Nur eine Instanz darf laufen.</sys:String>
+
+    <!-- Hauptfenster: Kamera-Kopf -->
+    <sys:String x:Key="Grp_Head">Kamera-Kopf</sys:String>
+    <sys:String x:Key="Txt_HeadInfo">Regler ziehen und loslassen — der Kopf fährt die Position an. Der Regler hält die Vorgabe, die Winkel-Zeile darüber zeigt die tatsächliche Stellung. „Winkel lesen“ holt die aktuelle Stellung zurück.</sys:String>
+    <sys:String x:Key="Lb_Pan">Schwenk</sys:String>
+    <sys:String x:Key="Lb_Tilt">Neigung</sys:String>
+    <sys:String x:Key="Tip_Pan">Schwenk: am Gerät gemessen −180° bis +180°. 0° ist die Blickrichtung nach vorne, +180° und −180° schauen nach hinten (vom Bediener bestätigt). Zwischen etwa −58° und −120° liegt ein Sperrsektor — dort läuft der Kopf gegen einen Anschlag und bleibt stehen; die Werte dahinter (bis −180°, linke Rückseite) sind per Klick direkt erreichbar.</sys:String>
+    <sys:String x:Key="Tip_Tilt">Neigung: am Gerät gemessen −60° bis +90°. Unter −60° läuft der Kopf gegen den Anschlag und bewegt sich nicht weiter, deshalb endet der Regler dort.</sys:String>
+    <sys:String x:Key="Txt_LimitNote">Am Gerät gemessen (2026-11-28, Bildabgriff + Rücklesewert): Schwenk −180…+180° (0° = vorne, ±180° = hinten) mit Sperrsektor −58…−120°, Neigung −60…+90°, Drehung ohne Funktion. Befehle außerhalb dieser Bereiche werden abgewiesen oder laufen in einen Anschlag.</sys:String>
+    <sys:String x:Key="Btn_ReadAngles">Winkel lesen</sys:String>
+    <sys:String x:Key="Btn_Center">Mitte (0°/0°/0°)</sys:String>
+    <sys:String x:Key="Tip_Center">Setzt den Kopf auf die Mittelstellung.</sys:String>
+    <sys:String x:Key="Btn_WakeHead">Kopf wecken</sys:String>
+    <sys:String x:Key="Tip_WakeHead">Weckt einen schlafenden Kopf. Ein schlafender Kopf ignoriert Positionsbefehle.</sys:String>
+    <sys:String x:Key="Txt_AngleNote">Hinweis: Ein schlafender Kopf meldet Fantasiewerte. Erst „Kopf wecken“, dann „Winkel lesen“ — der zurückgelesene Wert ist der Beweis, nicht die Bestätigung des Befehls.</sys:String>
+
+    <!-- Hauptfenster: Protokoll -->
+    <sys:String x:Key="Grp_Log">Protokoll</sys:String>
+    <sys:String x:Key="Chk_AutoScroll">Automatisch scrollen</sys:String>
+    <sys:String x:Key="Btn_Clear">Leeren</sys:String>
+
+    <!-- Hauptfenster: Code-Behind -->
+    <sys:String x:Key="Log_TickError">Tick-Fehler: {0}</sys:String>
+    <sys:String x:Key="Log_Started">LunaBridge — Steuerkanal '{0}'.</sys:String>
+    <sys:String x:Key="Log_ServiceHint">Der Dienst laeuft im Hintergrund; das Bild startet automatisch nach dem Verbinden.</sys:String>
+    <sys:String x:Key="Log_ControlGone">Steuerkanal weg — Dienst beendet?</sys:String>
+    <sys:String x:Key="Val_Running">laeuft</sys:String>
+    <sys:String x:Key="Val_Ring">Ring {0}×{1}</sys:String>
+    <sys:String x:Key="Log_AutoRequest">Bild wird automatisch angefordert …</sys:String>
+    <sys:String x:Key="Val_ConnectedPipe">verbunden (Pipe '{0}')</sys:String>
+    <sys:String x:Key="Val_NotConnected">nicht verbunden — Dienst starten, dann „Verbinden“</sys:String>
+    <sys:String x:Key="Val_RunningPid">laeuft (PID {0})</sys:String>
+    <sys:String x:Key="Val_NotStarted">nicht gestartet</sys:String>
+    <sys:String x:Key="Log_PipeConnected">Steuerkanal verbunden.</sys:String>
+    <sys:String x:Key="Log_NoPipe">Kein Steuerkanal — laeuft der Dienst?</sys:String>
+    <sys:String x:Key="Log_ServiceAlready">Dienst laeuft bereits (PID {0}).</sys:String>
+    <sys:String x:Key="Log_PipeAnswers">Steuerkanal antwortet schon — kein zweiter Dienst gestartet.</sys:String>
+    <sys:String x:Key="Log_ExeNotFound">lunabridge-service.exe nicht gefunden — erst im Repo `dotnet build` ausfuehren.</sys:String>
+    <sys:String x:Key="Log_StartFailed">Start fehlgeschlagen: {0}</sys:String>
+    <sys:String x:Key="Log_StartFailedNoProc">Start fehlgeschlagen: kein Prozess.</sys:String>
+    <sys:String x:Key="Log_ServiceExited">Dienst beendet.</sys:String>
+    <sys:String x:Key="Log_ServiceStarted">Dienst gestartet (PID {0}, {1}, --ip {2}).</sys:String>
+    <sys:String x:Key="Log_NoOwnService">Kein selbst gestarteter Dienst in diesem Fenster.</sys:String>
+    <sys:String x:Key="Log_ServiceStopped">Dienst gestoppt — die Kamera sollte ihr Display zurueckhaben.</sys:String>
+    <sys:String x:Key="Log_StopFailed">Stoppen fehlgeschlagen: {0}</sys:String>
+    <sys:String x:Key="Log_WindowClosed">Fenster geschlossen — Dienst laeuft weiter (OBS-Bild bleibt).</sys:String>
+    <sys:String x:Key="Val_NoAdapter">(keine WLAN-Karte gewaehlt — Einstellungen oeffnen)</sys:String>
+    <sys:String x:Key="Val_NotPaired">(nicht gekoppelt)</sys:String>
+    <sys:String x:Key="Val_NoImage"> · kein Bild</sys:String>
+    <sys:String x:Key="Val_AtFps"> @ {0} fps</sys:String>
+    <sys:String x:Key="Val_FramesWritten"> · {0} Frames geschrieben</sys:String>
+    <sys:String x:Key="Val_PendingReplies"> · {0} offene Befehle</sys:String>
+    <sys:String x:Key="Val_AngleMissing">(nicht im Status — ueber „Winkel lesen“ abfragen)</sys:String>
+
+    <!-- Antwortzeilen. {0} ist der Aktionsname aus den Act_*-Schluesseln oben. -->
+    <sys:String x:Key="Rep_Ok">{0}: ok</sys:String>
+    <sys:String x:Key="Rep_OkDetail">{0}: ok — {1}</sys:String>
+    <sys:String x:Key="Rep_Failed">{0}: fehlgeschlagen — {1}</sys:String>
+    <sys:String x:Key="Rep_NoReply">{0}: keine Antwort (Pipe weg?)</sys:String>
+    <sys:String x:Key="Rep_NoControlFor">{0}: kein Steuerkanal.</sys:String>
+
+    <sys:String x:Key="Msg_LanguageChanged">Die Sprache wurde geaendert. Oberflaeche jetzt neu oeffnen, damit sie wirkt?</sys:String>
+
+    <!-- Pairing-Fortschritt (erste und letzte Zeile eines Laufs) -->
+    <sys:String x:Key="Pair_Scanning">Suche BLE-Geräte (Dienst BE80) …</sys:String>
+    <sys:String x:Key="Pair_ScanningFiltered">Suche BLE-Geräte (Dienst BE80, Name „{0}“) …</sys:String>
+    <sys:String x:Key="Pair_Paired">Gekoppelt: {0} · S/N {1} · WLAN „{2}“ (Passwort gelesen, {3} Zeichen)</sys:String>
+    <sys:String x:Key="Pair_Unknown">unbekannt</sys:String>
+
+    <!-- Aktionen: erscheinen im Protokoll als „<Aktion> …“ vor dem Ergebnis eines Pipe-Aufrufs -->
+    <sys:String x:Key="Act_RequestVideo">Bild anfordern</sys:String>
+    <sys:String x:Key="Act_StopVideoBeforeExit">Bild stoppen (vor Beenden)</sys:String>
+    <sys:String x:Key="Act_GetVideo">Bild holen</sys:String>
+    <sys:String x:Key="Act_ReleasePreview">Display zurueckgeben</sys:String>
+    <sys:String x:Key="Act_RestartVideo">Bild neu starten</sys:String>
+    <sys:String x:Key="Act_StopVideo">Bild stoppen</sys:String>
+    <sys:String x:Key="Act_WakeHead">Kopf wecken</sys:String>
+    <sys:String x:Key="Act_ReadAngles">Winkel lesen</sys:String>
+    <sys:String x:Key="Act_Center">Mitte (0/0/0)</sys:String>
+    <sys:String x:Key="Act_SetAngle">Kopf auf Schwenk {0} / Neigung {1}</sys:String>
+
+    <!-- Einstellungen -->
+    <sys:String x:Key="Set_Title">LunaBridge — Einstellungen</sys:String>
+    <sys:String x:Key="Set_AdapterGroup">WLAN-Karte für die Kamera-Verbindung</sys:String>
+    <sys:String x:Key="Set_AdapterInfo">Eine zweite WLAN-Karte exklusiv für das Kamera-AP (192.168.42.x). Das Haupt-LAN/Internet bleibt unberührt.</sys:String>
+    <sys:String x:Key="Set_WirelessOnly">Nur WLAN-Adapter anzeigen</sys:String>
+    <sys:String x:Key="Set_Reload">Neu laden</sys:String>
+    <sys:String x:Key="Set_CamGroup">Kamera &amp; Kopplung (Bluetooth LE)</sys:String>
+    <sys:String x:Key="Set_BleName">BLE-Name:</sys:String>
+    <sys:String x:Key="Set_BleTip">Anzeigename aus dem BLE-Scan. Die Luna Ultra meldet nur das Seriennummern-Ende, z. B. 9SVKRS. Leer lassen = stärkstes Gerät mit Dienst BE80; die Kamera wird über ihre Geräteinfo geprüft.</sys:String>
+    <sys:String x:Key="Set_Ssid">Kamera-SSID:</sys:String>
+    <sys:String x:Key="Set_PairStart">Kopplung starten</sys:String>
+    <sys:String x:Key="Set_Cancel">Abbrechen</sys:String>
+    <sys:String x:Key="Set_Simulate">Simulation (ohne Kamera)</sys:String>
+    <sys:String x:Key="Set_PairInfo">Erstverbindung: die Kamera fragt die Freigabe am eigenen Display ab — bitte dort bestätigen. Der BLE-Name ist optional: die Kamera meldet nur das Ende ihrer Seriennummer (z. B. 9SVKRS); ohne Eintrag wird das stärkste BE80-Gerät genommen und anhand der Geräteinfo geprüft.</sys:String>
+    <sys:String x:Key="Set_PairLogGroup">Kopplungs-Protokoll</sys:String>
+    <sys:String x:Key="Set_Save">Speichern</sys:String>
+    <sys:String x:Key="Set_LanguageGroup">Sprache</sys:String>
+    <sys:String x:Key="Set_LanguageLabel">Sprache:</sys:String>
+    <sys:String x:Key="Set_LanguageRestart">Die Änderung wird nach dem erneuten Öffnen des Fensters wirksam.</sys:String>
+
+    <!-- Einstellungen: Code-Behind -->
+    <sys:String x:Key="Set_LogReady">Bereit. WLAN-Karte waehlen, dann Kopplung starten.</sys:String>
+    <sys:String x:Key="Set_LogAdapters">{0} Adapter gelistet ({1}).</sys:String>
+    <sys:String x:Key="Set_OnlyWireless">nur WLAN</sys:String>
+    <sys:String x:Key="Set_All">alle</sys:String>
+    <sys:String x:Key="Set_LogSimulation">Simulation aktiv — es wird kein Bluetooth kontaktiert.</sys:String>
+    <sys:String x:Key="Set_StatusRunning">laeuft …</sys:String>
+    <sys:String x:Key="Set_StatusPaired">gekoppelt</sys:String>
+    <sys:String x:Key="Set_StatusCancelled">abgebrochen</sys:String>
+    <sys:String x:Key="Set_StatusError">Fehler</sys:String>
+    <sys:String x:Key="Set_LogPairCancelled">Kopplung abgebrochen.</sys:String>
+    <sys:String x:Key="Set_LogError">Fehler: {0}</sys:String>
+    <sys:String x:Key="Set_LogPassword">WLAN-Passwort der Kamera uebernommen (wird nicht protokolliert).</sys:String>
+
+</ResourceDictionary>

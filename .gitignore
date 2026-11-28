@@ -47,3 +47,26 @@ tools/usb-baseline.tsv
 .env.*
 *.token
 
+
+# NuGet-Paketcache fuer die C++/WinRT-Projekte (wird per restore neu geholt)
+native/packages/
+# Release-Bau: Staging und fertige Archive
+packaging/staging/
+packaging/out/
+
+# ---------------------------------------------------------------------------
+# MSBuild intermediate state in the native projects. Regenerated on every
+# build; committing it bloats the index without adding information.
+# The deliverable DLLs and the C++/WinRT projection headers stay tracked.
+# ---------------------------------------------------------------------------
+native/**/x64/**/*.obj
+native/**/x64/**/*.iobj
+native/**/x64/**/*.ipdb
+native/**/x64/**/*.pch
+native/**/x64/**/*.tlog
+native/**/x64/**/*.idb
+native/**/x64/**/*.lastbuildstate
+native/**/x64/**/*.recipe
+native/**/x64/**/*.pdb
+native/**/x64/**/*.exp
+native/**/x64/**/*.lib

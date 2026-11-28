@@ -45,6 +45,25 @@ public sealed class CameraLinkOptions
     /// </summary>
     public bool SendGimbalBackCenter { get; init; } = true;
     /// <summary>
+    /// Send the wake ladder (cmd 248 REQUEST_WAKEUP + cmd 118 {1:5}) once the live pipeline is up and in
+    /// <see cref="RestartLiveAsync"/>. ON by default: a fresh session starts with the head PARKED
+    /// (<c>8302</c> field 5 <c>sleep = 1</c>) and the video is the grey, colourless standby view.
+    ///
+    /// Evidence - a controlled A/B on 2026-11-28, one variable changed (a fourth restart, no repeat yet):
+    ///   A, ladder off: 39 -> 1 -> 226. 8302 read 2801 (sleep=1) and stayed there while the parked-frame
+    ///      detector looped to #7; picture YAVG 66 / YMAX 141 / SATAVG 1.1 (colourless).
+    ///   B, ladder on : 39 -> 1 -> 226 + 248 + 118. 8302 read 2801, then flipped to 2800 (sleep=0)
+    ///      right after 248/118, and the picture went to YAVG 109 / YMAX 235 / SATAVG 1.9. Detector: 0.
+    /// A restart alone does not wake the head (session A). cmd 226 BACK_CENTER alone does not either -
+    /// measured 2026-11-28, it fired 22x in a row with sleep pinned at 1.
+    ///
+    /// Residual caveat: an operator was at the device during session B and its own button is a known
+    /// gimbal wake, so one more repetition on a parked head with nobody present is still worth taking.
+    /// cmd 118 is SET_ACCESS_CAMERA_FILE_STATE (a file-state command, not a gimbal one) - keep an eye on
+    /// it. Full record: skills/insta360-luna-bridge/references/gimbal-control.md
+    /// </summary>
+    public bool WakeHeadOnStream { get; init; } = true;
+    /// <summary>
     /// Codes sent in order, <see cref="StartStepDelayMs"/> apart, right after connect. The default
     /// reproduces the known-good handshake [39 auth, 226 gimbal start pose, 1 start-live]. Override
     /// it to drive the app's full camera-live pipeline step by step, e.g. [39, 221 prepare, 137
@@ -383,10 +402,12 @@ public sealed class CameraLink : IAsyncDisposable
     public async Task<bool> RestartLiveAsync(TimeSpan? timeout = null)
     {
         var t = timeout ?? TimeSpan.FromSeconds(3);
-        // Re-home the head on its start pose (cmd 226 BACK_CENTER). cmd 118 is not a gimbal command
-        // (SET_ACCESS_CAMERA_FILE_STATE) and is only kept as the fallback when back-center is off.
-        var home = _opt.SendGimbalBackCenter ? GimbalBackCenterAsync(t) : WakeGimbalAsync(t);
-        if (!await home) return false;
+        // Unfold FIRST: cmd 226 BACK_CENTER does not wake a parked head. Measured 2026-11-28 - the
+        // park recovery fired it 22 times in a row, sleep stayed 1 and the picture stayed flat,
+        // while the 248+118 ladder woke the head on the first try.
+        if (_opt.WakeHeadOnStream) await WakeHeadAsync(t);
+        try { await Task.Delay(400); } catch { }
+        if (_opt.SendGimbalBackCenter) await GimbalBackCenterAsync(t);
         try { await Task.Delay(400); } catch { }
         return await TrySendAsync(LunaCommands.StartLive, LunaCommands.LiveStartBody(), t);
     }
@@ -469,12 +490,23 @@ public sealed class CameraLink : IAsyncDisposable
 
                 // The live pipeline is up now - this is the first moment the gimbal accepts a
                 // command. Home the head on its start pose (cmd 226 BACK_CENTER), once per live run.
-                if (_opt.SendGimbalBackCenter && Interlocked.Exchange(ref _gimbalHomed, 1) == 0)
+                if ((_opt.WakeHeadOnStream || _opt.SendGimbalBackCenter)
+                    && Interlocked.Exchange(ref _gimbalHomed, 1) == 0)
                 {
                     _ = Task.Run(async () =>
                     {
                         try { await Task.Delay(_opt.GimbalHomeDelayMs); } catch { }
-                        try { await GimbalBackCenterAsync(); } catch { }
+                        // Unfold first, then home. A fresh session starts parked; BACK_CENTER alone
+                        // leaves the head folded (measured 2026-11-28).
+                        if (_opt.WakeHeadOnStream)
+                        {
+                            try { await WakeHeadAsync(); } catch { }
+                            try { await Task.Delay(400); } catch { }
+                        }
+                        if (_opt.SendGimbalBackCenter)
+                        {
+                            try { await GimbalBackCenterAsync(); } catch { }
+                        }
                     });
                 }
             }

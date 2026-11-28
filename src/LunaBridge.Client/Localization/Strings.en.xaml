@@ -1,0 +1,165 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+
+    <!-- English. This file is the source of truth for the key list: every other
+         language must define the same keys (see the checklist at the bottom). -->
+
+    <!-- Main window: chrome -->
+    <sys:String x:Key="App_Title">LunaBridge — Camera Control</sys:String>
+    <sys:String x:Key="App_Subtitle">  Insta360 Luna Ultra → Camera on PC</sys:String>
+    <sys:String x:Key="Btn_Settings">Settings…</sys:String>
+
+    <!-- Main window: status -->
+    <sys:String x:Key="Grp_Status">Status</sys:String>
+    <sys:String x:Key="Lb_Service">Service:</sys:String>
+    <sys:String x:Key="Lb_Link">Control channel:</sys:String>
+    <sys:String x:Key="Lb_Stream">Video:</sys:String>
+    <sys:String x:Key="Lb_Angle">Head angle:</sys:String>
+    <sys:String x:Key="Lb_Adapter">Wi-Fi adapter:</sys:String>
+    <sys:String x:Key="Lb_Camera">Camera:</sys:String>
+
+    <!-- Main window: video panel -->
+    <sys:String x:Key="Grp_Video">Video</sys:String>
+    <sys:String x:Key="Txt_VideoInfo">The video starts automatically once the connection is up. In OBS, Teams or Zoom choose “LunaBridge Virtual Camera” as the camera.</sys:String>
+    <sys:String x:Key="Btn_ReturnDisplay">Return display</sys:String>
+    <sys:String x:Key="Tip_ReturnDisplay">Hands the camera's display back. The live video pauses while it does.</sys:String>
+    <sys:String x:Key="Btn_GetVideo">Get video back</sys:String>
+    <sys:String x:Key="Tip_GetVideo">Brings the live video back after the display was returned to the camera.</sys:String>
+    <sys:String x:Key="Txt_ExclusiveNote">The camera's own display and the live video exclude each other on the device — that is how the camera is built, and the official app behaves the same way.</sys:String>
+
+    <!-- Main window: advanced -->
+    <sys:String x:Key="Exp_Advanced">Advanced (service, diagnostics)</sys:String>
+    <sys:String x:Key="Lb_CameraIp">Camera IP:</sys:String>
+    <sys:String x:Key="Btn_Connect">Connect</sys:String>
+    <sys:String x:Key="Tip_Connect">Connects this window to the running service. Happens automatically on start.</sys:String>
+    <sys:String x:Key="Btn_ServiceStart">Start service</sys:String>
+    <sys:String x:Key="Tip_ServiceStart">Only needed if the Windows service is not running. If it is, nothing happens.</sys:String>
+    <sys:String x:Key="Btn_ServiceStop">Stop service</sys:String>
+    <sys:String x:Key="Btn_RestartVideo">Restart video</sys:String>
+    <sys:String x:Key="Tip_RestartVideo">First aid when the video freezes.</sys:String>
+    <sys:String x:Key="Btn_StopVideo">Stop video</sys:String>
+    <sys:String x:Key="Txt_ServiceNote">The service normally runs automatically in the background and holds the camera link. Only one instance may run.</sys:String>
+
+    <!-- Main window: camera head -->
+    <sys:String x:Key="Grp_Head">Camera head</sys:String>
+    <sys:String x:Key="Txt_HeadInfo">Drag a slider and let go — the head moves to that position. The slider holds your target; the angle row above shows where the head actually is. “Read angles” fetches the current position back.</sys:String>
+    <sys:String x:Key="Lb_Pan">Pan</sys:String>
+    <sys:String x:Key="Lb_Tilt">Tilt</sys:String>
+    <sys:String x:Key="Tip_Pan">Pan: measured on the device, −180° to +180°. 0° looks forward, +180° and −180° look backward (confirmed by the operator). Between roughly −58° and −120° there is a blocked sector — there the head runs into a stop and stays put; the values beyond it (down to −180°, the left rear) are reachable by clicking directly.</sys:String>
+    <sys:String x:Key="Tip_Tilt">Tilt: measured on the device, −60° to +90°. Below −60° the head runs into the stop and does not move any further, which is why the slider ends there.</sys:String>
+    <sys:String x:Key="Txt_LimitNote">Measured on the device (2026-11-28, frame capture + read-back): pan −180…+180° (0° = forward, ±180° = backward) with a blocked sector −58…−120°, tilt −60…+90°, roll without function. Commands outside these ranges are refused or run into a stop.</sys:String>
+    <sys:String x:Key="Btn_ReadAngles">Read angles</sys:String>
+    <sys:String x:Key="Btn_Center">Center (0°/0°/0°)</sys:String>
+    <sys:String x:Key="Tip_Center">Moves the head to the centre position.</sys:String>
+    <sys:String x:Key="Btn_WakeHead">Wake head</sys:String>
+    <sys:String x:Key="Tip_WakeHead">Wakes a sleeping head. A sleeping head ignores position commands.</sys:String>
+    <sys:String x:Key="Txt_AngleNote">Note: a sleeping head reports imaginary values. “Wake head” first, then “Read angles” — the value read back is the proof, not the command's acknowledgement.</sys:String>
+
+    <!-- Main window: log -->
+    <sys:String x:Key="Grp_Log">Log</sys:String>
+    <sys:String x:Key="Chk_AutoScroll">Auto-scroll</sys:String>
+    <sys:String x:Key="Btn_Clear">Clear</sys:String>
+
+    <!-- Main window: code-behind -->
+    <sys:String x:Key="Log_TickError">Tick error: {0}</sys:String>
+    <sys:String x:Key="Log_Started">LunaBridge — control channel '{0}'.</sys:String>
+    <sys:String x:Key="Log_ServiceHint">The service runs in the background; the video starts automatically once connected.</sys:String>
+    <sys:String x:Key="Log_ControlGone">Control channel gone — service stopped?</sys:String>
+    <sys:String x:Key="Val_Running">running</sys:String>
+    <sys:String x:Key="Val_Ring">Ring {0}×{1}</sys:String>
+    <sys:String x:Key="Log_AutoRequest">Video requested automatically …</sys:String>
+    <sys:String x:Key="Val_ConnectedPipe">connected (pipe '{0}')</sys:String>
+    <sys:String x:Key="Val_NotConnected">not connected — start the service, then click Connect</sys:String>
+    <sys:String x:Key="Val_RunningPid">running (PID {0})</sys:String>
+    <sys:String x:Key="Val_NotStarted">not started</sys:String>
+    <sys:String x:Key="Log_PipeConnected">Control channel connected.</sys:String>
+    <sys:String x:Key="Log_NoPipe">No control channel — is the service running?</sys:String>
+    <sys:String x:Key="Log_ServiceAlready">Service already running (PID {0}).</sys:String>
+    <sys:String x:Key="Log_PipeAnswers">Control channel already answers — no second service started.</sys:String>
+    <sys:String x:Key="Log_ExeNotFound">lunabridge-service.exe not found — run `dotnet build` in the repo first.</sys:String>
+    <sys:String x:Key="Log_StartFailed">Start failed: {0}</sys:String>
+    <sys:String x:Key="Log_StartFailedNoProc">Start failed: no process.</sys:String>
+    <sys:String x:Key="Log_ServiceExited">Service exited.</sys:String>
+    <sys:String x:Key="Log_ServiceStarted">Service started (PID {0}, {1}, --ip {2}).</sys:String>
+    <sys:String x:Key="Log_NoOwnService">No service started by this window.</sys:String>
+    <sys:String x:Key="Log_ServiceStopped">Service stopped — the camera should have its display back.</sys:String>
+    <sys:String x:Key="Log_StopFailed">Stopping failed: {0}</sys:String>
+    <sys:String x:Key="Log_WindowClosed">Window closed — the service keeps running (OBS video stays).</sys:String>
+    <sys:String x:Key="Val_NoAdapter">(no Wi-Fi adapter selected — open settings)</sys:String>
+    <sys:String x:Key="Val_NotPaired">(not paired)</sys:String>
+    <sys:String x:Key="Val_NoImage"> · no video</sys:String>
+    <sys:String x:Key="Val_AtFps"> @ {0} fps</sys:String>
+    <sys:String x:Key="Val_FramesWritten"> · {0} frames written</sys:String>
+    <sys:String x:Key="Val_PendingReplies"> · {0} pending commands</sys:String>
+    <sys:String x:Key="Val_AngleMissing">(not in status — query with “Read angles”)</sys:String>
+
+    <!-- Reply lines. {0} is the action name from the Act_* keys above. -->
+    <sys:String x:Key="Rep_Ok">{0}: ok</sys:String>
+    <sys:String x:Key="Rep_OkDetail">{0}: ok — {1}</sys:String>
+    <sys:String x:Key="Rep_Failed">{0}: failed — {1}</sys:String>
+    <sys:String x:Key="Rep_NoReply">{0}: no reply (pipe gone?)</sys:String>
+    <sys:String x:Key="Rep_NoControlFor">{0}: no control channel.</sys:String>
+
+    <sys:String x:Key="Msg_LanguageChanged">The language has been changed. Reopen the interface now for it to take effect?</sys:String>
+
+    <!-- Pairing progress (the leading and trailing line of a run) -->
+    <sys:String x:Key="Pair_Scanning">Searching for BLE devices (service BE80) …</sys:String>
+    <sys:String x:Key="Pair_ScanningFiltered">Searching for BLE devices (service BE80, name “{0}”) …</sys:String>
+    <sys:String x:Key="Pair_Paired">Paired: {0} · S/N {1} · Wi-Fi “{2}” (password read, {3} characters)</sys:String>
+    <sys:String x:Key="Pair_Unknown">unknown</sys:String>
+
+    <!-- Actions: shown in the log as “<action> …” before the result of a pipe call -->
+    <sys:String x:Key="Act_RequestVideo">Request video</sys:String>
+    <sys:String x:Key="Act_StopVideoBeforeExit">Stop video (before exit)</sys:String>
+    <sys:String x:Key="Act_GetVideo">Request video</sys:String>
+    <sys:String x:Key="Act_ReleasePreview">Return display</sys:String>
+    <sys:String x:Key="Act_RestartVideo">Restart video</sys:String>
+    <sys:String x:Key="Act_StopVideo">Stop video</sys:String>
+    <sys:String x:Key="Act_WakeHead">Wake head</sys:String>
+    <sys:String x:Key="Act_ReadAngles">Read angles</sys:String>
+    <sys:String x:Key="Act_Center">Centre (0/0/0)</sys:String>
+    <sys:String x:Key="Act_SetAngle">Head to pan {0} / tilt {1}</sys:String>
+
+    <!-- Settings window -->
+    <sys:String x:Key="Set_Title">LunaBridge — Settings</sys:String>
+    <sys:String x:Key="Set_AdapterGroup">Wi-Fi adapter for the camera link</sys:String>
+    <sys:String x:Key="Set_AdapterInfo">A second Wi-Fi adapter used exclusively for the camera's access point (192.168.42.x). The main LAN/internet stays untouched.</sys:String>
+    <sys:String x:Key="Set_WirelessOnly">Show wireless adapters only</sys:String>
+    <sys:String x:Key="Set_Reload">Reload</sys:String>
+    <sys:String x:Key="Set_CamGroup">Camera &amp; pairing (Bluetooth LE)</sys:String>
+    <sys:String x:Key="Set_BleName">BLE name:</sys:String>
+    <sys:String x:Key="Set_BleTip">Display name from the BLE scan. The Luna Ultra only advertises the end of its serial number, e.g. 9SVKRS. Leave empty = strongest device with service BE80; the camera is verified against its device info.</sys:String>
+    <sys:String x:Key="Set_Ssid">Camera SSID:</sys:String>
+    <sys:String x:Key="Set_PairStart">Start pairing</sys:String>
+    <sys:String x:Key="Set_Cancel">Cancel</sys:String>
+    <sys:String x:Key="Set_Simulate">Simulation (no camera)</sys:String>
+    <sys:String x:Key="Set_PairInfo">First connection: the camera asks for approval on its own display — please confirm there. The BLE name is optional: the camera only reports the end of its serial number (e.g. 9SVKRS); with no entry the strongest BE80 device is taken and verified against its device info.</sys:String>
+    <sys:String x:Key="Set_PairLogGroup">Pairing log</sys:String>
+    <sys:String x:Key="Set_Save">Save</sys:String>
+    <sys:String x:Key="Set_LanguageGroup">Language</sys:String>
+    <sys:String x:Key="Set_LanguageLabel">Language:</sys:String>
+    <sys:String x:Key="Set_LanguageRestart">The change takes effect after the window is reopened.</sys:String>
+
+    <!-- Settings window: code-behind -->
+    <sys:String x:Key="Set_LogReady">Ready. Choose a Wi-Fi adapter, then start pairing.</sys:String>
+    <sys:String x:Key="Set_LogAdapters">{0} adapters listed ({1}).</sys:String>
+    <sys:String x:Key="Set_OnlyWireless">wireless only</sys:String>
+    <sys:String x:Key="Set_All">all</sys:String>
+    <sys:String x:Key="Set_LogSimulation">Simulation active — no Bluetooth is contacted.</sys:String>
+    <sys:String x:Key="Set_StatusRunning">running …</sys:String>
+    <sys:String x:Key="Set_StatusPaired">paired</sys:String>
+    <sys:String x:Key="Set_StatusCancelled">cancelled</sys:String>
+    <sys:String x:Key="Set_StatusError">error</sys:String>
+    <sys:String x:Key="Set_LogPairCancelled">Pairing cancelled.</sys:String>
+    <sys:String x:Key="Set_LogError">Error: {0}</sys:String>
+    <sys:String x:Key="Set_LogPassword">Camera Wi-Fi password captured (it is not logged).</sys:String>
+
+    <!--
+      Checklist for a new language:
+        1. Copy this file to Strings.<code>.xaml and translate the values only.
+        2. Never rename or drop keys — a missing key falls back to the key text itself.
+        3. Add the code to Loc.Supported and a LanguageOption entry in Loc.Languages.
+    -->
+
+</ResourceDictionary>

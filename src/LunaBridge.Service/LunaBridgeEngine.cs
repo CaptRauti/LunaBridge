@@ -26,6 +26,11 @@ internal static class LunaBridgeEngine
         string startSeq = "";
         int stepMs = 400;
         int keepAliveMs = 10000;
+        bool vcamOn = true;
+        string vcamName = VirtualCameraHost.DefaultFriendlyName;
+        string vcamClsid = VirtualCameraHost.DefaultSourceClsid;
+        int vcamLifetime = 0;   // 0 = Session (stirbt mit diesem Prozess), 1 = System
+        int vcamAccess = 1;     // 0 = CurrentUser, 1 = AllUsers (braucht Admin - der Dienst hat es)
 
         for (int i = 0; i < args.Length; i++)
         {
@@ -45,6 +50,15 @@ internal static class LunaBridgeEngine
                 case "--start-seq": startSeq = args[++i]; break;
                 case "--step-ms": stepMs = int.Parse(args[++i]); break;
                 case "--keepalive-ms": keepAliveMs = int.Parse(args[++i]); break;
+                case "--no-vcam": vcamOn = false; break;
+                case "--vcam-name": vcamName = args[++i]; break;
+                case "--vcam-clsid": vcamClsid = args[++i]; break;
+                case "--vcam-lifetime":
+                    vcamLifetime = args[++i].Equals("system", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+                    break;
+                case "--vcam-access":
+                    vcamAccess = args[++i].Equals("all", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+                    break;
             }
         }
 
@@ -56,6 +70,23 @@ internal static class LunaBridgeEngine
 
         using var ring = FrameRing.Create(ringName, width, height, width);
         Console.WriteLine($"ring ready: {FrameRing.RequiredSize(width, height) / 1024} KiB, {ring.Slots} slots, {ring.FrameBytes} bytes/frame");
+
+        // Virtuelle Kamera (Media Foundation) - der Dienst ist ihr Wirt, nicht mehr eine
+        // separate VCamSample.exe. Sie startet NACH dem Ring: die Media-Source oeffnet den
+        // Ring beim ersten Frame, und der muss bereits im GLOBALEN Namensraum liegen, sonst
+        // sieht der Frame Server (NT AUTHORITY\LocalService, Sitzung 0) ihn nicht
+        // (OpenFileMapping -> GetLastError=2) und liefert stillschweigend das Ersatzbild.
+        // Ein Fehlschlag ist nicht fatal: der DirectShow-Filter bedient OBS/ffmpeg weiter.
+        VirtualCameraHost? vcam = null;
+        if (vcamOn)
+        {
+            vcam = new VirtualCameraHost(vcamName, vcamClsid, vcamLifetime, vcamAccess);
+            Console.WriteLine(vcam.TryStart(out var vcamMsg) ? $"[vcam] {vcamMsg}" : $"[vcam] WARNUNG: {vcamMsg}");
+        }
+        else
+        {
+            Console.WriteLine("[vcam] virtuelle Kamera deaktiviert (--no-vcam)");
+        }
 
         using var decoder = new FfmpegHevcDecoder(width, height, ffmpegPath);
         var startCodes = string.IsNullOrWhiteSpace(startSeq)
@@ -106,8 +137,8 @@ internal static class LunaBridgeEngine
                         rewakes++;
                         Console.WriteLine($"[park ] {park.Threshold} flat frames - gimbal looks parked, re-waking (#{rewakes})");
                         Console.WriteLine(await link.RestartLiveAsync()
-                            ? "[park ] gimbal start pose + start live re-sent (cmd 226 {2:2}, cmd 1)"
-                            : "[park ] re-home failed, link looks down - will retry");
+                            ? "[park ] wake ladder + start pose + live re-sent (cmd 248, cmd 118, cmd 226 {2:2}, cmd 1)"
+                            : "[park ] wake failed, link looks down - will retry");
                     }
                 }
                 catch (OperationCanceledException) { break; }
@@ -222,9 +253,9 @@ internal static class LunaBridgeEngine
                 Frames: ring.PublishedSeq,
                 PendingReplies: link.PendingReplies,
                 Angle: null,
-                Note: link.StreamWidth == 0
-                    ? "Kamera meldet noch kein Format"
-                    : $"Kamera: {link.StreamWidth}x{link.StreamHeight}@{link.StreamFps}"));
+                // No prose from here: the client owns the wording of its status line (the ring
+                // geometry above already carries everything the UI shows).
+                Note: null));
             var server = new LunaControlServer(LunaControlCommands.DefaultPipeName, handler.HandleAsync);
             Console.WriteLine($"[ctl ] control pipe '{server.PipeName}' bereit " +
                               "(status, set-angle, get-angle, back-center, wake-head, acquire-live, " +
@@ -260,6 +291,7 @@ internal static class LunaBridgeEngine
         catch (OperationCanceledException) { }
         cts.Cancel();
         try { await Task.WhenAll(decodeTask, statsTask, stallTask, injectTask, controlTask ?? Task.CompletedTask); } catch { }
+        vcam?.Dispose();
         Console.WriteLine($"stopped — {ring.PublishedSeq} frames written to '{ringName}'");
         return 0;
     }

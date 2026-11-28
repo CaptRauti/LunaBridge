@@ -17,6 +17,7 @@
 #include <string>
 #include <mutex>
 #include <stdarg.h>
+#include <ocidl.h>   // ISpecifyPropertyPages / CAUUID
 
 #pragma comment(lib, "winmm.lib")
 
@@ -298,9 +299,464 @@ static void FlipRgb32Rows(unsigned char* base, int rowBytes, int height)
 }
 
 //---------------------------------------------------------------------------
+// Video-Eigenschaften (ProcAmp) — der Dialog "Video konfigurieren" unter OBS
+//
+// Consumer holen den Dialog ueber ISpecifyPropertyPages ab. Die Standardseite
+// liefert kswdmcap.ax: "VideoProcAmp Property Page"
+// {71F96464-78F3-11D0-A18C-00A0C9118956}. Sie fragt unser Objekt nach dem
+// Eigenschaftssatz PROPSETID_VIDCAP_VIDEOPROCAMP
+// {C6E13360-30AC-11D0-A18C-00A0C9118956} — je nach Consumer ueber
+// IKsPropertySet, IKsControl oder IAMVideoProcAmp. Alle drei Wege landen auf
+// demselben Kern.
+//
+// Umgesetzt und im Ausgabepuffer angewendet werden Helligkeit, Kontrast und
+// Saettigung. Alles andere wird abgelehnt, damit die Seite es als nicht
+// verfuegbar zeigt, statt Regler anzubieten, die nichts bewirken.
+//
+// Jede Anfrage wird protokolliert (C:/ProgramData/LunaBridge/vcam_<pid>.log).
+//---------------------------------------------------------------------------
+namespace
+{
+    DEFINE_GUID(PROPSETID_LB_VIDEOPROCAMP,
+        0xc6e13360, 0x30ac, 0x11d0, 0xa1, 0x8c, 0x00, 0xa0, 0xc9, 0x11, 0x89, 0x56);
+
+    // {71F96464-78F3-11D0-A18C-00A0C9118956} "VideoProcAmp Property Page" (kswdmcap.ax)
+    DEFINE_GUID(CLSID_LB_VideoProcAmpPage,
+        0x71f96464, 0x78f3, 0x11d0, 0xa1, 0x8c, 0x00, 0xa0, 0xc9, 0x11, 0x89, 0x56);
+
+    // {71F96467-78F3-11D0-A18C-00A0C9118956} "VideoStreamConfig Property Page"
+    // (dieselbe Datei) — der Dialog "Datenstromformat", den UVC-Kameras zeigen.
+    DEFINE_GUID(CLSID_LB_VideoStreamConfigPage,
+        0x71f96467, 0x78f3, 0x11d0, 0xa1, 0x8c, 0x00, 0xa0, 0xc9, 0x11, 0x89, 0x56);
+
+    // {28F54685-06FD-11D2-B27A-00A0C9223196} IKsControl. Eigener Name bei echter
+    // IID, damit kein SDK-Header kollidieren kann; die Aufrufparameter werden als
+    // void* gefuehrt, was zur echten Signatur ABI-gleich ist. Die IID steht
+    // ausgeschrieben, weil __uuidof in einem namenlosen Namensraum nicht traegt.
+    static const GUID IID_LB_IKsControl =
+    { 0x28f54685, 0x06fd, 0x11d2, { 0xb2, 0x7a, 0x00, 0xa0, 0xc9, 0x22, 0x31, 0x96 } };
+
+    struct ILbKsControl : public IUnknown
+    {
+        virtual HRESULT STDMETHODCALLTYPE KsProperty(void* property, ULONG propertyLength,
+            void* propertyData, ULONG dataLength, ULONG* bytesReturned) = 0;
+        virtual HRESULT STDMETHODCALLTYPE KsMethod(void* method, ULONG methodLength,
+            void* methodData, ULONG dataLength, ULONG* bytesReturned) = 0;
+        virtual HRESULT STDMETHODCALLTYPE KsEvent(void* event, ULONG eventLength,
+            void* eventData, ULONG dataLength, ULONG* bytesReturned) = 0;
+    };
+
+    // KSPROPERTY-Ids des Video-Proc-Amp-Satzes (ksmedia.h); Reihenfolge = Id.
+    enum
+    {
+        LB_VPAC_BRIGHTNESS = 0, LB_VPAC_CONTRAST = 1, LB_VPAC_HUE = 2, LB_VPAC_SATURATION = 3,
+        LB_VPAC_SHARPNESS = 4, LB_VPAC_GAMMA = 5, LB_VPAC_COLORENABLE = 6, LB_VPAC_WHITEBALANCE = 7,
+        LB_VPAC_BACKLIGHT = 8, LB_VPAC_GAIN = 9,
+    };
+
+    const ULONG LB_KSPROPERTY_TYPE_GET = 1;
+    const ULONG LB_KSPROPERTY_TYPE_SET = 2;
+    const ULONG LB_KSPROPERTY_TYPE_BASICSUPPORT = 0x200;
+    const ULONG LB_KSPROPERTY_SUPPORT_GET = 1;
+    const ULONG LB_KSPROPERTY_SUPPORT_SET = 2;
+    const LONG  LB_VPAC_FLAGS_MANUAL = 2;   // VideoProcAmp_Flags_Manual
+
+    struct LB_KSPROPERTY { GUID Set; ULONG Id; ULONG Flags; };
+    struct LB_VIDEOPROCAMP_S { LB_KSPROPERTY Property; LONG Value; LONG Flags; LONG Capabilities; };
+
+    struct LbPropDesc { ULONG id; const char* name; LONG min; LONG max; LONG def; bool implemented; };
+
+    const LbPropDesc kLbProps[] =
+    {
+        { LB_VPAC_BRIGHTNESS,   "Helligkeit",    0, 255, 128, true  },
+        { LB_VPAC_CONTRAST,     "Kontrast",      0, 255, 128, true  },
+        { LB_VPAC_HUE,          "Farbton",       0, 255, 128, false },
+        { LB_VPAC_SATURATION,   "Saettigung",    0, 255, 128, true  },
+        { LB_VPAC_SHARPNESS,    "Schaerfe",      0, 255, 128, false },
+        { LB_VPAC_GAMMA,        "Gamma",         0, 255, 128, false },
+        { LB_VPAC_COLORENABLE,  "Farbe",         0, 255,   0, false },
+        { LB_VPAC_WHITEBALANCE, "Weissabgleich", 0, 255, 128, false },
+        { LB_VPAC_BACKLIGHT,    "Gegenlicht",    0, 255, 128, false },
+        { LB_VPAC_GAIN,         "Verstaerkung",  0, 255, 128, false },
+    };
+    const int kLbPropCount = _countof(kLbProps);
+
+    class CLbProcAmp
+    {
+    public:
+        // Neben dem Protokoll: der Stand der Regler soll den Neustart von OBS
+        // oder des Browsers ueberleben.
+        static const char* Path() { return "C:/ProgramData/LunaBridge/procamp.txt"; }
+
+        CLbProcAmp()
+        {
+            for (int i = 0; i < kLbPropCount; i++) m_value[i] = kLbProps[i].def;
+            Load();
+        }
+
+        LONG Value(int slot) const { return m_value[slot]; }
+
+        void Store(int slot, LONG v)
+        {
+            const LbPropDesc& d = kLbProps[slot];
+            m_value[slot] = (v < d.min) ? d.min : ((v > d.max) ? d.max : v);
+            Save();
+        }
+
+        // Je Zeile "Id=Wert". Unlesbare Zeilen und unbekannte Ids werden
+        // uebergangen; eine halb geschriebene Datei kostet also nur den Wert.
+        void Load()
+        {
+            FILE* f = fopen(Path(), "rb");
+            if (f == nullptr)
+            {
+                CamLog("ProcAmp: keine Datei, Regler auf Standard");
+                return;
+            }
+            char line[128];
+            int n = 0;
+            while (fgets(line, sizeof(line), f))
+            {
+                const char* p = line;
+                ULONG id = 0; bool any = false;
+                while (*p >= '0' && *p <= '9') { id = id * 10 + (ULONG)(*p - '0'); p++; any = true; }
+                if (!any || *p != '=') continue;
+                p++;
+                LONG v = 0; any = false;
+                while (*p >= '0' && *p <= '9') { v = v * 10 + (LONG)(*p - '0'); p++; any = true; }
+                const int slot = any ? SlotForId(id) : -1;
+                if (slot < 0 || !kLbProps[slot].implemented) continue;
+                const LbPropDesc& d = kLbProps[slot];
+                m_value[slot] = (v < d.min) ? d.min : ((v > d.max) ? d.max : v);
+                n++;
+            }
+            fclose(f);
+            CamLog("ProcAmp geladen (%d Wert(e)): Helligkeit %ld, Kontrast %ld, Saettigung %ld", n,
+                Value(LB_VPAC_BRIGHTNESS), Value(LB_VPAC_CONTRAST), Value(LB_VPAC_SATURATION));
+        }
+
+        void Save() const
+        {
+            FILE* f = fopen(Path(), "wb");
+            if (f == nullptr)
+            {
+                CamLog("ProcAmp: '%s' nicht schreibbar, Stand nur im Speicher", Path());
+                return;
+            }
+            for (int i = 0; i < kLbPropCount; i++)
+                if (kLbProps[i].implemented) fprintf(f, "%lu=%ld\n", kLbProps[i].id, (long)m_value[i]);
+            fclose(f);
+            CamLog("ProcAmp gespeichert: %s", Path());
+        }
+
+        static int SlotForId(ULONG id)
+        {
+            for (int i = 0; i < kLbPropCount; i++) if (kLbProps[i].id == id) return i;
+            return -1;
+        }
+
+        // 128 ist in allen drei Reglern die neutrale Stellung.
+        bool Neutral() const
+        {
+            return Value(LB_VPAC_BRIGHTNESS) == 128 && Value(LB_VPAC_CONTRAST) == 128
+                && Value(LB_VPAC_SATURATION) == 128;
+        }
+
+    private:
+        volatile LONG m_value[kLbPropCount];
+    };
+
+    LONG LbClamp(LONG v, LONG lo, LONG hi) { return v < lo ? lo : (v > hi ? hi : v); }
+
+    // Gemeinsamer Kern. data zeigt auf den Nutzteil; der Aufrufer hat entweder
+    // den vollen KSPROPERTY_VIDEOPROCAMP_S uebergeben oder nur dessen letzte
+    // drei Felder (Value/Flags/Capabilities) — beides wird erkannt.
+    HRESULT LbProcAmpKs(CLbProcAmp& amp, const char* who, ULONG id, ULONG kspFlags,
+                        void* data, ULONG dataLen, ULONG* bytesReturned)
+    {
+        if (bytesReturned) *bytesReturned = 0;
+
+        const int slot = CLbProcAmp::SlotForId(id);
+        if (slot < 0 || !kLbProps[slot].implemented)
+        {
+            CamLog("%s Id %lu -> nicht unterstuetzt", who, id);
+            return E_PROP_ID_UNSUPPORTED;
+        }
+
+        const LbPropDesc& d = kLbProps[slot];
+        const bool wantSet = (kspFlags & LB_KSPROPERTY_TYPE_SET) != 0;
+        const bool wantGet = (kspFlags & LB_KSPROPERTY_TYPE_GET) != 0;
+
+        // Wertebereich-Auskunft. Sie kommt mit GET im Flags-Feld, meint aber
+        // keine Werte, sondern eine Beschreibung — deshalb vor allem anderen.
+        if (kspFlags & LB_KSPROPERTY_TYPE_BASICSUPPORT)
+        {
+            // KSPROPERTY_DESCRIPTION (28 Byte) + Mitgliederliste (16) + ein
+            // Eintrag als Schrittweite mit Grenzen (16) = 60 Byte.
+            const ULONG descSize = 60;
+            CamLog("%s Id %lu (%s) BASICSUPPORT: Puffer %lu Byte", who, id, d.name, dataLen);
+            if (data != nullptr && dataLen >= 28)
+            {
+                BYTE* p = (BYTE*)data;
+                memset(p, 0, dataLen);
+                *(ULONG*)(p + 0) = LB_KSPROPERTY_SUPPORT_GET | LB_KSPROPERTY_SUPPORT_SET;
+                *(ULONG*)(p + 4) = descSize;
+                *(ULONG*)(p + 24) = 1;              // MembersListCount
+                if (dataLen >= descSize)
+                {
+                    *(ULONG*)(p + 28) = 1;          // MembersFlags = Bereich
+                    *(ULONG*)(p + 32) = 16;         // MembersSize
+                    *(ULONG*)(p + 36) = 1;          // MembersCount
+                    *(ULONG*)(p + 44) = 1;          // SteppingDelta
+                    *(LONG*)(p + 52) = d.min;
+                    *(LONG*)(p + 56) = d.max;
+                    CamLog("   -> Bereich %ld..%ld, Schritt 1", d.min, d.max);
+                }
+            }
+            if (bytesReturned) *bytesReturned = descSize;
+            return S_OK;
+        }
+
+        BYTE* fields = (BYTE*)data;
+        ULONG payload = dataLen;
+        if (data != nullptr && dataLen >= sizeof(LB_VIDEOPROCAMP_S))
+        {
+            fields += sizeof(LB_KSPROPERTY);              // Nutzteil im vollen Satz
+            payload = dataLen - (ULONG)sizeof(LB_KSPROPERTY);
+        }
+        const bool haveFields = (fields != nullptr) && (payload >= 3 * sizeof(LONG));
+
+        CamLog("%s Id %lu (%s) %s: daten=%lu nutzteil=%lu", who, id, d.name,
+            wantSet ? "SET" : (wantGet ? "GET" : "SONSTIGES"), dataLen, payload);
+
+        if (wantSet)
+        {
+            if (!haveFields) return E_INVALIDARG;
+            LONG v = LbClamp(((LONG*)fields)[0], d.min, d.max);
+            amp.Store(slot, v);
+            CamLog("   -> gesetzt: %s = %ld", d.name, v);
+            return S_OK;
+        }
+
+        if (wantGet)
+        {
+            if (!haveFields) return E_INVALIDARG;
+            LONG* out = (LONG*)fields;
+            out[0] = amp.Value(slot);
+            out[1] = LB_VPAC_FLAGS_MANUAL;
+            out[2] = LB_VPAC_FLAGS_MANUAL;
+            if (bytesReturned) *bytesReturned = (ULONG)(3 * sizeof(LONG));
+            CamLog("   -> geliefert: %s = %ld (min %ld, max %ld, Standard %ld)",
+                d.name, out[0], d.min, d.max, d.def);
+            return S_OK;
+        }
+
+        // Unbekannte Anforderung: protokollieren und nichts behaupten, statt
+        // Werte zu liefern, die der Aufrufer falsch auslegt.
+        CamLog("   -> unbekannte Anforderung (Flaggen 0x%lX), keine Daten geliefert",
+            (unsigned long)kspFlags);
+        return S_OK;
+    }
+
+    // Wendet die drei Regler auf NV12 an. Die neutrale Stellung (128) ist
+    // Durchgriff — der Normalfall kostet also nichts. Der Y-Wert bleibt im
+    // begrenzten Hub 16..235, weil das Ringbild begrenzt ist.
+    void LbApplyProcAmp(unsigned char* nv12, int w, int h, int stride,
+                        LONG brightness, LONG contrast, LONG saturation)
+    {
+        const int offset = (int)brightness - 128;
+        const int gain = (int)contrast;
+        const int sat = (int)saturation;
+
+        if (offset != 0 || gain != 128)
+        {
+            for (int y = 0; y < h; ++y)
+            {
+                unsigned char* row = nv12 + (size_t)y * stride;
+                for (int x = 0; x < w; ++x)
+                {
+                    int v = ((row[x] - 128) * gain) / 128 + 128 + offset;
+                    row[x] = (unsigned char)LbClamp(v, 16, 235);
+                }
+            }
+        }
+
+        if (sat != 128)
+        {
+            unsigned char* chroma = nv12 + (size_t)stride * h;
+            const size_t bytes = (size_t)stride * (h / 2);
+            for (size_t i = 0; i < bytes; ++i)
+            {
+                int v = 128 + ((int)chroma[i] - 128) * sat / 128;
+                chroma[i] = (unsigned char)(v < 0 ? 0 : (v > 255 ? 255 : v));
+            }
+        }
+    }
+
+    // IAMVideoProcAmp als eigenes Objekt: ihre Get/Set haben andere Signaturen
+    // als die von IKsPropertySet, und beide im selben Interface zu erben laesst
+    // die Namen kollidieren. who unterscheidet im Protokoll, wer gefragt hat.
+    class CLbVideoProcAmp : public IAMVideoProcAmp
+    {
+    public:
+        CLbVideoProcAmp(CLbProcAmp* state, const char* who) : m_state(state), m_who(who), m_ref(1) {}
+
+        STDMETHODIMP QueryInterface(REFIID riid, void** ppv) override
+        {
+            if (ppv == nullptr) return E_POINTER;
+            if (riid == IID_IUnknown || riid == IID_IAMVideoProcAmp)
+            {
+                *ppv = static_cast<IAMVideoProcAmp*>(this);
+                AddRef();
+                return S_OK;
+            }
+            *ppv = nullptr;
+            CamLog("%s IAMVideoProcAmp: andere Schnittstelle angefragt -> abgelehnt", m_who);
+            return E_NOINTERFACE;
+        }
+        STDMETHODIMP_(ULONG) AddRef() override { return (ULONG)InterlockedIncrement(&m_ref); }
+        STDMETHODIMP_(ULONG) Release() override
+        {
+            const ULONG n = (ULONG)InterlockedDecrement(&m_ref);
+            if (n == 0) delete this;
+            return n;
+        }
+
+        STDMETHODIMP GetRange(long Property, long* pMin, long* pMax, long* pSteppingDelta,
+                              long* pDefault, long* pCapsFlags) override
+        {
+            const int slot = CLbProcAmp::SlotForId((ULONG)Property);
+            if (slot < 0 || !kLbProps[slot].implemented) return E_INVALIDARG;
+            const LbPropDesc& d = kLbProps[slot];
+            if (pMin) *pMin = d.min;
+            if (pMax) *pMax = d.max;
+            if (pSteppingDelta) *pSteppingDelta = 1;
+            if (pDefault) *pDefault = d.def;
+            if (pCapsFlags) *pCapsFlags = LB_VPAC_FLAGS_MANUAL;
+            CamLog("%s IAMVideoProcAmp GetRange(%s) -> %ld..%ld, Schritt 1, Standard %ld",
+                m_who, d.name, d.min, d.max, d.def);
+            return S_OK;
+        }
+
+        STDMETHODIMP Set(long Property, long lValue, long Flags) override
+        {
+            const int slot = CLbProcAmp::SlotForId((ULONG)Property);
+            if (slot < 0 || !kLbProps[slot].implemented) return E_INVALIDARG;
+            const LbPropDesc& d = kLbProps[slot];
+            const LONG v = LbClamp(lValue, d.min, d.max);
+            m_state->Store(slot, v);
+            CamLog("%s IAMVideoProcAmp Set(%s) = %ld (Flaggen %ld)", m_who, d.name, v, Flags);
+            return S_OK;
+        }
+
+        STDMETHODIMP Get(long Property, long* lValue, long* Flags) override
+        {
+            const int slot = CLbProcAmp::SlotForId((ULONG)Property);
+            if (slot < 0 || !kLbProps[slot].implemented) return E_INVALIDARG;
+            if (lValue) *lValue = m_state->Value(slot);
+            if (Flags) *Flags = LB_VPAC_FLAGS_MANUAL;
+            CamLog("%s IAMVideoProcAmp Get(%s) = %ld", m_who, kLbProps[slot].name,
+                lValue ? (long)*lValue : -1);
+            return S_OK;
+        }
+
+    private:
+        CLbProcAmp* m_state;
+        const char* m_who;
+        LONG m_ref;
+    };
+
+    // Manche Consumer legen statt dwPropID ein KSPROPERTY in die Instanzdaten.
+    // Beides annehmen und im Protokoll festhalten, was tatsaechlich kam.
+    void LbDecodeInstanceData(LPVOID pInstanceData, DWORD cbInstanceData, DWORD dwPropID,
+                              ULONG fallbackFlags, ULONG& id, ULONG& flags)
+    {
+        id = dwPropID;
+        flags = fallbackFlags;
+        if (pInstanceData && cbInstanceData >= sizeof(LB_KSPROPERTY))
+        {
+            const LB_KSPROPERTY* p = (const LB_KSPROPERTY*)pInstanceData;
+            id = p->Id;
+            if (p->Flags) flags = p->Flags;
+            CamLog("   Instanzdaten: Satz %s, Id %lu, Flaggen %lu",
+                IsEqualGUID(p->Set, PROPSETID_LB_VIDEOPROCAMP) ? "ProcAmp" : "fremd", p->Id, p->Flags);
+        }
+    }
+
+    // Die drei Wege, die eine Eigenschaftsseite nehmen kann, enden hier.
+    HRESULT LbProcAmpSet(CLbProcAmp& amp, const char* who, REFGUID guidPropSet, DWORD dwPropID,
+                         LPVOID pInstanceData, DWORD cbInstanceData, LPVOID pPropData, DWORD cbPropData)
+    {
+        if (!IsEqualGUID(guidPropSet, PROPSETID_LB_VIDEOPROCAMP)) return E_PROP_SET_UNSUPPORTED;
+        ULONG id = dwPropID;
+        ULONG flags = LB_KSPROPERTY_TYPE_SET;
+        LbDecodeInstanceData(pInstanceData, cbInstanceData, dwPropID, flags, id, flags);
+        ULONG dummy = 0;
+        return LbProcAmpKs(amp, who, id, flags, pPropData, cbPropData, &dummy);
+    }
+
+    HRESULT LbProcAmpGet(CLbProcAmp& amp, const char* who, REFGUID guidPropSet, DWORD dwPropID,
+                         LPVOID pInstanceData, DWORD cbInstanceData, LPVOID pPropData, DWORD cbPropData,
+                         DWORD* pcbReturned)
+    {
+        if (!IsEqualGUID(guidPropSet, PROPSETID_LB_VIDEOPROCAMP)) return E_PROP_SET_UNSUPPORTED;
+        ULONG id = dwPropID;
+        ULONG flags = LB_KSPROPERTY_TYPE_GET;
+        LbDecodeInstanceData(pInstanceData, cbInstanceData, dwPropID, flags, id, flags);
+        ULONG got = 0;
+        const HRESULT hr = LbProcAmpKs(amp, who, id, flags, pPropData, cbPropData, &got);
+        if (pcbReturned) *pcbReturned = got;
+        return hr;
+    }
+
+    HRESULT LbProcAmpQuerySupported(const char* who, REFGUID guidPropSet, DWORD dwPropID, DWORD* pTypeSupport)
+    {
+        if (!IsEqualGUID(guidPropSet, PROPSETID_LB_VIDEOPROCAMP)) return E_PROP_SET_UNSUPPORTED;
+        const int slot = CLbProcAmp::SlotForId(dwPropID);
+        if (slot < 0 || !kLbProps[slot].implemented)
+        {
+            CamLog("%s QuerySupported Id %lu -> nicht unterstuetzt", who, dwPropID);
+            return E_PROP_ID_UNSUPPORTED;
+        }
+        if (pTypeSupport) *pTypeSupport = LB_KSPROPERTY_SUPPORT_GET | LB_KSPROPERTY_SUPPORT_SET;
+        CamLog("%s QuerySupported(%s) -> lesen und schreiben", who, kLbProps[slot].name);
+        return S_OK;
+    }
+
+    HRESULT LbProcAmpKsProperty(CLbProcAmp& amp, const char* who, void* property, ULONG propertyLength,
+                                void* propertyData, ULONG dataLength, ULONG* bytesReturned)
+    {
+        if (property == nullptr || propertyLength < sizeof(LB_KSPROPERTY)) return E_INVALIDARG;
+        const LB_KSPROPERTY* p = (const LB_KSPROPERTY*)property;
+        if (!IsEqualGUID(p->Set, PROPSETID_LB_VIDEOPROCAMP))
+        {
+            CamLog("%s KsProperty: fremder Satz -> abgelehnt", who);
+            return E_PROP_SET_UNSUPPORTED;
+        }
+        return LbProcAmpKs(amp, who, p->Id, p->Flags, propertyData, dataLength, bytesReturned);
+    }
+
+    // Die Standardseite kommt aus kswdmcap.ax; sie braucht keine eigene
+    // Registrierung, nur ihre CLSID in der Antwort.
+    HRESULT LbFillProcAmpPages(CAUUID* pPages)
+    {
+        if (pPages == nullptr) return E_POINTER;
+        CamLog("GetPages: \"Video-Proc-Verstaerker\" + \"Datenstromformat\" angeboten");
+        pPages->cElems = 2;
+        pPages->pElems = (GUID*)CoTaskMemAlloc(2 * sizeof(GUID));
+        if (pPages->pElems == nullptr) { pPages->cElems = 0; return E_OUTOFMEMORY; }
+        pPages->pElems[0] = CLSID_LB_VideoProcAmpPage;
+        pPages->pElems[1] = CLSID_LB_VideoStreamConfigPage;
+        return S_OK;
+    }
+}
+
+//---------------------------------------------------------------------------
 // Output pin / stream
 //---------------------------------------------------------------------------
-class CLunaBridgeStream : public CSourceStream, public IAMStreamConfig, public IKsPropertySet
+class CLunaBridgeStream : public CSourceStream, public IAMStreamConfig, public IKsPropertySet,
+                          public ILbKsControl, public ISpecifyPropertyPages,
+                          public IAMVideoCompression
 {
 public:
     // Resolves the IUnknown that arrives via IAMStreamConfig (and routes
@@ -308,7 +764,9 @@ public:
     // expect). GetOwner() points at our non-delegating unknown.
     DECLARE_IUNKNOWN
 
-    CLunaBridgeStream(HRESULT* phr, CSource* pParent, LPCWSTR pPinName);
+    // pProcAmp gehoert dem Filter und ist mit ihm geteilt: die
+    // Eigenschaftsseite soll denselben Stand sehen, egal wen sie fragt.
+    CLunaBridgeStream(HRESULT* phr, CSource* pParent, LPCWSTR pPinName, CLbProcAmp* pProcAmp);
     ~CLunaBridgeStream();
 
     HRESULT FillBuffer(IMediaSample* pSample) override;
@@ -326,6 +784,23 @@ public:
     STDMETHODIMP GetNumberOfCapabilities(int* piCount, int* piSize) override;
     STDMETHODIMP GetStreamCaps(int iIndex, AM_MEDIA_TYPE** ppmt, BYTE* pSCC) override;
 
+    // IAMVideoCompression — der Dialog "Datenstromformat" verlangt sie zusaetzlich
+    // zu IAMStreamConfig und IPin. Unser Bild ist unkomprimiert: Qualitaet und
+    // Fenstergroesse werden beantwortet, Schluesselbilder gibt es nicht.
+    STDMETHODIMP put_KeyFrameRate(long KeyFrameRate) override;
+    STDMETHODIMP get_KeyFrameRate(long* pKeyFrameRate) override;
+    STDMETHODIMP put_PFramesPerKeyFrame(long PFramesPerKeyFrame) override;
+    STDMETHODIMP get_PFramesPerKeyFrame(long* pPFramesPerKeyFrame) override;
+    STDMETHODIMP put_Quality(double Quality) override;
+    STDMETHODIMP get_Quality(double* pQuality) override;
+    STDMETHODIMP put_WindowSize(DWORDLONG WindowSize) override;
+    STDMETHODIMP get_WindowSize(DWORDLONG* pWindowSize) override;
+    STDMETHODIMP GetInfo(LPWSTR pszVersion, int* pcbVersion, LPWSTR pszDescription,
+        int* pcbDescription, long* pDefaultKeyFrameRate, long* pDefaultPFramesPerKey,
+        double* pDefaultQuality, long* pCapabilities) override;
+    STDMETHODIMP OverrideKeyFrame(long FrameNumber) override;
+    STDMETHODIMP OverrideFrameSize(long FrameNumber, long Size) override;
+
     // IKsPropertySet — how every consumer classifies a pin as a capture video
     // pin (AMPROPSETID_Pin / AMPROPERTY_PIN_CATEGORY -> PIN_CATEGORY_CAPTURE).
     // Without it ffmpeg does not see a usable output pin at all.
@@ -336,8 +811,25 @@ public:
                      DWORD* pcbReturned) override;
     STDMETHODIMP QuerySupported(REFGUID guidPropSet, DWORD dwPropID, DWORD* pTypeSupport) override;
 
+    // ILbKsControl — der Weg, den die Seite aus kswdmcap.ax voraussichtlich
+    // nimmt (KsProperty mit vollem KSPROPERTY).
+    STDMETHODIMP KsProperty(void* property, ULONG propertyLength,
+                            void* propertyData, ULONG dataLength, ULONG* bytesReturned) override;
+    STDMETHODIMP KsMethod(void* method, ULONG methodLength,
+                          void* methodData, ULONG dataLength, ULONG* bytesReturned) override;
+    STDMETHODIMP KsEvent(void* event, ULONG eventLength,
+                         void* eventData, ULONG dataLength, ULONG* bytesReturned) override;
+
+    // ISpecifyPropertyPages — der Dialog "Video konfigurieren".
+    STDMETHODIMP GetPages(CAUUID* pPages) override;
+
+    // IAMVideoProcAmp steckt in einem eigenen Objekt (siehe CLbVideoProcAmp).
+    CLbVideoProcAmp* ProcAmpInterface();
+
 private:
     FrameRingReader m_ring;
+    CLbProcAmp* m_procAmp;
+    CLbVideoProcAmp* m_procAmpInterface;
     std::vector<unsigned char> m_frame;
     std::vector<unsigned char> m_rotated;  // Zielpuffer der 180-Grad-Drehung
     bool m_rotate180;
@@ -348,13 +840,15 @@ private:
     DWORD m_lastTick;
 };
 
-CLunaBridgeStream::CLunaBridgeStream(HRESULT* phr, CSource* pParent, LPCWSTR pPinName)
+CLunaBridgeStream::CLunaBridgeStream(HRESULT* phr, CSource* pParent, LPCWSTR pPinName, CLbProcAmp* pProcAmp)
     : CSourceStream(L"LunaBridge", phr, pParent, pPinName),
+      m_procAmp(pProcAmp), m_procAmpInterface(nullptr),
       m_rotate180(false), m_loggedFirstFrame(false), m_bRgb32(false), m_rgb32BottomUp(true), m_rtNext(0), m_lastTick(0)
 {
     m_frame.resize(kNv12Bytes);
     m_rotated.resize(kNv12Bytes);
     m_rotate180 = (ReadRotationDegrees() == 180.0f);
+    if (m_procAmp) m_procAmpInterface = new CLbVideoProcAmp(m_procAmp, "Pin/ProcAmp");
     m_ring.Open(0);
     CamLog("Stream angelegt: %dx%d@%d, Ring offen=%s, Drehung=%s",
         kWidth, kHeight, kFps, m_ring.Header() ? "ja" : "nein", m_rotate180 ? "180" : "0");
@@ -363,6 +857,8 @@ CLunaBridgeStream::CLunaBridgeStream(HRESULT* phr, CSource* pParent, LPCWSTR pPi
 
 CLunaBridgeStream::~CLunaBridgeStream()
 {
+    if (m_procAmpInterface) m_procAmpInterface->Release();
+    m_procAmpInterface = nullptr;
     m_ring.Close();
 }
 
@@ -391,11 +887,23 @@ HRESULT CLunaBridgeStream::FillBuffer(IMediaSample* pSample)
             kWidth, kHeight, m_bRgb32 ? "RGB32" : "NV12", ts);
     }
 
+    // Die Regler wirken auf unsere Kopie (m_frame/m_rotated), nie auf den
+    // geteilten Ring — andere Verbraucher sehen das unveraenderte Bild.
     const unsigned char* frame = m_frame.data();
     if (m_rotate180)
     {
         RotateNv12_180(m_frame.data(), m_rotated.data(), kWidth, kHeight, kWidth);
         frame = m_rotated.data();
+        if (m_procAmp && !m_procAmp->Neutral())
+            LbApplyProcAmp(m_rotated.data(), kWidth, kHeight, kWidth,
+                m_procAmp->Value(LB_VPAC_BRIGHTNESS), m_procAmp->Value(LB_VPAC_CONTRAST),
+                m_procAmp->Value(LB_VPAC_SATURATION));
+    }
+    else if (m_procAmp && !m_procAmp->Neutral())
+    {
+        LbApplyProcAmp(m_frame.data(), kWidth, kHeight, kWidth,
+            m_procAmp->Value(LB_VPAC_BRIGHTNESS), m_procAmp->Value(LB_VPAC_CONTRAST),
+            m_procAmp->Value(LB_VPAC_SATURATION));
     }
 
     if (m_bRgb32)
@@ -513,10 +1021,26 @@ HRESULT CLunaBridgeStream::DecideBufferSize(IMemAllocator* pAlloc, ALLOCATOR_PRO
 STDMETHODIMP CLunaBridgeStream::NonDelegatingQueryInterface(REFIID riid, void** ppv)
 {
     if (ppv == NULL) return E_POINTER;
+    // Kein Protokoll je Anfrage: die interessanten Schnittstellen melden sich
+    // weiter unten selbst (Formatdialog), der Rest waere nur Rauschen.
     if (riid == IID_IAMStreamConfig)
         return GetInterface(static_cast<IAMStreamConfig*>(this), ppv);
+    if (riid == IID_IAMVideoCompression)
+    {
+        CamLog("Pin: IAMVideoCompression angefragt (Formatdialog)");
+        return GetInterface(static_cast<IAMVideoCompression*>(this), ppv);
+    }
     if (riid == IID_IKsPropertySet)
         return GetInterface(static_cast<IKsPropertySet*>(this), ppv);
+    if (IsEqualGUID(riid, IID_LB_IKsControl))
+        return GetInterface(static_cast<ILbKsControl*>(this), ppv);
+    if (riid == __uuidof(ISpecifyPropertyPages))
+        return GetInterface(static_cast<ISpecifyPropertyPages*>(this), ppv);
+    if (riid == IID_IAMVideoProcAmp)
+    {
+        CamLog("Pin: IAMVideoProcAmp angefragt");
+        return m_procAmpInterface ? m_procAmpInterface->QueryInterface(riid, ppv) : E_NOINTERFACE;
+    }
     return CSourceStream::NonDelegatingQueryInterface(riid, ppv);
 }
 
@@ -550,6 +1074,7 @@ static void FillVideoCaps(const VIDEOINFOHEADER& vih, VIDEO_STREAM_CONFIG_CAPS& 
 
 STDMETHODIMP CLunaBridgeStream::GetNumberOfCapabilities(int* piCount, int* piSize)
 {
+    CamLog("Pin/IAMStreamConfig: GetNumberOfCapabilities");
     if (piCount == NULL || piSize == NULL) return E_POINTER;
     *piCount = 2;                              // NV12 and RGB32
     *piSize = sizeof(VIDEO_STREAM_CONFIG_CAPS); // the caller sizes its caps buffer from this
@@ -558,6 +1083,7 @@ STDMETHODIMP CLunaBridgeStream::GetNumberOfCapabilities(int* piCount, int* piSiz
 
 STDMETHODIMP CLunaBridgeStream::GetStreamCaps(int iIndex, AM_MEDIA_TYPE** ppmt, BYTE* pSCC)
 {
+    CamLog("Pin/IAMStreamConfig: GetStreamCaps");
     if (ppmt == NULL) return E_POINTER;
     if (iIndex < 0 || iIndex > 1) return S_FALSE;
 
@@ -577,6 +1103,7 @@ STDMETHODIMP CLunaBridgeStream::GetStreamCaps(int iIndex, AM_MEDIA_TYPE** ppmt, 
 
 STDMETHODIMP CLunaBridgeStream::GetFormat(AM_MEDIA_TYPE** ppmt)
 {
+    CamLog("Pin/IAMStreamConfig: GetFormat");
     if (ppmt == NULL) return E_POINTER;
 
     CMediaType mt;
@@ -589,6 +1116,7 @@ STDMETHODIMP CLunaBridgeStream::GetFormat(AM_MEDIA_TYPE** ppmt)
 
 STDMETHODIMP CLunaBridgeStream::SetFormat(AM_MEDIA_TYPE* pmt)
 {
+    CamLog("Pin/IAMStreamConfig: SetFormat");
     if (pmt == NULL) return E_INVALIDARG;
     if (pmt->majortype != MEDIATYPE_Video) return E_INVALIDARG;
     if (pmt->formattype != FORMAT_VideoInfo) return E_INVALIDARG;
@@ -607,16 +1135,30 @@ STDMETHODIMP CLunaBridgeStream::SetFormat(AM_MEDIA_TYPE* pmt)
 }
 
 //---------------------------------------------------------------------------
-// IKsPropertySet
+// IKsPropertySet / IKsControl / ISpecifyPropertyPages
 //---------------------------------------------------------------------------
-STDMETHODIMP CLunaBridgeStream::Set(REFGUID, DWORD, LPVOID, DWORD, LPVOID, DWORD)
+STDMETHODIMP CLunaBridgeStream::Set(REFGUID guidPropSet, DWORD dwPropID, LPVOID pInstanceData,
+                                    DWORD cbInstanceData, LPVOID pPropData, DWORD cbPropData)
 {
+    if (IsEqualGUID(guidPropSet, PROPSETID_LB_VIDEOPROCAMP))
+    {
+        if (!m_procAmp) return E_PROP_SET_UNSUPPORTED;
+        return LbProcAmpSet(*m_procAmp, "Pin/ProcAmp", guidPropSet, dwPropID,
+                            pInstanceData, cbInstanceData, pPropData, cbPropData);
+    }
     return E_PROP_SET_UNSUPPORTED; // the pin category is read-only metadata
 }
 
-STDMETHODIMP CLunaBridgeStream::Get(REFGUID guidPropSet, DWORD dwPropID, LPVOID, DWORD,
-                                    LPVOID pPropData, DWORD cbPropData, DWORD* pcbReturned)
+STDMETHODIMP CLunaBridgeStream::Get(REFGUID guidPropSet, DWORD dwPropID, LPVOID pInstanceData,
+                                    DWORD cbInstanceData, LPVOID pPropData, DWORD cbPropData,
+                                    DWORD* pcbReturned)
 {
+    if (IsEqualGUID(guidPropSet, PROPSETID_LB_VIDEOPROCAMP))
+    {
+        if (!m_procAmp) return E_PROP_SET_UNSUPPORTED;
+        return LbProcAmpGet(*m_procAmp, "Pin/ProcAmp", guidPropSet, dwPropID,
+                            pInstanceData, cbInstanceData, pPropData, cbPropData, pcbReturned);
+    }
     if (IsEqualGUID(guidPropSet, AMPROPSETID_Pin) && dwPropID == AMPROPERTY_PIN_CATEGORY)
     {
         if (pcbReturned == NULL) return E_POINTER;
@@ -631,6 +1173,8 @@ STDMETHODIMP CLunaBridgeStream::Get(REFGUID guidPropSet, DWORD dwPropID, LPVOID,
 STDMETHODIMP CLunaBridgeStream::QuerySupported(REFGUID guidPropSet, DWORD dwPropID, DWORD* pTypeSupport)
 {
     if (pTypeSupport == NULL) return E_POINTER;
+    if (IsEqualGUID(guidPropSet, PROPSETID_LB_VIDEOPROCAMP))
+        return LbProcAmpQuerySupported("Pin/ProcAmp", guidPropSet, dwPropID, pTypeSupport);
     if (IsEqualGUID(guidPropSet, AMPROPSETID_Pin) && dwPropID == AMPROPERTY_PIN_CATEGORY)
     {
         *pTypeSupport = KSPROPERTY_SUPPORT_GET;           // read-only
@@ -639,27 +1183,362 @@ STDMETHODIMP CLunaBridgeStream::QuerySupported(REFGUID guidPropSet, DWORD dwProp
     return E_PROP_SET_UNSUPPORTED;
 }
 
+STDMETHODIMP CLunaBridgeStream::KsProperty(void* property, ULONG propertyLength,
+                                           void* propertyData, ULONG dataLength, ULONG* bytesReturned)
+{
+    if (!m_procAmp) return E_PROP_SET_UNSUPPORTED;
+    return LbProcAmpKsProperty(*m_procAmp, "Pin/ProcAmp", property, propertyLength,
+                               propertyData, dataLength, bytesReturned);
+}
+
+STDMETHODIMP CLunaBridgeStream::KsMethod(void*, ULONG, void*, ULONG, ULONG*)
+{
+    CamLog("Pin/ProcAmp: KsMethod angefragt -> nicht unterstuetzt");
+    return E_NOTIMPL;
+}
+
+STDMETHODIMP CLunaBridgeStream::KsEvent(void*, ULONG, void*, ULONG, ULONG*)
+{
+    CamLog("Pin/ProcAmp: KsEvent angefragt -> nicht unterstuetzt");
+    return E_NOTIMPL;
+}
+
+STDMETHODIMP CLunaBridgeStream::GetPages(CAUUID* pPages)
+{
+    CamLog("Pin: GetPages gefragt (Eigenschaftendialog)");
+    return LbFillProcAmpPages(pPages);
+}
+
+CLbVideoProcAmp* CLunaBridgeStream::ProcAmpInterface()
+{
+    return m_procAmpInterface;
+}
+
+//---------------------------------------------------------------------------
+// IAMVideoCompression (am Pin)
+//---------------------------------------------------------------------------
+STDMETHODIMP CLunaBridgeStream::put_KeyFrameRate(long)
+{
+    CamLog("Pin/IAMVideoCompression: Schluesselbildrate -> abgelehnt (unkomprimiert)");
+    return E_NOTIMPL;
+}
+
+STDMETHODIMP CLunaBridgeStream::get_KeyFrameRate(long* pKeyFrameRate)
+{
+    CamLog("Pin/IAMVideoCompression: get_KeyFrameRate");
+    if (pKeyFrameRate == nullptr) return E_POINTER;
+    *pKeyFrameRate = 0;   // unkomprimiert: keine Schluesselbilder
+    return S_OK;
+}
+
+STDMETHODIMP CLunaBridgeStream::put_PFramesPerKeyFrame(long)
+{
+    CamLog("Pin/IAMVideoCompression: put_PFramesPerKeyFrame");
+    return E_NOTIMPL;
+}
+
+STDMETHODIMP CLunaBridgeStream::get_PFramesPerKeyFrame(long* pPFramesPerKeyFrame)
+{
+    CamLog("Pin/IAMVideoCompression: get_PFramesPerKeyFrame");
+    if (pPFramesPerKeyFrame == nullptr) return E_POINTER;
+    *pPFramesPerKeyFrame = 0;
+    return S_OK;
+}
+
+STDMETHODIMP CLunaBridgeStream::put_Quality(double)
+{
+    CamLog("Pin/IAMVideoCompression: put_Quality");
+    return S_OK;    // ohne Wirkung: das Bild kommt unkomprimiert aus dem Ring
+}
+
+STDMETHODIMP CLunaBridgeStream::get_Quality(double* pQuality)
+{
+    CamLog("Pin/IAMVideoCompression: get_Quality");
+    if (pQuality == nullptr) return E_POINTER;
+    *pQuality = 1.0;
+    return S_OK;
+}
+
+STDMETHODIMP CLunaBridgeStream::put_WindowSize(DWORDLONG)
+{
+    CamLog("Pin/IAMVideoCompression: put_WindowSize");
+    return S_OK;
+}
+
+STDMETHODIMP CLunaBridgeStream::get_WindowSize(DWORDLONG* pWindowSize)
+{
+    CamLog("Pin/IAMVideoCompression: get_WindowSize");
+    if (pWindowSize == nullptr) return E_POINTER;
+    *pWindowSize = 0;
+    return S_OK;
+}
+
+STDMETHODIMP CLunaBridgeStream::GetInfo(LPWSTR pszVersion, int* pcbVersion, LPWSTR pszDescription,
+    int* pcbDescription, long* pDefaultKeyFrameRate, long* pDefaultPFramesPerKey,
+    double* pDefaultQuality, long* pCapabilities)
+{
+    CamLog("Pin/IAMVideoCompression: GetInfo");
+
+    // Die Puffergroessen kommen in Byte und gehen in Byte zurueck.
+    auto copyText = [](LPWSTR dst, int* pcb, const wchar_t* src)
+    {
+        if (dst == nullptr || pcb == nullptr || *pcb <= 0) return;
+        const int room = *pcb / (int)sizeof(WCHAR);
+        int i = 0;
+        for (; i < room - 1 && src[i] != 0; i++) dst[i] = src[i];
+        dst[i] = 0;
+        *pcb = (i + 1) * (int)sizeof(WCHAR);
+    };
+    copyText(pszVersion, pcbVersion, L"1.0");
+    copyText(pszDescription, pcbDescription, L"LunaBridge NV12, unkomprimiert");
+
+    if (pDefaultKeyFrameRate) *pDefaultKeyFrameRate = 0;
+    if (pDefaultPFramesPerKey) *pDefaultPFramesPerKey = 0;
+    if (pDefaultQuality) *pDefaultQuality = 1.0;
+    if (pCapabilities) *pCapabilities = 0;
+    return S_OK;
+}
+
+STDMETHODIMP CLunaBridgeStream::OverrideKeyFrame(long)
+{
+    CamLog("Pin/IAMVideoCompression: OverrideKeyFrame");
+    return E_NOTIMPL;
+}
+
+STDMETHODIMP CLunaBridgeStream::OverrideFrameSize(long, long)
+{
+    CamLog("Pin/IAMVideoCompression: OverrideFrameSize");
+    return E_NOTIMPL;
+}
+
 //---------------------------------------------------------------------------
 // Filter
 //---------------------------------------------------------------------------
-class CLunaBridgeFilter : public CSource
+// Der Dialog "Datenstromformat" (CLSID {71F96467} aus kswdmcap.ax) fragt den
+// FILTER nach IAMStreamConfig. Unser Filter hat genau einen Pin, der die
+// Schnittstelle schon fuehrt — also reichen wir die vier Aufrufe dorthin
+// weiter, statt die Formate ein zweites Mal zu beschreiben.
+class CLbFilterStreamConfig : public IAMStreamConfig
 {
 public:
+    CLbFilterStreamConfig(CSource* owner, const char* who)
+        : m_owner(owner), m_who(who), m_ref(1) {}
+
+    STDMETHODIMP QueryInterface(REFIID riid, void** ppv) override
+    {
+        if (ppv == nullptr) return E_POINTER;
+        if (riid == IID_IUnknown || riid == IID_IAMStreamConfig)
+        {
+            *ppv = static_cast<IAMStreamConfig*>(this);
+            AddRef();
+            return S_OK;
+        }
+        *ppv = nullptr;
+        CamLog("%s: andere Schnittstelle angefragt -> abgelehnt", m_who);
+        return E_NOINTERFACE;
+    }
+    STDMETHODIMP_(ULONG) AddRef() override { return (ULONG)InterlockedIncrement(&m_ref); }
+    STDMETHODIMP_(ULONG) Release() override
+    {
+        const ULONG n = (ULONG)InterlockedDecrement(&m_ref);
+        if (n == 0) delete this;
+        return n;
+    }
+
+    STDMETHODIMP SetFormat(AM_MEDIA_TYPE* pmt) override
+    { return Forward(&IAMStreamConfig::SetFormat, pmt); }
+    STDMETHODIMP GetFormat(AM_MEDIA_TYPE** ppmt) override
+    { return Forward(&IAMStreamConfig::GetFormat, ppmt); }
+    STDMETHODIMP GetNumberOfCapabilities(int* piCount, int* piSize) override
+    { return Forward(&IAMStreamConfig::GetNumberOfCapabilities, piCount, piSize); }
+    STDMETHODIMP GetStreamCaps(int iIndex, AM_MEDIA_TYPE** ppmt, BYTE* pSCC) override
+    { return Forward(&IAMStreamConfig::GetStreamCaps, iIndex, ppmt, pSCC); }
+
+private:
+    // Der Pin wird erst hier geholt: er existiert erst nach dem Filter.
+    IAMStreamConfig* Pin()
+    {
+        if (m_owner == nullptr || m_owner->GetPinCount() < 1) return nullptr;
+        IAMStreamConfig* cfg = nullptr;
+        CBasePin* pin = m_owner->GetPin(0);
+        if (pin != nullptr && FAILED(pin->QueryInterface(IID_IAMStreamConfig, (void**)&cfg)))
+            cfg = nullptr;
+        return cfg;
+    }
+
+    template <typename Fn, typename... Args>
+    HRESULT Forward(Fn method, Args... args)
+    {
+        IAMStreamConfig* p = Pin();
+        if (p == nullptr)
+        {
+            CamLog("%s: kein Pin vorhanden -> E_FAIL", m_who);
+            return E_FAIL;
+        }
+        const HRESULT hr = (p->*method)(args...);
+        p->Release();
+        return hr;
+    }
+
+    CSource* m_owner;
+    const char* m_who;
+    volatile LONG m_ref;
+};
+
+class CLunaBridgeFilter : public CSource, public IKsPropertySet, public ILbKsControl,
+                          public ISpecifyPropertyPages
+{
+public:
+    // Mehrere zusaetzliche Schnittstellen zu erben heisst: jede bringt ihr
+    // eigenes IUnknown mit. Das Makro stellt die drei Methoden fuer alle bereit.
+    DECLARE_IUNKNOWN
+
     static CUnknown* WINAPI CreateInstance(LPUNKNOWN lpunk, HRESULT* phr);
+
+    // Der Dialog fragt den Filter nach der Seite und danach nach dem
+    // Eigenschaftssatz — deshalb beantwortet er dieselben Anfragen wie der Pin.
+    STDMETHODIMP NonDelegatingQueryInterface(REFIID riid, void** ppv) override;
+
+    STDMETHODIMP Set(REFGUID guidPropSet, DWORD dwPropID, LPVOID pInstanceData,
+                     DWORD cbInstanceData, LPVOID pPropData, DWORD cbPropData) override;
+    STDMETHODIMP Get(REFGUID guidPropSet, DWORD dwPropID, LPVOID pInstanceData,
+                     DWORD cbInstanceData, LPVOID pPropData, DWORD cbPropData,
+                     DWORD* pcbReturned) override;
+    STDMETHODIMP QuerySupported(REFGUID guidPropSet, DWORD dwPropID, DWORD* pTypeSupport) override;
+
+    STDMETHODIMP KsProperty(void* property, ULONG propertyLength,
+                            void* propertyData, ULONG dataLength, ULONG* bytesReturned) override;
+    STDMETHODIMP KsMethod(void* method, ULONG methodLength,
+                          void* methodData, ULONG dataLength, ULONG* bytesReturned) override;
+    STDMETHODIMP KsEvent(void* event, ULONG eventLength,
+                         void* eventData, ULONG dataLength, ULONG* bytesReturned) override;
+
+    STDMETHODIMP GetPages(CAUUID* pPages) override;
+
+    // IAMStreamConfig am Filter (siehe CLbFilterStreamConfig).
+    CLbFilterStreamConfig* StreamConfigInterface();
 
 private:
     CLunaBridgeFilter(LPUNKNOWN lpunk, HRESULT* phr)
-        : CSource(LBCAM_FRIENDLY_NAME, lpunk, CLSID_LunaBridgeVirtualCam)
+        : CSource(LBCAM_FRIENDLY_NAME, lpunk, CLSID_LunaBridgeVirtualCam),
+          m_procAmpInterface(nullptr), m_streamConfigInterface(nullptr)
     {
         m_paStreams = (CSourceStream**)new CLunaBridgeStream * [1];
         if (phr) *phr = S_OK;
-        m_paStreams[0] = new CLunaBridgeStream(phr, this, LBCAM_PIN_NAME);
+        // Filter und Pin teilen sich einen Stand der Regler.
+        m_procAmpInterface = new CLbVideoProcAmp(&m_procAmp, "Filter/ProcAmp");
+        m_paStreams[0] = new CLunaBridgeStream(phr, this, LBCAM_PIN_NAME, &m_procAmp);
     }
+
+    ~CLunaBridgeFilter()
+    {
+        if (m_procAmpInterface) m_procAmpInterface->Release();
+        m_procAmpInterface = nullptr;
+        if (m_streamConfigInterface) m_streamConfigInterface->Release();
+        m_streamConfigInterface = nullptr;
+    }
+
+    CLbProcAmp m_procAmp;
+    CLbVideoProcAmp* m_procAmpInterface;
+    CLbFilterStreamConfig* m_streamConfigInterface;
 };
 
 CUnknown* WINAPI CLunaBridgeFilter::CreateInstance(LPUNKNOWN lpunk, HRESULT* phr)
 {
     return new CLunaBridgeFilter(lpunk, phr);
+}
+
+//---------------------------------------------------------------------------
+// Filter: Eigenschaftsdialog
+//---------------------------------------------------------------------------
+STDMETHODIMP CLunaBridgeFilter::NonDelegatingQueryInterface(REFIID riid, void** ppv)
+{
+    if (ppv == NULL) return E_POINTER;
+    if (riid == IID_IKsPropertySet)
+        return GetInterface(static_cast<IKsPropertySet*>(this), ppv);
+    if (IsEqualGUID(riid, IID_LB_IKsControl))
+        return GetInterface(static_cast<ILbKsControl*>(this), ppv);
+    if (riid == __uuidof(ISpecifyPropertyPages))
+        return GetInterface(static_cast<ISpecifyPropertyPages*>(this), ppv);
+    if (riid == IID_IAMVideoProcAmp)
+    {
+        CamLog("Filter: IAMVideoProcAmp angefragt");
+        return m_procAmpInterface ? m_procAmpInterface->QueryInterface(riid, ppv) : E_NOINTERFACE;
+    }
+    if (riid == IID_IAMStreamConfig)
+    {
+        CamLog("Filter: IAMStreamConfig angefragt (Formatdialog)");
+        CLbFilterStreamConfig* cfg = StreamConfigInterface();
+        return cfg ? cfg->QueryInterface(riid, ppv) : E_NOINTERFACE;
+    }
+    if (riid == IID_IAMVideoCompression || riid == IID_IPin)
+    {
+        // Der Formatdialog fragt alles drei am selben Objekt an: StreamConfig,
+        // VideoCompression und IPin. Je nach Gegenueber ist das der Filter —
+        // dann reichen wir an unseren Ausgangs-Pin weiter (der Dialog arbeitet
+        // dort mit ConnectedTo/QueryAccept weiter).
+        CamLog(riid == IID_IPin
+            ? "Filter: IPin angefragt (Formatdialog)"
+            : "Filter: IAMVideoCompression angefragt (Formatdialog)");
+        CBasePin* p = GetPin(0);
+        return p ? p->QueryInterface(riid, ppv) : E_NOINTERFACE;
+    }
+    return CSource::NonDelegatingQueryInterface(riid, ppv);
+}
+
+STDMETHODIMP CLunaBridgeFilter::Set(REFGUID guidPropSet, DWORD dwPropID, LPVOID pInstanceData,
+                                    DWORD cbInstanceData, LPVOID pPropData, DWORD cbPropData)
+{
+    return LbProcAmpSet(m_procAmp, "Filter/ProcAmp", guidPropSet, dwPropID,
+                        pInstanceData, cbInstanceData, pPropData, cbPropData);
+}
+
+STDMETHODIMP CLunaBridgeFilter::Get(REFGUID guidPropSet, DWORD dwPropID, LPVOID pInstanceData,
+                                    DWORD cbInstanceData, LPVOID pPropData, DWORD cbPropData,
+                                    DWORD* pcbReturned)
+{
+    if (pcbReturned) *pcbReturned = 0;
+    return LbProcAmpGet(m_procAmp, "Filter/ProcAmp", guidPropSet, dwPropID,
+                        pInstanceData, cbInstanceData, pPropData, cbPropData, pcbReturned);
+}
+
+STDMETHODIMP CLunaBridgeFilter::QuerySupported(REFGUID guidPropSet, DWORD dwPropID, DWORD* pTypeSupport)
+{
+    if (pTypeSupport == NULL) return E_POINTER;
+    return LbProcAmpQuerySupported("Filter/ProcAmp", guidPropSet, dwPropID, pTypeSupport);
+}
+
+STDMETHODIMP CLunaBridgeFilter::KsProperty(void* property, ULONG propertyLength,
+                                           void* propertyData, ULONG dataLength, ULONG* bytesReturned)
+{
+    return LbProcAmpKsProperty(m_procAmp, "Filter/ProcAmp", property, propertyLength,
+                               propertyData, dataLength, bytesReturned);
+}
+
+STDMETHODIMP CLunaBridgeFilter::KsMethod(void*, ULONG, void*, ULONG, ULONG*)
+{
+    CamLog("Filter/ProcAmp: KsMethod angefragt -> nicht unterstuetzt");
+    return E_NOTIMPL;
+}
+
+STDMETHODIMP CLunaBridgeFilter::KsEvent(void*, ULONG, void*, ULONG, ULONG*)
+{
+    CamLog("Filter/ProcAmp: KsEvent angefragt -> nicht unterstuetzt");
+    return E_NOTIMPL;
+}
+
+STDMETHODIMP CLunaBridgeFilter::GetPages(CAUUID* pPages)
+{
+    CamLog("Filter: GetPages gefragt (Eigenschaftendialog)");
+    return LbFillProcAmpPages(pPages);
+}
+
+// Erst hier erzeugt: die Klasse braucht einen vollstaendigen Filter.
+CLbFilterStreamConfig* CLunaBridgeFilter::StreamConfigInterface()
+{
+    if (m_streamConfigInterface == nullptr)
+        m_streamConfigInterface = new CLbFilterStreamConfig(this, "Filter/StreamConfig");
+    return m_streamConfigInterface;
 }
 
 //---------------------------------------------------------------------------
@@ -712,15 +1591,27 @@ int g_cTemplates = sizeof(g_Templates) / sizeof(g_Templates[0]);
 //---------------------------------------------------------------------------
 static const wchar_t* kClsidString = L"{7C1B5A10-9F3E-4A11-9D6B-2A1122334455}";
 
+// Vom Linker gesetzte Basis DIESES Moduls. Anders als g_hInst immer korrekt.
+extern "C" IMAGE_DOS_HEADER __ImageBase;
+
 static HRESULT RegisterClsidKey(bool reg)
 {
+    // HKEY_CLASSES_ROOT ist eine zusammengesetzte Sicht: wohin ein Schreibzugriff faellt,
+    // haengt vom Token ab. Hier landet er trotz erhoehter Rechte in HKCU\Software\Classes -
+    // die Kamera waere dann nur fuer einen Benutzer sichtbar. Fuer eine maschinenweite
+    // Installation wird deshalb explizit HKLM adressiert.
     HKEY hKey;
-    LONG r = RegCreateKeyExW(HKEY_CLASSES_ROOT, (std::wstring(L"CLSID\\") + kClsidString).c_str(),
+    LONG r = RegCreateKeyExW(HKEY_LOCAL_MACHINE, (std::wstring(L"Software\\Classes\\CLSID\\") + kClsidString).c_str(),
                              0, NULL, 0, KEY_WRITE, NULL, &hKey, NULL);
     if (r != ERROR_SUCCESS) return HRESULT_FROM_WIN32(r);
 
+    // NICHT g_hInst verwenden: ist es NULL (das baseclasses-DllMain laeuft hier nicht),
+    // liefert GetModuleFileNameW den HOSTPROZESS - bei "regsvr32 /s foo.ax" also
+    // C:\Windows\system32\regsvr32.exe. COM wuerde dann regsvr32 als In-Proc-Server
+    // laden und die Kamera erschiene nie. __ImageBase ist die Modulbasis und immer richtig.
     wchar_t module[MAX_PATH];
-    GetModuleFileNameW(g_hInst, module, MAX_PATH);
+    if (GetModuleFileNameW((HMODULE)&__ImageBase, module, MAX_PATH) == 0)
+        return HRESULT_FROM_WIN32(GetLastError());
 
     if (reg)
     {
@@ -737,7 +1628,7 @@ static HRESULT RegisterClsidKey(bool reg)
     RegCloseKey(hKey);
 
     if (!reg)
-        RegDeleteTreeW(HKEY_CLASSES_ROOT, (std::wstring(L"CLSID\\") + kClsidString).c_str());
+        RegDeleteTreeW(HKEY_LOCAL_MACHINE, (std::wstring(L"Software\\Classes\\CLSID\\") + kClsidString).c_str());
 
     return S_OK;
 }

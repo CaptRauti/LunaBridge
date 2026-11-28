@@ -18,6 +18,34 @@ Media-Foundation-Weg; siehe [Status](#status).
 > Vision Inc. und werden hier nur zur Identifikation genannt. Es wird kein
 > Insta360-SDK verwendet.
 
+## Herunterladen und installieren
+
+Windows 10 2004+ bzw. Windows 11, 64 Bit. **Kein .NET nötig** — das Paket bringt
+seine Laufzeit mit.
+
+1. `LunaBridge-<Version>-win-x64.zip` aus dem
+   [neuesten Release](https://github.com/CaptRauti/LunaBridge/releases/latest) laden.
+2. In einen dauerhaften Ordner entpacken und **`Install.cmd`** starten (eine UAC-Abfrage).
+3. PC mit dem WLAN der Kamera verbinden (`Luna Ultra … OSC`) und den
+   **LunaBridge-Client** starten.
+
+Danach in den Programmen die Kamera wählen:
+
+| Programm | Gerät |
+| --- | --- |
+| Teams, Kamera-App, Chrome/Edge | `LunaBridge (Windows virtuelle Kamera)` (Media Foundation) |
+| OBS, ffmpeg, ältere Win32-Programme | `LunaBridge Virtual Camera` (DirectShow) |
+
+Die Dateien sind nicht signiert, SmartScreen warnt deshalb einmal — das ist erwartet.
+Schritt-für-Schritt-Anleitung, Diagnose und Deinstallation:
+[Installationsanleitung](packaging/install/README-INSTALL.md).
+
+Das Release-Archiv selbst bauen:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 0.1.0
+```
+
 ## Warum das überhaupt geht
 
 Die Protokollarbeit ist bereits öffentlich (siehe [Protokollnotizen](docs/PROTOCOL-NOTES.md)).

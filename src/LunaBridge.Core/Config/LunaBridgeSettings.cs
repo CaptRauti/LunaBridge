@@ -41,6 +41,13 @@ public sealed class LunaBridgeSettings
 
     public bool ConnectOnStartup { get; set; }
 
+    /// <summary>
+    /// Sprache der GUI als ISO-Kuerzel ("en", "de"). Vorgabe ist Englisch: eine frische
+    /// Installation (noch keine settings.json) startet damit englisch. Die Einstellungen
+    /// schreiben den Wert, wirksam wird er beim naechsten Start der GUI.
+    /// </summary>
+    public string Language { get; set; } = "en";
+
     [JsonIgnore]
     public bool HasWifiAdapter => !string.IsNullOrWhiteSpace(WifiAdapterId);
 

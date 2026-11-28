@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 using System.Threading.Channels;
+using LunaBridge.Client.Localization;
 using LunaBridge.Core.Pairing;
 
 namespace LunaBridge.Client;
@@ -59,8 +60,8 @@ public sealed class BleLunaPairingService : IPairingService
 
         yield return new PairingProgress(PairingState.Scanning,
             _nameFilter is null
-                ? "Suche BLE-Geräte (Dienst BE80) …"
-                : $"Suche BLE-Geräte (Dienst BE80, Name „{_nameFilter}“) …");
+                ? Loc.T("Pair_Scanning")
+                : Loc.F("Pair_ScanningFiltered", _nameFilter));
 
         // The session drives scan → connect → handshake → approval → credential read.
         var run = session.ReadWifiCredentialsAsync(cancellationToken);
@@ -95,7 +96,10 @@ public sealed class BleLunaPairingService : IPairingService
             WifiSsid: credentials!.Ssid);
 
         yield return new PairingProgress(PairingState.Paired,
-            $"Gekoppelt: {PairedCamera.Name} · S/N {PairedCamera.SerialNumber ?? "unbekannt"} · " +
-            $"WLAN „{credentials.Ssid}“ (Passwort gelesen, {credentials.Password.Length} Zeichen)");
+            Loc.F("Pair_Paired",
+                PairedCamera.Name,
+                PairedCamera.SerialNumber ?? Loc.T("Pair_Unknown"),
+                credentials.Ssid,
+                credentials.Password.Length));
     }
 }
