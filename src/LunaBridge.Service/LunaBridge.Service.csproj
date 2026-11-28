@@ -13,4 +13,11 @@
     <ProjectReference Include="..\LunaBridge.Core\LunaBridge.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- 8.0.0 statt 11.0.0: neuere Versionen haben kein net8.0-windows-Asset, dann laedt
+         NuGet das netstandard2.0-Shim, und ServiceBase wirft zur Laufzeit
+         PlatformNotSupportedException ("not applicable for other operating systems"). -->
+    <PackageReference Include="System.ServiceProcess.ServiceController" Version="8.0.0" />
+  </ItemGroup>
+
 </Project>

@@ -30,8 +30,23 @@ public sealed class LunaControlServer
     {
         while (!ct.IsCancellationRequested)
         {
-            var pipe = new NamedPipeServerStream(
-                _pipeName, PipeDirection.InOut, 4, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+            // Als Windows-Dienst laeuft dieser Prozess in Sitzung 0 unter LocalSystem; die
+            // WPF-Steuerung laeuft in der Benutzersitzung. Die Standard-DACL einer
+            // LocalSystem-Pipe enthaelt das Benutzerkonto nicht - dann scheitert der GUI-
+            // Client mit "Zugriff verweigert". Deshalb explizit fuer alle oeffnen
+            // (lokaler Dev-Kanal, wie die Ring-DACL).
+            var pipeSecurity = new System.IO.Pipes.PipeSecurity();
+            pipeSecurity.AddAccessRule(new System.IO.Pipes.PipeAccessRule(
+                new System.Security.Principal.SecurityIdentifier(
+                    System.Security.Principal.WellKnownSidType.WorldSid, null),
+                System.IO.Pipes.PipeAccessRights.FullControl,
+                System.Security.AccessControl.AccessControlType.Allow));
+
+            // Auf .NET gibt es den Sicherheits-Konstruktor nicht direkt an der Klasse -
+            // er heisst NamedPipeServerStreamAcl.Create.
+            var pipe = System.IO.Pipes.NamedPipeServerStreamAcl.Create(
+                _pipeName, PipeDirection.InOut, 4, PipeTransmissionMode.Byte, PipeOptions.Asynchronous,
+                4096, 4096, pipeSecurity);
             try
             {
                 await pipe.WaitForConnectionAsync(ct);

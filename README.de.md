@@ -1,0 +1,174 @@
+# LunaBridge
+
+[English](README.md) | **Deutsch**
+
+Verwandelt eine **Insta360 Luna Ultra** in eine **Windows-Webcam** — über WLAN, ohne
+Handy dazwischen.
+
+Der Live-Stream der Kamera ist ein reverse-engineerter HEVC-Stream auf dem eigenen
+WLAN-Access-Point der Kamera (`192.168.42.1`, TCP `6666`, UCD2-Framing). LunaBridge
+verbindet sich mit diesem Stream und veröffentlicht ihn als **virtuelle Kamera**.
+DirectShow-Konsumenten — OBS, das mitgelieferte ffmpeg, die meisten Win32-Capture-
+Programme — sehen sie als normales Aufnahmegerät. Programme, die **ausschließlich über
+Media Foundation** aufnehmen (Chrome, die Windows-11-Kamera-App), brauchen den
+Media-Foundation-Weg; siehe [Status](#status).
+
+> Unabhängiges Projekt. Nicht mit Insta360 (Arashi Vision Inc.) verbunden, von dort
+> weder unterstützt noch empfohlen. „Insta360" und „Luna" sind Marken der Arashi
+> Vision Inc. und werden hier nur zur Identifikation genannt. Es wird kein
+> Insta360-SDK verwendet.
+
+## Warum das überhaupt geht
+
+Die Protokollarbeit ist bereits öffentlich (siehe [Protokollnotizen](docs/PROTOCOL-NOTES.md)).
+Was wir bauen, ist die **Windows-Seite**: ein Hintergrunddienst, der die Kamerabindung
+hält, und ein Gerät für die virtuelle Kamera, das sie konsumiert.
+
+## Aufbau
+
+```
+[Luna Ultra] --BLE (BE80/81/82)--> [Dienst]   Aufwecken / Pairen / WLAN-Zugangsdaten entschlüsseln
+[Luna Ultra] --WLAN-AP 192.168.42.x--> [Dienst]  TCP 6666: UCD2-Handshake + Live
+                                          |
+                                UCD2-Demux -> HEVC Annex-B Access Units
+                                          |
+                              Decode (Media Foundation / GPU) -> NV12-Frames
+                                          |
+                                Shared-Memory-Ringpuffer  <----+
+                                                                 |
+[OBS / Zoom / Chrome] --enumerate--> [DirectShow-Filter-DLL]  liest Frames, stellt Aufnahmegerät bereit
+```
+
+* **Dienst** — der Erzeuger. Hält die Funkverbindung, macht den UCD2-Handshake,
+  demuxt Typ-1-Medienframes, dekodiert und schreibt Frames in einen
+  Shared-Memory-Ringpuffer. Läuft als Windows-Dienst — die Kamera steht also bereit,
+  bevor irgendeine Anwendung startet.
+* **Filter für die virtuelle Kamera** — ein schlanker DirectShow-Source-Filter,
+  registriert per `regsvr32`. Er läuft im Prozess der konsumierenden Anwendung und
+  liest die Frames aus dem Ringpuffer. Das ist dasselbe Modell, das OBS Virtual Camera
+  verwendet — deshalb taucht die Kamera in jedem DirectShow-Konsumenten auf.
+* **Steuerkanal** — eine Named Pipe (`lunabridge-control`) mit einem kleinen
+  JSON-Befehlssatz (Live starten/stoppen, Status, Gimbal-Winkel). Die WPF-Oberfläche
+  ist nur ein schmales Frontend über dieser Pipe; alles funktioniert auch ohne GUI.
+
+**Netzwerk:** Ein **zweiter, dedizierter WLAN-Adapter** verbindet sich mit dem
+Kamera-AP und trägt die Route `192.168.42.0/24`, damit der Hauptadapter Internet und
+LAN behält.
+
+## Status
+
+| Phase | Umfang | Stand |
+| --- | --- | --- |
+| 0 | UCD2-Codec, Checksumme, Mock-Kamera-Server, Protokolltests | ✅ fertig |
+| 1 | BLE-Bootstrap (Aufwecken, P-256/AES-GCM-Handshake, WLAN-Zugangsdaten) | ✅ verifiziert (echte Kamera) |
+| 2 | WLAN-Beitritt am 2. Adapter + TCP-Session | ✅ verifiziert (echte Kamera) |
+| 3 | Live-Start, HEVC-Demux, Abgleich mit der echten Kamera | ✅ verifiziert (echte Kamera) |
+| 4 | Decode in Frames, Shared-Memory-Ring | ✅ verifiziert (echte Kamera, 720p30) |
+| 5 | DirectShow-Filter für die virtuelle Kamera | ✅ verifiziert (echte Kamera, ffmpeg-Capture) |
+| 6 | Dienst-Paketierung, Konfiguration, Steuerkanal | ✅ installierter Windows-Dienst, Live 720p30 |
+| 7 | GUI-Überarbeitung, Auto-Live beim Verbinden, Gimbal-Regler, Installer | 🟡 in Arbeit |
+
+Die Phasen 0–5 sind gegen eine echte Luna Ultra verifiziert: BLE-Bootstrap und
+WLAN-Beitritt an der echten Hardware, danach Live-HEVC-Demux, Media-Foundation-Decode
+(720p30) in den Shared Ring und ein ffmpeg-Capture von der virtuellen DirectShow-Kamera.
+
+**Später (Evaluierung):** die Luna als **Client in einem Infrastruktur-WLAN** betreiben
+(Station-Mode) und **mehrere Kameras** in einem Dienst — siehe
+[`docs/design/station-mode-multi-device.md`](docs/design/station-mode-multi-device.md).
+
+## Bauen & testen
+
+```bash
+dotnet build
+dotnet test          # 55 Tests, inkl. echter HEVC-Roundtrip, mit ffprobe verifiziert
+```
+
+## Session-Hygiene (warum der Gimbal wach bleibt)
+
+Der Kopf parkt ein — zeigt nach unten, flaches/graues Bild — sobald ihn nichts hält.
+Das ist der Standby der Kamera, und mit aktueller Firmware fährt ein bloßer
+Start-Live ihn nicht mehr aus. Deshalb
+
+* sendet der Dienst **cmd 118 `{1:5}`** vor jedem Start-Live (und erneut nach jedem
+  Reconnect) und sendet **niemals 118 `{1:1}`** — das ist das „für Album einklappen"
+  der App;
+* erkennt er den Parkzustand selbst aus den dekodierten Frames: `ParkedFrameDetector`
+  beobachtet die Luma-Streuung und weckt nach ~50 flachen Frames den Kopf wieder und
+  startet Live neu (gedrosselt auf einen Versuch pro 15 s; `--no-rewake` schaltet es ab);
+* sendet er **cmd 2** (Live stoppen) beim sauberen Beenden — so, wie die App eine
+  Session verlässt.
+
+Die Kamera parkt trotzdem über ihren eigenen **Auto-Power-Off**-Timer ein, solange
+keine Session läuft — auf *Nie* stellen, wenn der Kopf draußen bleiben soll.
+
+## Mock-Kamera starten (ohne Hardware)
+
+```bash
+dotnet run --project src/LunaBridge.Mock.Cli -- --port 6666 --loop
+# echten Elementary Stream einspeisen und in Access Units zerlegen:
+dotnet run --project src/LunaBridge.Mock.Cli -- --port 6666 --hevc tests/LunaBridge.Core.Tests/TestData/preview.hevc
+```
+
+## Virtuelle Kamera betreiben (ohne Hardware)
+
+```bash
+# 1. Mock-Kamera: den HEVC-Fixture als UCD2-Access-Units loopen
+dotnet run --project src/LunaBridge.Mock.Cli -- --port 6666 --loop \
+    --hevc tests/LunaBridge.Core.Tests/TestData/preview.hevc
+
+# 2. Erzeuger: Kameralink -> HEVC-Demux -> Decode -> NV12-Shared-Memory-Ring
+dotnet run --project src/LunaBridge.Service -- --ip 127.0.0.1 --seconds 0
+
+# 3. Filter bauen + registrieren (pro Benutzer, kein Admin nötig)
+native/LunaBridge.VirtualCam/build.bat
+native/LunaBridge.VirtualCam/register-user.bat <Pfad-zur-ax-aus-dem-Build>
+
+# 4. konsumieren
+ffmpeg -f dshow -list_options true -i "video=LunaBridge Virtual Camera"
+ffmpeg -f dshow -i "video=LunaBridge Virtual Camera" -frames:v 1 out.png
+```
+
+Der Filter liest den Ring (`LunaBridgeFrames`) und wiederholt das neueste Frame mit
+25 fps; ohne laufenden Erzeuger liefert er Schwarz, statt den Graphen zu blockieren.
+Vertrag zwischen beiden Seiten: `[0..4096) Header + Slots × (Stride × Höhe × 3/2)`
+Bytes, Magic `'LBR1'` — `src/LunaBridge.Core/Video/FrameRing.cs` und die
+`RingHeader`-Struktur im Filter müssen synchron bleiben.
+
+**Konsumenten-Matrix (wer das Gerät wirklich sieht):** ffmpeg/DirectShow ✅ verifiziert.
+Reine Media-Foundation-Konsumenten (Chrome, Windows-11-Kamera) sehen einen
+DirectShow-only-Filter nicht — dafür ist der Media-Foundation-Weg da.
+
+## Projektstruktur
+
+```
+src/LunaBridge.Core/      UCD2-Codec, Checksumme, Protobuf, Annex-B, Protokolltypen
+src/LunaBridge.Mock/      Fake-Luna-Ultra-Server (UCD2 + Medienstrom)
+src/LunaBridge.Mock.Cli/  ausführbarer Mock
+src/LunaBridge.Probe/     Bring-up-CLI: echte Kamera prüfen (TCP 6666, Live-Capture)
+src/LunaBridge.Service/   Windows-Dienst: Kameralink, Decode, Frame-Ring, Steuer-Pipe
+src/LunaBridge.Client/    WPF-Steueroberfläche (Status, Live, Gimbal)
+native/                   DirectShow-Filter der virtuellen Kamera (C++)
+docs/PROTOCOL-NOTES.md    verifizierte Protokollfakten und Quellen
+scripts/                  Installations-/Deinstallationshelfer (Dienste, Autostart)
+tests/LunaBridge.Core.Tests/
+```
+
+## Danksagung
+
+Protokollwissen und öffentliche Quellen:
+
+* [`diamondfsd/luna-ai-cut`](https://github.com/diamondfsd/luna-ai-cut) — BLE/TCP-Codec, P-256- + AES-GCM-Handshake (MIT).
+* [`erik-sutton95/OpenInstaCine`](https://github.com/erik-sutton95/OpenInstaCine) — Protokoll-Handbuch, Live-View- und Medien-Dokumentation (Apache-2.0).
+* [`Ripwords/insta360-luna-ultra-desktop`](https://github.com/Ripwords/insta360-luna-ultra-desktop) — gemessene Kommando-IDs und Mitschnitte.
+* [`iliakonnov/insta360-nas`](https://github.com/iliakonnov/insta360-nas) — Community-Protobuf-Schema.
+
+## Unterstützen
+
+LunaBridge ist kostenlos und bleibt kostenlos. Wenn es dir ein Handy aus der Kette
+gespart hat, kannst du mir einen Kaffee spendieren — das hält die Protokollarbeit am Laufen:
+
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-captrauti-FFDD00?logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/captrauti)
+
+## Lizenz
+
+Apache-2.0 (finale Fassung folgt).

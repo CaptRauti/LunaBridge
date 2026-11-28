@@ -1,7 +1,8 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.IO;
 using System.Text;
 using System.Windows;
+using System.Windows.Controls.Primitives;
 using System.Windows.Threading;
 using LunaBridge.Core.Config;
 using LunaBridge.Core.Ipc;
@@ -9,9 +10,9 @@ using LunaBridge.Core.Ipc;
 namespace LunaBridge.Client;
 
 /// <summary>
-/// Live control surface. This window is a CLIENT of the running service: it never opens its own
-/// camera session (the camera answers one client at a time) — it starts/attaches to
-/// <c>lunabridge-service</c> and drives that session over the named pipe.
+/// Kamera-Steuerung. Dieses Fenster ist ein CLIENT des laufenden Dienstes: es oeffnet nie eine
+/// eigene Kamerasitzung (die Kamera bedient nur einen Client) — es startet/verbindet sich mit
+/// <c>lunabridge-service</c> und steuert dessen Sitzung ueber die Named Pipe.
 /// </summary>
 public partial class MainWindow : Window
 {
@@ -20,6 +21,8 @@ public partial class MainWindow : Window
     private LunaBridgeSettings _settings;
     private Process? _service;
     private bool _autoConnect;
+    private bool _tickRunning;
+    private bool _autoLiveRequested;
 
     public MainWindow()
     {
@@ -28,18 +31,33 @@ public partial class MainWindow : Window
         IpBox.Text = string.IsNullOrWhiteSpace(_settings.CameraHost) ? "192.168.42.1" : _settings.CameraHost;
 
         AdapterValue.Text = string.IsNullOrWhiteSpace(_settings.WifiAdapterName)
-            ? "(keine WLAN-Karte gewählt — Einstellungen öffnen)"
+            ? "(keine WLAN-Karte gewaehlt — Einstellungen oeffnen)"
             : _settings.WifiAdapterName;
         CameraValue.Text = (_settings.IsPaired
             ? $"{_settings.PairedCameraName} (SN {_settings.PairedCameraSerial})"
             : "(nicht gekoppelt)") + $" · SSID {_settings.CameraSsid}";
 
-        _timer.Tick += async (_, _) => await TickAsync();
+        // Ticks duerfen sich nicht ueberholen: ein langsamer Statusabruf liess sonst zwei Aufrufe
+        // gleichzeitig auf der Steuer-Pipe laufen und der Prozess starb an einer
+        // InvalidOperationException (gemessen 2026-11-28). Ausserdem darf ein Tick-Fehler die
+        // Oberflaeche nie mehr abschiessen.
+        _timer.Tick += async (_, _) =>
+        {
+            if (_tickRunning) return;
+            _tickRunning = true;
+            try { await TickAsync(); }
+            catch (Exception ex) { Log("Tick-Fehler: " + ex.Message); }
+            finally { _tickRunning = false; }
+        };
         _timer.Start();
 
-        Log($"LunaBridge Live-Control — Steuerkanal '{LunaControlCommands.DefaultPipeName}'.");
-        Log("Ablauf: Service starten (hält die Kamerasitzung) → Verbinden → Live anfordern.");
+        Log($"LunaBridge — Steuerkanal '{LunaControlCommands.DefaultPipeName}'.");
+        Log("Der Dienst laeuft im Hintergrund; das Bild startet automatisch nach dem Verbinden.");
         ShowLink(false);
+
+        // Laeuft der Dienst schon (installierter Windows-Dienst), soll sich das Fenster von selbst
+        // anhaengen — der Anwender muss nichts anklicken.
+        _autoConnect = true;
     }
 
     // ---------------------------------------------------------------- status
@@ -56,28 +74,40 @@ public partial class MainWindow : Window
         var response = await _client.StatusAsync();
         if (response?.Status is not { } status)
         {
-            Log("Steuerkanal weg — Service beendet?");
+            Log("Steuerkanal weg — Dienst beendet?");
             await _client.DisposeAsync();
             ShowLink(false);
             return;
         }
 
         ShowLink(true);
-        ServiceValue.Text = "läuft" + (status.Note is null ? "" : $" · {status.Note}");
+        ServiceValue.Text = "laeuft" + (status.Note is null ? "" : $" · {status.Note}");
         StreamValue.Text = $"Ring {status.Width}×{status.Height}"
-                         + (status.Fps > 0 ? $" @ {status.Fps} fps" : "")
+                         + (status.Fps > 0 ? $" @ {status.Fps} fps" : " · kein Bild")
                          + $" · {status.Frames} Frames geschrieben"
                          + (status.PendingReplies > 0 ? $" · {status.PendingReplies} offene Befehle" : "");
-        AngleValue.Text = status.Angle ?? "(nicht im Status — über „Winkel lesen“ abfragen)";
+        AngleValue.Text = status.Angle ?? "(nicht im Status — ueber „Winkel lesen“ abfragen)";
+
+        // Bild automatisch anfordern, sobald die Verbindung steht (genau einmal pro Verbindung).
+        if (!_autoLiveRequested && status.Fps <= 0)
+        {
+            _autoLiveRequested = true;
+            Log("Bild wird automatisch angefordert …");
+            Report("Bild anfordern", await _client.AcquireLiveAsync());
+        }
+        else if (status.Fps > 0)
+        {
+            _autoLiveRequested = true;
+        }
     }
 
     private void ShowLink(bool connected)
     {
         LinkValue.Text = connected
             ? $"verbunden (Pipe '{LunaControlCommands.DefaultPipeName}')"
-            : "nicht verbunden — Service starten, dann „Verbinden“";
+            : "nicht verbunden — Dienst starten, dann „Verbinden“";
         ServiceValue.Text = _service is { HasExited: false }
-            ? $"läuft (PID {_service.Id})"
+            ? $"laeuft (PID {_service.Id})"
             : "nicht gestartet";
     }
 
@@ -85,18 +115,32 @@ public partial class MainWindow : Window
     {
         bool ok = await _client.ConnectAsync(TimeSpan.FromSeconds(2));
         ShowLink(ok);
-        if (ok) Log("Steuerkanal verbunden.");
-        else if (!silent) Log("Kein Steuerkanal — läuft der Service?");
+        if (ok)
+        {
+            Log("Steuerkanal verbunden.");
+            _autoLiveRequested = false;
+        }
+        else if (!silent) Log("Kein Steuerkanal — laeuft der Dienst?");
         return ok;
     }
 
-    // ---------------------------------------------------------------- service
+    // ---------------------------------------------------------------- dienst
 
-    private void ServiceStart_Click(object sender, RoutedEventArgs e)
+    private async void ServiceStart_Click(object sender, RoutedEventArgs e)
     {
         if (_service is { HasExited: false })
         {
-            Log($"Service läuft bereits (PID {_service.Id}).");
+            Log($"Dienst laeuft bereits (PID {_service.Id}).");
+            _autoConnect = true;
+            return;
+        }
+
+        // Antwortet schon ein Dienst auf der Steuer-Pipe (typisch: der installierte Windows-Dienst),
+        // dann KEINEN zweiten starten: zwei Instanzen kaempfen um EINE Kamerasitzung (Bild weg,
+        // Gimbal faehrt nicht in die Startposition, gemessen 2026-11-28).
+        if (await _client.ConnectAsync(TimeSpan.FromSeconds(1)))
+        {
+            Log("Steuerkanal antwortet schon — kein zweiter Dienst gestartet.");
             _autoConnect = true;
             return;
         }
@@ -104,7 +148,7 @@ public partial class MainWindow : Window
         string? exe = FindServiceExe();
         if (exe is null)
         {
-            Log("lunabridge-service.exe nicht gefunden — erst im Repo `dotnet build` ausführen.");
+            Log("lunabridge-service.exe nicht gefunden — erst im Repo `dotnet build` ausfuehren.");
             return;
         }
 
@@ -117,7 +161,7 @@ public partial class MainWindow : Window
             CreateNoWindow = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
-            StandardOutputEncoding = Encoding.UTF8,   // service writes UTF-8 (umlauts, degree signs)
+            StandardOutputEncoding = Encoding.UTF8,   // Dienst schreibt UTF-8 (Umlaute, Gradzeichen)
             StandardErrorEncoding = Encoding.UTF8,
         };
 
@@ -130,7 +174,7 @@ public partial class MainWindow : Window
         _service.EnableRaisingEvents = true;
         _service.Exited += (_, _) => Dispatcher.Invoke(() =>
         {
-            Log("Service beendet.");
+            Log("Dienst beendet.");
             ShowLink(false);
         });
         _service.BeginOutputReadLine();
@@ -138,7 +182,7 @@ public partial class MainWindow : Window
 
         _settings.CameraHost = ip;
         SettingsStore.Save(_settings);
-        Log($"Service gestartet (PID {_service.Id}, {Path.GetFileName(exe)}, --ip {ip}).");
+        Log($"Dienst gestartet (PID {_service.Id}, {Path.GetFileName(exe)}, --ip {ip}).");
         _autoConnect = true;
     }
 
@@ -146,18 +190,18 @@ public partial class MainWindow : Window
     {
         if (_service is null || _service.HasExited)
         {
-            Log("Kein laufender Service.");
+            Log("Kein selbst gestarteter Dienst in diesem Fenster.");
             return;
         }
 
         try
         {
-            // hand the display back before the producer dies, otherwise the camera keeps streaming
-            // into a session nobody owns
-            if (_client.IsConnected) Report("Live stoppen (vor Beenden)", await _client.StopLiveAsync());
+            // Display zurueckgeben, bevor der Produzent stirbt — sonst streamt die Kamera in eine
+            // Sitzung, die niemand mehr besitzt.
+            if (_client.IsConnected) Report("Bild stoppen (vor Beenden)", await _client.StopLiveAsync());
             _autoConnect = false;
             _service.Kill(entireProcessTree: true);
-            Log("Service gestoppt — die Kamera sollte ihr Display zurückhaben.");
+            Log("Dienst gestoppt — die Kamera sollte ihr Display zurueckhaben.");
         }
         catch (Exception ex) { Log($"Stoppen fehlgeschlagen: {ex.Message}"); }
 
@@ -165,7 +209,7 @@ public partial class MainWindow : Window
         ShowLink(false);
     }
 
-    /// <summary>Walks up from the app folder to the repo and picks the newest service build.</summary>
+    /// <summary>Sucht vom App-Ordner aufwaerts den neuesten Dienst-Build.</summary>
     private static string? FindServiceExe()
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir?.Parent is not null; dir = dir.Parent)
@@ -188,7 +232,7 @@ public partial class MainWindow : Window
         return File.Exists(local) ? local : null;
     }
 
-    // ---------------------------------------------------------------- commands
+    // ---------------------------------------------------------------- befehle
 
     private async void Connect_Click(object sender, RoutedEventArgs e)
     {
@@ -197,19 +241,16 @@ public partial class MainWindow : Window
     }
 
     private async void AcquireLive_Click(object sender, RoutedEventArgs e)
-        => await RunAsync("Live anfordern", () => _client.AcquireLiveAsync());
+        => await RunAsync("Bild holen", () => _client.AcquireLiveAsync());
 
     private async void ReleasePreview_Click(object sender, RoutedEventArgs e)
-        => await RunAsync("Vorschau freigeben", () => _client.ReleasePreviewAsync());
+        => await RunAsync("Display zurueckgeben", () => _client.ReleasePreviewAsync());
 
     private async void RestartLive_Click(object sender, RoutedEventArgs e)
-        => await RunAsync("Live neu starten", () => _client.RestartLiveAsync());
+        => await RunAsync("Bild neu starten", () => _client.RestartLiveAsync());
 
     private async void StopLive_Click(object sender, RoutedEventArgs e)
-        => await RunAsync("Live stoppen", () => _client.StopLiveAsync());
-
-    private async void Center_Click(object sender, RoutedEventArgs e)
-        => await RunAsync("Zurück in Mitte", () => _client.BackCenterAsync());
+        => await RunAsync("Bild stoppen", () => _client.StopLiveAsync());
 
     private async void WakeHead_Click(object sender, RoutedEventArgs e)
         => await RunAsync("Kopf wecken", () => _client.WakeHeadAsync());
@@ -217,32 +258,28 @@ public partial class MainWindow : Window
     private async void GetAngle_Click(object sender, RoutedEventArgs e)
         => await RunAsync("Winkel lesen", () => _client.GetAngleAsync(), ApplyAngle);
 
-    private async void SetAngle_Click(object sender, RoutedEventArgs e)
-    {
-        if (!double.TryParse(RollBox.Text, out var roll) ||
-            !double.TryParse(PitchBox.Text, out var pitch) ||
-            !double.TryParse(YawBox.Text, out var yaw))
-        {
-            Log("Winkel setzen: Roll/Pitch/Yaw müssen Zahlen sein.");
-            return;
-        }
+    /// <summary>Setzt den Kopf auf die Mittelstellung — ueber SET_ANGLE, nicht ueber BACK_CENTER
+    /// (BACK_CENTER bewegt einen geparkten Kopf nicht, am Geraet gemessen).</summary>
+    private async void Center_Click(object sender, RoutedEventArgs e)
+        => await RunAsync("Mitte (0/0/0)", () => _client.SetAngleAsync(0, 0, 0), ApplyAngle);
 
-        await RunAsync($"Winkel setzen ({roll}/{pitch}/{yaw})",
+    /// <summary>Regler gezogen: nur die Anzeige mitfuehren, noch nichts senden.</summary>
+    private void GimbalSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+        => UpdateAngleLabels();
+
+    /// <summary>Regler losgelassen: die drei Werte als Position setzen.</summary>
+    private async void GimbalSlider_DragCompleted(object sender, DragCompletedEventArgs e)
+    {
+        double yaw = YawSlider.Value, pitch = PitchSlider.Value, roll = RollSlider.Value;
+        await RunAsync($"Kopf auf Schwenk {yaw:0.#} / Neigung {pitch:0.#} / Drehung {roll:0.#}",
             () => _client.SetAngleAsync(roll, pitch, yaw), ApplyAngle);
     }
 
-    private async void Inject_Click(object sender, RoutedEventArgs e)
+    private void UpdateAngleLabels()
     {
-        string codeText = CodeBox.Text.Trim();
-        if (!int.TryParse(codeText, out int code))
-        {
-            Log("Injektor: „Befehl“ muss eine Zahl sein (z. B. 49).");
-            return;
-        }
-
-        string body = BodyBox.Text.Trim();
-        await RunAsync($"Injektor cmd {code}{(body.Length == 0 ? "" : $" body {body}")}",
-            () => _client.InjectAsync(code, body.Length == 0 ? null : body));
+        YawValue.Text = $"{YawSlider.Value:0.0}°";
+        PitchValue.Text = $"{PitchSlider.Value:0.0}°";
+        RollValue.Text = $"{RollSlider.Value:0.0}°";
     }
 
     private async Task RunAsync(string what, Func<Task<LunaResponse?>> call, Action<LunaResponse>? onOk = null)
@@ -282,12 +319,13 @@ public partial class MainWindow : Window
 
     private void ApplyAngle(LunaResponse response)
     {
-        if (response.Roll is { } r) RollBox.Text = r.ToString("0.0");
-        if (response.Pitch is { } p) PitchBox.Text = p.ToString("0.0");
-        if (response.Yaw is { } y) YawBox.Text = y.ToString("0.0");
+        if (response.Yaw is { } y) YawSlider.Value = y;
+        if (response.Pitch is { } p) PitchSlider.Value = p;
+        if (response.Roll is { } r) RollSlider.Value = r;
+        UpdateAngleLabels();
     }
 
-    // ---------------------------------------------------------------- chrome
+    // ---------------------------------------------------------------- rahmen
 
     private void Settings_Click(object sender, RoutedEventArgs e)
     {
@@ -298,7 +336,7 @@ public partial class MainWindow : Window
             SettingsStore.Save(_settings);
 
             AdapterValue.Text = string.IsNullOrWhiteSpace(_settings.WifiAdapterName)
-                ? "(keine WLAN-Karte gewählt — Einstellungen öffnen)"
+                ? "(keine WLAN-Karte gewaehlt — Einstellungen oeffnen)"
                 : _settings.WifiAdapterName;
             CameraValue.Text = (_settings.IsPaired
                 ? $"{_settings.PairedCameraName} (SN {_settings.PairedCameraSerial})"
@@ -321,10 +359,10 @@ public partial class MainWindow : Window
     {
         base.OnClosed(e);
         _timer.Stop();
-        // The service intentionally keeps running: OBS reads the ring through the DirectShow filter,
-        // closing the control window must not drop the stream.
+        // Der Dienst laeuft bewusst weiter: OBS liest den Ring ueber den DirectShow-Filter,
+        // das Schliessen des Steuerfensters darf den Stream nicht abreissen.
         if (_service is { HasExited: false })
-            Log("Fenster geschlossen — Service läuft weiter (OBS-Feed bleibt).");
+            Log("Fenster geschlossen — Dienst laeuft weiter (OBS-Bild bleibt).");
         await _client.DisposeAsync();
     }
 }

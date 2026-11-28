@@ -9,7 +9,7 @@ public partial class SettingsWindow : Window
 {
     public LunaBridgeSettings Settings { get; }
 
-    // Swapped in Pair_Click: real BLE service by default, mock when "Simulation" is ticked.
+    // In Pair_Click getauscht: standardmaessig der echte BLE-Dienst, bei „Simulation“ der Mock.
     private IPairingService? _pairing;
     private CancellationTokenSource? _pairCts;
 
@@ -18,13 +18,13 @@ public partial class SettingsWindow : Window
         Settings = settings;
         InitializeComponent();
         LoadAdapters();
-        // Older builds defaulted this to the model name, which the camera never
-        // advertises — treat that stored placeholder as "no filter".
+        // Aeltere Builds belegten dieses Feld mit dem Modellnamen, den die Kamera nie anzeigt —
+        // dieser gespeicherte Platzhalter gilt als „kein Filter“.
         BleNameBox.Text = settings.CameraBleName == LunaBridgeSettings.DefaultBleNamePlaceholder
             ? string.Empty
             : settings.CameraBleName;
         SsidBox.Text = settings.CameraSsid;
-        Log("Bereit. WLAN-Karte wählen, dann Pairing starten.");
+        Log("Bereit. WLAN-Karte waehlen, dann Kopplung starten.");
     }
 
     private void LoadAdapters()
@@ -69,7 +69,7 @@ public partial class SettingsWindow : Window
         _pairCts = new CancellationTokenSource();
         PairButton.IsEnabled = false;
         CancelPairButton.IsEnabled = true;
-        PairStatusText.Text = "läuft …";
+        PairStatusText.Text = "laeuft …";
         try
         {
             await foreach (var progress in pairing.PairAsync(_pairCts.Token))
@@ -91,7 +91,7 @@ public partial class SettingsWindow : Window
                     if (pairing is BleLunaPairingService { Credentials: { } credentials })
                     {
                         Settings.CameraWifiPassword = credentials.Password;
-                        Log("WLAN-Passwort der Kamera übernommen (wird nicht protokolliert).");
+                        Log("WLAN-Passwort der Kamera uebernommen (wird nicht protokolliert).");
                     }
                     PairStatusText.Text = "gekoppelt";
                 }
@@ -99,7 +99,7 @@ public partial class SettingsWindow : Window
         }
         catch (OperationCanceledException)
         {
-            Log("Pairing abgebrochen.");
+            Log("Kopplung abgebrochen.");
             PairStatusText.Text = "abgebrochen";
         }
         catch (Exception ex)
@@ -128,22 +128,8 @@ public partial class SettingsWindow : Window
         Settings.CameraBleName = BleNameBox.Text.Trim();
         Settings.CameraSsid = SsidBox.Text.Trim();
 
+        // Das Live-Bild ist fest auf 1280x720 — es gibt keine Aufloesungswahl mehr.
         Settings.PreferredWidth = Settings.PreferredHeight = Settings.PreferredFps = null;
-        if (ResolutionCombo.SelectedIndex > 0)
-        {
-            (Settings.PreferredWidth, Settings.PreferredHeight) = ResolutionCombo.SelectedIndex switch
-            {
-                1 => (1280, 720),
-                2 => (1280, 960),
-                3 => (1920, 1080),
-                _ => ((int?)null, (int?)null),
-            };
-        }
-        if (FpsCombo.SelectedIndex > 0 && int.TryParse(
-                ((System.Windows.Controls.ComboBoxItem)FpsCombo.SelectedItem).Content?.ToString(), out var fps))
-        {
-            Settings.PreferredFps = fps;
-        }
 
         DialogResult = true;
     }

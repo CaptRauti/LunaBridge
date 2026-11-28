@@ -15,8 +15,105 @@
 #include <string.h>
 #include <vector>
 #include <string>
+#include <mutex>
+#include <stdarg.h>
 
 #pragma comment(lib, "winmm.lib")
+
+// Der Filter laeuft im Client-Prozess (OBS, Teams, ffmpeg ...); Fehler dort
+// waeren sonst unsichtbar. Eine eigene Logdatei pro Prozess, im Share-Modus
+// "Lesen erlaubt", bleibt auch waehrend des Schreibens lesbar.
+namespace
+{
+    const char* const kLogDir = "C:/ProgramData/LunaBridge";
+
+    FILE* LogFile()
+    {
+        static FILE* file = nullptr;
+        static bool tried = false;
+        if (!tried)
+        {
+            tried = true;
+            CreateDirectoryA(kLogDir, nullptr);
+            char path[MAX_PATH] = {};
+            sprintf_s(path, "%s/vcam_%lu.log", kLogDir, GetCurrentProcessId());
+            file = _fsopen(path, "w", _SH_DENYNO);
+            if (!file)
+            {
+                char tmp[MAX_PATH] = {};
+                if (GetTempPathA(MAX_PATH, tmp))
+                {
+                    sprintf_s(path, "%svcam_%lu.log", tmp, GetCurrentProcessId());
+                    file = _fsopen(path, "w", _SH_DENYNO);
+                }
+            }
+        }
+        return file;
+    }
+
+    void CamLog(const char* format, ...)
+    {
+        FILE* file = LogFile();
+        if (!file) return;
+        SYSTEMTIME st{};
+        GetLocalTime(&st);
+        fprintf(file, "[%02d:%02d:%02d.%03d] ", st.wHour, st.wMinute, st.wSecond, st.wMilliseconds);
+        va_list args;
+        va_start(args, format);
+        vfprintf(file, format, args);
+        va_end(args);
+        fputc('\n', file);
+        fflush(file);
+    }
+
+    // Der Ring liefert das Bild bereits aufrecht (vom Betreiber bestaetigt:
+    // OBS war vor der Drehung richtig). Vorgabe daher 0; wer die Kamera
+    // kopfüber montiert, setzt C:/ProgramData/LunaBridge/rotation.txt auf 180.
+    // Unterstuetzt werden 0 und 180 Grad.
+    float ReadRotationDegrees()
+    {
+        static std::once_flag once;
+        static float value = 0.0f;
+        std::call_once(once, [] {
+            FILE* file = nullptr;
+            if (0 == fopen_s(&file, "C:/ProgramData/LunaBridge/rotation.txt", "r") && file)
+            {
+                float degrees = 0.0f;
+                if (1 == fscanf_s(file, "%f", &degrees))
+                    value = degrees;
+                fclose(file);
+            }
+            CamLog("Bilddrehung: %g Grad", value);
+        });
+        return value;
+    }
+
+    // 180-Grad-Drehung in NV12: Y-Ebene zeilen- und spaltenweise spiegeln; die
+    // Chroma-Paare wandern an die gespiegelte Position, U bleibt vor V.
+    void RotateNv12_180(const unsigned char* src, unsigned char* dst, int width, int height, int stride)
+    {
+        for (int y = 0; y < height; ++y)
+        {
+            const unsigned char* srcRow = src + (size_t)(height - 1 - y) * stride;
+            unsigned char* dstRow = dst + (size_t)y * stride;
+            for (int x = 0; x < width; ++x)
+                dstRow[x] = srcRow[width - 1 - x];
+        }
+
+        const size_t yPlane = (size_t)stride * height;
+        const int pairsPerRow = width / 2;
+        for (int y = 0; y < height / 2; ++y)
+        {
+            const unsigned char* srcRow = src + yPlane + (size_t)(height / 2 - 1 - y) * stride;
+            unsigned char* dstRow = dst + yPlane + (size_t)y * stride;
+            for (int p = 0; p < pairsPerRow; ++p)
+            {
+                dstRow[p * 2]     = srcRow[(pairsPerRow - 1 - p) * 2];
+                dstRow[p * 2 + 1] = srcRow[(pairsPerRow - 1 - p) * 2 + 1];
+            }
+        }
+    }
+}
 
 extern HINSTANCE g_hInst; // defined in baseclasses dllentry.cpp
 
@@ -70,35 +167,43 @@ public:
         m_viewSize = 0;
     }
 
-    // Retries until the mapping exists (the service may start after us).
+    // Beide Namensraeume: ein Dienst (oder LocalService) erzeugt den Ring in Global\,
+    // ein von Hand gestarteter Benutzerprozess nur in seiner Sitzung. Reihenfolge
+    // global -> sitzungslokal deckt beide Faelle ab.
     bool Open(DWORD timeoutMs)
     {
+        const wchar_t* names[] = { L"Global\\LunaBridgeFrames", L"LunaBridgeFrames" };
+
         DWORD start = GetTickCount();
         for (;;)
         {
-            Close();
-            HANDLE h = OpenFileMappingW(FILE_MAP_READ, FALSE, kRingName);
-            if (h)
+            for (int i = 0; i < _countof(names); i++)
             {
+                Close();
+                HANDLE h = OpenFileMappingW(FILE_MAP_READ, FALSE, names[i]);
+                if (!h) continue;
+
                 // Validate the magic on a header-sized view, then map the whole
                 // region — m_base must point at real memory afterwards, otherwise
                 // ReadFrame would bail out on every call.
                 const RingHeader* probe = (const RingHeader*)MapViewOfFile(h, FILE_MAP_READ, 0, 0, sizeof(RingHeader));
-                if (!probe) { CloseHandle(h); return false; }
+                if (!probe) { CloseHandle(h); continue; }
 
                 bool ours = (probe->magic == kRingMagic && probe->slots > 0 && probe->frameBytes > 0);
                 long long need = 0;
                 if (ours) need = (long long)kHeaderRegion + (long long)probe->frameBytes * probe->slots;
                 UnmapViewOfFile((LPCVOID)probe);
 
-                if (!ours) { CloseHandle(h); return false; } // exists but is not ours
+                if (!ours) { CloseHandle(h); continue; } // exists but is not ours
 
                 m_hMap = h;
                 m_base = (const unsigned char*)MapViewOfFile(h, FILE_MAP_READ, 0, 0, (SIZE_T)need);
-                if (!m_base) { CloseHandle(h); m_hMap = NULL; return false; }
+                if (!m_base) { CloseHandle(h); m_hMap = NULL; continue; }
                 m_viewSize = (SIZE_T)need;
+                CamLog("Ring offen: %S", names[i]);
                 return true;
             }
+
             if (timeoutMs != INFINITE && GetTickCount() - start > timeoutMs) return false;
             Sleep(250);
         }
@@ -175,6 +280,23 @@ static void Nv12ToBgra(const unsigned char* nv12, int w, int h, int stride, unsi
     }
 }
 
+// DShow-RGB32 ist klassisch bottom-up: positives biHeight in der
+// Medienbeschreibung heisst "unterste Zeile zuerst". Nv12ToBgra schreibt die
+// Zeilen von oben nach unten, also hier umkehren, damit das ausgegebene Bild
+// zur angekuendigten Lage passt. Die NV12-Ausgabe bleibt unveraendert.
+static void FlipRgb32Rows(unsigned char* base, int rowBytes, int height)
+{
+    std::vector<unsigned char> row((size_t)rowBytes);
+    for (int y = 0; y < height / 2; ++y)
+    {
+        unsigned char* top = base + (size_t)y * rowBytes;
+        unsigned char* bottom = base + (size_t)(height - 1 - y) * rowBytes;
+        memcpy(row.data(), top, rowBytes);
+        memcpy(top, bottom, rowBytes);
+        memcpy(bottom, row.data(), rowBytes);
+    }
+}
+
 //---------------------------------------------------------------------------
 // Output pin / stream
 //---------------------------------------------------------------------------
@@ -217,17 +339,25 @@ public:
 private:
     FrameRingReader m_ring;
     std::vector<unsigned char> m_frame;
+    std::vector<unsigned char> m_rotated;  // Zielpuffer der 180-Grad-Drehung
+    bool m_rotate180;
+    bool m_loggedFirstFrame;
     bool m_bRgb32;
+    bool m_rgb32BottomUp;
     REFERENCE_TIME m_rtNext;
     DWORD m_lastTick;
 };
 
 CLunaBridgeStream::CLunaBridgeStream(HRESULT* phr, CSource* pParent, LPCWSTR pPinName)
     : CSourceStream(L"LunaBridge", phr, pParent, pPinName),
-      m_bRgb32(false), m_rtNext(0), m_lastTick(0)
+      m_rotate180(false), m_loggedFirstFrame(false), m_bRgb32(false), m_rgb32BottomUp(true), m_rtNext(0), m_lastTick(0)
 {
     m_frame.resize(kNv12Bytes);
+    m_rotated.resize(kNv12Bytes);
+    m_rotate180 = (ReadRotationDegrees() == 180.0f);
     m_ring.Open(0);
+    CamLog("Stream angelegt: %dx%d@%d, Ring offen=%s, Drehung=%s",
+        kWidth, kHeight, kFps, m_ring.Header() ? "ja" : "nein", m_rotate180 ? "180" : "0");
     if (phr) *phr = S_OK;
 }
 
@@ -248,14 +378,33 @@ HRESULT CLunaBridgeStream::FillBuffer(IMediaSample* pSample)
     if (FAILED(pSample->GetPointer(&pData)) || pData == NULL) return E_FAIL;
 
     __int64 ts = 0;
-    if (!m_ring.ReadFrame(m_frame, ts))
+    const bool haveFrame = m_ring.ReadFrame(m_frame, ts);
+    if (!haveFrame)
     {
         // no publisher yet: deliver black rather than stalling the graph
         memset(m_frame.data(), 0x10, kNv12Bytes);
     }
+    else if (!m_loggedFirstFrame)
+    {
+        m_loggedFirstFrame = true;
+        CamLog("Erstes Ring-Bild: %dx%d, Format %s, Zeitstempel %lld ms",
+            kWidth, kHeight, m_bRgb32 ? "RGB32" : "NV12", ts);
+    }
 
-    if (m_bRgb32) Nv12ToBgra(m_frame.data(), kWidth, kHeight, kWidth, pData);
-    else memcpy(pData, m_frame.data(), kNv12Bytes);
+    const unsigned char* frame = m_frame.data();
+    if (m_rotate180)
+    {
+        RotateNv12_180(m_frame.data(), m_rotated.data(), kWidth, kHeight, kWidth);
+        frame = m_rotated.data();
+    }
+
+    if (m_bRgb32)
+    {
+        Nv12ToBgra(frame, kWidth, kHeight, kWidth, pData);
+        // Nur umkehren, wenn bottom-up angefragt wurde (positives biHeight)
+        if (m_rgb32BottomUp) FlipRgb32Rows((unsigned char*)pData, kWidth * 4, kHeight);
+    }
+    else memcpy(pData, frame, kNv12Bytes);
 
     REFERENCE_TIME rtStart = m_rtNext;
     REFERENCE_TIME rtStop = rtStart + kFrameLength;
@@ -327,9 +476,16 @@ HRESULT CLunaBridgeStream::CheckMediaType(const CMediaType* pmt)
 
     VIDEOINFOHEADER* pvih = (VIDEOINFOHEADER*)pmt->pbFormat;
     if (pvih == NULL) return E_INVALIDARG;
-    if (pvih->bmiHeader.biWidth != kWidth || pvih->bmiHeader.biHeight != kHeight)
+    // Das Vorzeichen von biHeight bestimmt die Zeilenlage: positiv = bottom-up
+    // (DShow-Standard fuer unkomprimiertes RGB), negativ = top-down. Beide
+    // annehmen und die Ausgabe danach richten.
+    if (pvih->bmiHeader.biWidth != kWidth || abs((int)pvih->bmiHeader.biHeight) != kHeight)
         return E_INVALIDARG;
 
+    m_rgb32BottomUp = (pvih->bmiHeader.biHeight > 0);
+    if (m_bRgb32 != isRgb32)
+        CamLog("Pin-Format: %s, Zeilenlage %s", isRgb32 ? "RGB32" : "NV12",
+            m_rgb32BottomUp ? "bottom-up" : "top-down");
     m_bRgb32 = isRgb32;
     return S_OK;
 }

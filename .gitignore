@@ -18,3 +18,32 @@ ring_snapshot.png
 preview.mp4
 # Microsoft DirectShow baseclasses (SDK sample source, kept local)
 native/baseclasses/
+
+# ---------------------------------------------------------------------------
+# Reverse-engineering / debug artifacts — local only, never committed.
+# Throwaway captures and logs from the protocol investigation sessions.
+# ---------------------------------------------------------------------------
+*.log
+*.pcapng
+*.bak.*
+*.bak
+app_sent.tsv
+bodies_*.txt
+ctl_*.txt
+steps*.txt
+inject*.txt
+f[0-9]*.png
+f[0-9]*.jpg
+ring_*.png
+res-*.sh
+screen_test.bat
+watch_camera.sh
+wlan_luna*.bat
+wlan_luna*.ps1
+tools/usb-baseline.tsv
+
+# credentials / local config — never commit
+.env
+.env.*
+*.token
+

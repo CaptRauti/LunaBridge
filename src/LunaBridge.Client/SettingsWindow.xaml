@@ -1,11 +1,10 @@
 <Window x:Class="LunaBridge.Client.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="LunaBridge — Einstellungen" Height="620" Width="620"
+        Title="LunaBridge — Einstellungen" Height="580" Width="620"
         WindowStartupLocation="CenterOwner">
     <Grid Margin="16">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
@@ -27,7 +26,7 @@
         </GroupBox>
 
         <!-- Kamera / Pairing -->
-        <GroupBox Grid.Row="1" Header="Kamera &amp; Pairing (Bluetooth LE)" Margin="0,12,0,0">
+        <GroupBox Grid.Row="1" Header="Kamera &amp; Kopplung (Bluetooth LE)" Margin="0,12,0,0">
             <Grid Margin="8">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="120"/>
@@ -48,7 +47,7 @@
                 <TextBox Grid.Row="1" Grid.Column="1" x:Name="SsidBox" Margin="0,0,0,6"/>
 
                 <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Margin="0,2,0,0">
-                    <Button x:Name="PairButton" Content="Pairing starten" Padding="12,4" Click="Pair_Click"/>
+                    <Button x:Name="PairButton" Content="Kopplung starten" Padding="12,4" Click="Pair_Click"/>
                     <Button x:Name="CancelPairButton" Content="Abbrechen" Padding="12,4" Margin="8,0,0,0"
                             IsEnabled="False" Click="CancelPair_Click"/>
                     <CheckBox x:Name="SimulateCheck" Content="Simulation (ohne Kamera)" Margin="12,0,0,0"
@@ -61,35 +60,14 @@
             </Grid>
         </GroupBox>
 
-        <!-- Format (nach Verbindung) -->
-        <GroupBox Grid.Row="2" Header="Format (optional — nach Verbindung festlegen)" Margin="0,12,0,0">
-            <StackPanel Orientation="Horizontal" Margin="8">
-                <TextBlock Text="Auflösung:" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                <ComboBox x:Name="ResolutionCombo" Width="150" SelectedIndex="0">
-                    <ComboBoxItem Content="Standard (Kamera)"/>
-                    <ComboBoxItem Content="1280 × 720"/>
-                    <ComboBoxItem Content="1280 × 960"/>
-                    <ComboBoxItem Content="1920 × 1080"/>
-                </ComboBox>
-                <TextBlock Text="Framerate:" VerticalAlignment="Center" Margin="16,0,6,0"/>
-                <ComboBox x:Name="FpsCombo" Width="90" SelectedIndex="0">
-                    <ComboBoxItem Content="Standard"/>
-                    <ComboBoxItem Content="25"/>
-                    <ComboBoxItem Content="30"/>
-                </ComboBox>
-                <TextBlock Text="(erst nach hardware-Verifikation aktiv)" Foreground="#888"
-                           VerticalAlignment="Center" Margin="12,0,0,0"/>
-            </StackPanel>
-        </GroupBox>
-
         <!-- Log -->
-        <GroupBox Grid.Row="3" Header="Pairing-Protokoll" Margin="0,12,0,0">
+        <GroupBox Grid.Row="2" Header="Kopplungs-Protokoll" Margin="0,12,0,0">
             <TextBox x:Name="LogBox" Margin="8" IsReadOnly="True" AcceptsReturn="True"
                      VerticalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="12"
                      TextWrapping="Wrap"/>
         </GroupBox>
 
-        <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
             <Button Content="Speichern" Padding="16,6" IsDefault="True" Click="Save_Click"/>
             <Button Content="Abbrechen" Padding="16,6" Margin="8,0,0,0" IsCancel="True" Click="Cancel_Click"/>
         </StackPanel>

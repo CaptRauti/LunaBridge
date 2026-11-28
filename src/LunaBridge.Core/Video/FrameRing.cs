@@ -1,4 +1,5 @@
 using System.IO.MemoryMappedFiles;
+using System.Runtime.InteropServices;
 
 namespace LunaBridge.Core.Video;
 
@@ -26,6 +27,27 @@ namespace LunaBridge.Core.Video;
 public sealed class FrameRing : IDisposable
 {
     public const string DefaultName = "LunaBridgeFrames";
+
+    /// <summary>
+    /// Praefix des globalen Objektnamensraums. Ein Mapping, das ein Benutzerprozess
+    /// anlegt, lebt in den BaseNamedObjects SEINER Sitzung - der Frame Server laeuft
+    /// in Sitzung 0 und sieht es gar nicht (GetLastError=2, nicht 5). Global\ ist aus
+    /// jeder Sitzung sichtbar; nur das ERZEUGEN braucht SeCreateGlobalPrivilege
+    /// (Dienste und LocalService haben es, ein normaler Benutzerprozess nicht).
+    /// </summary>
+    public const string GlobalPrefix = @"Global\";
+
+    /// <summary>Namen in Versuchsreihenfolge: erst global, dann sitzungslokal.</summary>
+    public static IEnumerable<string> Candidates(string name)
+    {
+        if (name.StartsWith(GlobalPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            yield return name;
+            yield break;
+        }
+        yield return GlobalPrefix + name;
+        yield return name;
+    }
     private const int Magic = 0x3142524C; // 'LBR1'
     private const int FormatVersion = 1;
     private const int HeaderSize = 4096;
@@ -39,6 +61,7 @@ public sealed class FrameRing : IDisposable
     private readonly MemoryMappedFile _mmf;
     private readonly MemoryMappedViewAccessor _acc;
     private readonly bool _isWriter;
+    private readonly IntPtr _creatorHandle; // haelt das vorab erzeugte Mapping mit permissiver DACL am Leben
     private byte[] _scratch = Array.Empty<byte>();
 
     public string Name { get; }
@@ -49,9 +72,11 @@ public sealed class FrameRing : IDisposable
     public int Slots { get; }
 
     private FrameRing(string name, MemoryMappedFile mmf, MemoryMappedViewAccessor acc,
-                      bool isWriter, int width, int height, int stride, int slots)
+                      bool isWriter, int width, int height, int stride, int slots,
+                      IntPtr creatorHandle = default)
     {
         Name = name; _mmf = mmf; _acc = acc; _isWriter = isWriter;
+        _creatorHandle = creatorHandle;
         Width = width; Height = height; Stride = stride; Slots = slots;
         FrameBytes = stride * height * 3 / 2;
     }
@@ -59,28 +84,121 @@ public sealed class FrameRing : IDisposable
     public static long RequiredSize(int stride, int height, int slots = DefaultSlots)
         => HeaderSize + (long)stride * height * 3 / 2 * slots;
 
+    // Das Mapping muss auch von Prozessen gelesen werden koennen, die unter einem
+    // anderen Konto laufen: der Media-Foundation-Frame-Server laeuft als
+    // NT AUTHORITY\LocalService. Die Default-DACL eines interaktiven
+    // Benutzerprozesses schliesst dieses Konto aus - dann schlaegt
+    // OpenFileMapping im Frame-Server mit "Zugriff verweigert" fehl und die
+    // virtuelle Kamera bleibt beim Ersatzbild. Deshalb wird das Objekt vorab mit
+    // einer permissiven DACL erzeugt (nur lokaler Dev-Ring).
+    private const string RingSddl = "D:(A;;GA;;;WD)";
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct SECURITY_ATTRIBUTES
+    {
+        public int nLength;
+        public IntPtr lpSecurityDescriptor;
+        public int bInheritHandle;
+    }
+
+    [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern bool ConvertStringSecurityDescriptorToSecurityDescriptorW(
+        string stringSecurityDescriptor, uint stringSDRevision,
+        out IntPtr securityDescriptor, out uint securityDescriptorSize);
+
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern IntPtr CreateFileMappingW(
+        IntPtr hFile, ref SECURITY_ATTRIBUTES lpFileMappingAttributes, uint flProtect,
+        uint dwMaximumSizeHigh, uint dwMaximumSizeLow, string lpName);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool CloseHandle(IntPtr hObject);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr LocalFree(IntPtr hMem);
+
+    /// <summary>
+    /// Legt das Mapping mit einer DACL an, die jeden lokalen Kontoinhaber lesen
+    /// laesst, und gibt ein offen zu haltendes Handle zurueck (IntPtr.Zero, wenn
+    /// das Objekt schon existiert - dann gilt die bereits gesetzte DACL).
+    /// </summary>
+    private static IntPtr PrecreateWithOpenDacl(string name, long size)
+    {
+        if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(RingSddl, 1, out var sd, out _))
+            return IntPtr.Zero;
+
+        try
+        {
+            var sa = new SECURITY_ATTRIBUTES
+            {
+                nLength = Marshal.SizeOf<SECURITY_ATTRIBUTES>(),
+                lpSecurityDescriptor = sd,
+                bInheritHandle = 0,
+            };
+            const uint PageReadWrite = 0x04;
+            var handle = CreateFileMappingW(new IntPtr(-1), ref sa, PageReadWrite, 0, (uint)size, name);
+            return handle; // Handle offen halten: solange lebt das Objekt
+        }
+        finally
+        {
+            LocalFree(sd);
+        }
+    }
+
     /// <summary>Create (and own) the ring. Only one writer at a time.</summary>
     public static FrameRing Create(string name, int width, int height, int stride, int slots = DefaultSlots)
     {
-        var mmf = MemoryMappedFile.CreateOrOpen(name, RequiredSize(stride, height, slots));
-        var acc = mmf.CreateViewAccessor(0, RequiredSize(stride, height, slots));
-        var ring = new FrameRing(name, mmf, acc, true, width, height, stride, slots);
-        acc.Write(OffMagic, Magic);
-        acc.Write(OffVersion, FormatVersion);
-        acc.Write(OffWidth, width);
-        acc.Write(OffHeight, height);
-        acc.Write(OffStride, stride);
-        acc.Write(OffFrameBytes, ring.FrameBytes);
-        acc.Write(OffSlots, slots);
-        acc.Write(OffWriteSeq, 0L);
-        acc.Write(OffTimestamp, 0L);
-        acc.Write(OffFrameIndex, 0L);
-        ring._scratch = new byte[ring.FrameBytes];
-        return ring;
+        var size = RequiredSize(stride, height, slots);
+        Exception? last = null;
+
+        foreach (var candidate in Candidates(name))
+        {
+            IntPtr creatorHandle = IntPtr.Zero;
+            try
+            {
+                creatorHandle = PrecreateWithOpenDacl(candidate, size);
+                var mmf = MemoryMappedFile.CreateOrOpen(candidate, size);
+                var acc = mmf.CreateViewAccessor(0, size);
+                var ring = new FrameRing(candidate, mmf, acc, true, width, height, stride, slots, creatorHandle);
+                acc.Write(OffMagic, Magic);
+                acc.Write(OffVersion, FormatVersion);
+                acc.Write(OffWidth, width);
+                acc.Write(OffHeight, height);
+                acc.Write(OffStride, stride);
+                acc.Write(OffFrameBytes, ring.FrameBytes);
+                acc.Write(OffSlots, slots);
+                acc.Write(OffWriteSeq, 0L);
+                acc.Write(OffTimestamp, 0L);
+                acc.Write(OffFrameIndex, 0L);
+                ring._scratch = new byte[ring.FrameBytes];
+                return ring;
+            }
+            catch (Exception ex)
+            {
+                last = ex;
+                if (creatorHandle != IntPtr.Zero) CloseHandle(creatorHandle);
+            }
+        }
+
+        throw new InvalidOperationException(
+            $"could not create frame ring '{name}' (tried '{GlobalPrefix}{name}' and '{name}')", last);
     }
 
-    /// <summary>Open an existing ring for reading. Throws if it is absent or malformed.</summary>
+    /// <summary>Open an existing ring for reading. Throws if it is absent or malformed.
+    /// Tries the global namespace first, then the session-local one.</summary>
     public static FrameRing Open(string name)
+    {
+        Exception? last = null;
+        foreach (var candidate in Candidates(name))
+        {
+            try { return OpenExact(candidate); }
+            catch (Exception ex) { last = ex; }
+        }
+        throw new FileNotFoundException(
+            $"frame ring '{name}' not found (tried '{GlobalPrefix}{name}' and '{name}')", last);
+    }
+
+    private static FrameRing OpenExact(string name)
     {
         var mmf = MemoryMappedFile.OpenExisting(name);
         var acc = mmf.CreateViewAccessor();
@@ -148,5 +266,11 @@ public sealed class FrameRing : IDisposable
     /// <summary>Reader: frame index currently published (monotonic).</summary>
     public long PublishedSeq => _acc.ReadInt64(OffWriteSeq);
 
-    public void Dispose() { _acc.Dispose(); _mmf.Dispose(); }
+    public void Dispose()
+    {
+        _acc.Dispose();
+        _mmf.Dispose();
+        if (_creatorHandle != IntPtr.Zero)
+            CloseHandle(_creatorHandle);
+    }
 }

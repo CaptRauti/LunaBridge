@@ -1,5 +1,7 @@
 # LunaBridge
 
+**English** | [Deutsch](README.de.md)
+
 Turn an **Insta360 Luna Ultra** into a **Windows webcam** — over Wi-Fi, no phone in the loop.
 
 The camera's live preview is a reverse-engineered HEVC stream on the camera's own
@@ -55,7 +57,8 @@ carries a `192.168.42.0/24` route, so the main adapter keeps internet/LAN.
 | 3 | Live start, HEVC demux, verify against the real camera | ✅ verified (real camera) |
 | 4 | Decode to frames, shared-memory ring | ✅ verified (real camera, 720p30) |
 | 5 | DirectShow virtual camera filter | ✅ verified (real camera, ffmpeg capture) |
-| 6 | Service packaging, config, reconnect, tray | ⬜ |
+| 6 | Service packaging, config, control channel | ✅ installed Windows service, live 720p30 |
+| 7 | GUI rework, auto-live on connect, gimbal sliders, installer | 🟡 in progress |
 
 Phases 0–5 are verified against a real Luna Ultra: BLE bootstrap and Wi-Fi join on
 the real hardware, then live HEVC demux, Media Foundation decode (720p30) into the
@@ -132,9 +135,12 @@ src/LunaBridge.Core/      UCD2 codec, checksum, protobuf, Annex-B, protocol type
 src/LunaBridge.Mock/      fake Luna Ultra server (UCD2 + media streaming)
 src/LunaBridge.Mock.Cli/  runnable mock
 src/LunaBridge.Probe/     bring-up CLI: probe a real camera (TCP 6666, live capture)
-src/LunaBridge.Client/    WPF app (settings: adapter picker + BLE pairing flow)
+src/LunaBridge.Service/   Windows service: camera link, decode, frame ring, control pipe
+src/LunaBridge.Client/    WPF control app (status, live, gimbal)
+native/                   DirectShow virtual-camera filter (C++)
 tests/LunaBridge.Core.Tests/
 docs/PROTOCOL-NOTES.md    verified protocol facts and sources
+scripts/                  install/uninstall helpers (services, autostart)
 ```
 
 ## Credits
@@ -145,6 +151,13 @@ Protocol knowledge and public references:
 * [`erik-sutton95/OpenInstaCine`](https://github.com/erik-sutton95/OpenInstaCine) — protocol handbook, live-view and media documentation (Apache-2.0).
 * [`Ripwords/insta360-luna-ultra-desktop`](https://github.com/Ripwords/insta360-luna-ultra-desktop) — measured command IDs and captures.
 * [`iliakonnov/insta360-nas`](https://github.com/iliakonnov/insta360-nas) — community protobuf schema.
+
+## Support
+
+LunaBridge is free and will stay free. If it saved you a phone in the loop, you can
+buy me a coffee — that is what keeps the protocol work going:
+
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-captrauti-FFDD00?logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/captrauti)
 
 ## License
 
