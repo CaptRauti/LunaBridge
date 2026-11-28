@@ -70,3 +70,8 @@ native/**/x64/**/*.recipe
 native/**/x64/**/*.pdb
 native/**/x64/**/*.exp
 native/**/x64/**/*.lib
+
+# Build-Ordner der nativen Projekte: alles ignorieren, ausser den
+# Auslieferungs-DLLs (die werden von build-release.ps1 mitgepackt).
+native/*/x64/Release/*
+!native/*/x64/Release/LunaBridge*.dll
