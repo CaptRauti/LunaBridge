@@ -94,7 +94,7 @@ LAN behält.
 | 4 | Decode in Frames, Shared-Memory-Ring | ✅ verifiziert (echte Kamera, 720p30) |
 | 5 | DirectShow-Filter für die virtuelle Kamera | ✅ verifiziert (echte Kamera, ffmpeg-Capture) |
 | 6 | Dienst-Paketierung, Konfiguration, Steuerkanal | ✅ installierter Windows-Dienst, Live 720p30 |
-| 7 | GUI-Überarbeitung, Auto-Live beim Verbinden, Gimbal-Regler, Installer | 🟡 in Arbeit |
+| 7 | GUI-Überarbeitung, Auto-Live beim Verbinden, Gimbal-Regler, Installer | ✅ fertig (Paket 0.1.0 veröffentlicht) |
 
 Die Phasen 0–5 sind gegen eine echte Luna Ultra verifiziert: BLE-Bootstrap und
 WLAN-Beitritt an der echten Hardware, danach Live-HEVC-Demux, Media-Foundation-Decode

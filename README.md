@@ -84,7 +84,7 @@ carries a `192.168.42.0/24` route, so the main adapter keeps internet/LAN.
 | 4 | Decode to frames, shared-memory ring | ✅ verified (real camera, 720p30) |
 | 5 | DirectShow virtual camera filter | ✅ verified (real camera, ffmpeg capture) |
 | 6 | Service packaging, config, control channel | ✅ installed Windows service, live 720p30 |
-| 7 | GUI rework, auto-live on connect, gimbal sliders, installer | 🟡 in progress |
+| 7 | GUI rework, auto-live on connect, gimbal sliders, installer | ✅ done (0.1.0 package released) |
 
 Phases 0–5 are verified against a real Luna Ultra: BLE bootstrap and Wi-Fi join on
 the real hardware, then live HEVC demux, Media Foundation decode (720p30) into the
