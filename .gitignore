@@ -53,6 +53,7 @@ native/packages/
 # Release-Bau: Staging und fertige Archive
 packaging/staging/
 packaging/out/
+packaging/dist/
 
 # ---------------------------------------------------------------------------
 # MSBuild intermediate state in the native projects. Regenerated on every
