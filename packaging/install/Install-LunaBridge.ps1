@@ -1,41 +1,53 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-  Installiert LunaBridge auf diesem PC: virtuelle Kamera (DirectShow + Media
+  Install LunaBridge on this PC: virtual camera (DirectShow + Media Foundation),
+  background service and control client - nothing has to be built. All binaries
+  are already in the "payload" folder.
+  / Installiert LunaBridge auf diesem PC: virtuelle Kamera (DirectShow + Media
   Foundation), Hintergrunddienst und Steuer-Client - ohne dass etwas gebaut
   werden muss. Alle Binaries liegen fertig im Ordner "payload".
 
 .DESCRIPTION
-  Der Installer ist idempotent (mehrfach ausfuehrbar) und macht genau das:
+  Language: all messages are kept as a (German, English) pair; the script speaks
+  the Windows display language. Force it with -Language de / -Language en.
+  / Sprache: alle Meldungen liegen als Paar (deutsch, englisch) vor; das Skript
+  spricht die Windows-Anzeigesprache. Erzwingen mit -Language de / -Language en.
 
-    1. prueft Windows-Version (Windows 10 2004+ = Build 19041), x64 und die
-       Vollstaendigkeit des Payloads (inkl. SHA256 gegen checksums.sha256)
-    2. stoppt einen laufenden Dienst und den Frame-Server-Host
-    3. kopiert die Dateien nach C:\ProgramData\LunaBridge
-       (app\ = Dienst, client\ = Steuer-Client, bin\ffmpeg.exe, .ax, MF-DLL)
-    4. registriert beide Kamerapfade per regsvr32 + maschinenweite Filter-Schluessel
-    5. legt den Dienst "LunaBridge" an (Autostart, Neustart bei Absturz) und startet ihn
-    6. legt Verknuepfungen an und traegt sich in "Apps & Features" ein
+  The installer is idempotent (safe to run repeatedly) and does exactly this:
 
-  Alles wird nach <InstallDir>\install.log protokolliert.
+    1. checks the Windows version (Windows 10 2004+ = build 19041), x64 and the
+       payload (including SHA256 against checksums.sha256)
+    2. stops a running service and the frame server host
+    3. copies the files to C:\ProgramData\LunaBridge
+       (app\ = service, client\ = control client, bin\ffmpeg.exe, .ax, MF DLL)
+    4. registers both camera paths (regsvr32) plus machine-wide filter keys
+    5. creates service "LunaBridge" (autostart, restart on crash) and starts it
+    6. creates shortcuts and adds itself to "Apps & features"
+
+  Everything is logged to <InstallDir>\install.log.
 
 .PARAMETER DryRun
-  Prueft nur Payload, Hashes und Voraussetzungen und zeigt an, was getan wuerde.
-  Braucht KEINE Administratorrechte und aendert nichts.
+  Only checks payload, hashes and prerequisites and shows what would be done.
+  Needs NO administrator rights and changes nothing.
 
 .PARAMETER Ip
-  Adresse der Kamera im eigenen WLAN (Standard 192.168.42.1). Aendern laesst sie
-  sich spaeter durch erneutes Ausfuehren mit -Ip.
+  Address of the camera inside its own WiFi (default 192.168.42.1). Change it
+  later by running the installer again with -Ip.
 
 .PARAMETER Uninstall
-  Entfernt Dienst, Registrierungen und Verknuepfungen. Logs und Einstellungen
-  bleiben liegen, ausser -Purge ist gesetzt.
+  Removes service, registrations and shortcuts. Logs and settings stay unless
+  -Purge is given.
+
+.PARAMETER Language
+  auto (default) | de | en - language of all messages.
 
 .EXAMPLE
-  powershell -ExecutionPolicy Bypass -File .\Install-LunaBridge.ps1          # installieren
-  powershell -ExecutionPolicy Bypass -File .\Install-LunaBridge.ps1 -DryRun  # nur pruefen
+  powershell -ExecutionPolicy Bypass -File .\Install-LunaBridge.ps1          # install
+  powershell -ExecutionPolicy Bypass -File .\Install-LunaBridge.ps1 -DryRun  # check only
   powershell -ExecutionPolicy Bypass -File .\Install-LunaBridge.ps1 -Ip 192.168.42.2
   powershell -ExecutionPolicy Bypass -File .\Install-LunaBridge.ps1 -Uninstall
+  powershell -ExecutionPolicy Bypass -File .\Install-LunaBridge.ps1 -Language de
 #>
 [CmdletBinding()]
 param(
@@ -46,10 +58,168 @@ param(
     [switch]$Purge,
     [switch]$DryRun,
     [switch]$NoShortcuts,
-    [string]$LogPath
+    [string]$LogPath,
+    [ValidateSet('auto', 'de', 'en')][string]$Language = 'auto'
 )
 
 $ErrorActionPreference = 'Stop'
+
+# --- Sprache / language -------------------------------------------------------
+# Jede Meldung steht als Paar (deutsch, englisch) in $script:Msg. Ausgegeben wird
+# die Sprache der Windows-Anzeige, damit auf einem englischen Windows nichts
+# Deutsches auftaucht (und umgekehrt).
+$script:IsGerman = $false
+switch ($Language) {
+    'de' { $script:IsGerman = $true }
+    'en' { $script:IsGerman = $false }
+    default {
+        try { $script:IsGerman = ([System.Globalization.CultureInfo]::CurrentUICulture.TwoLetterISOLanguageName -eq 'de') }
+        catch { $script:IsGerman = $false }
+    }
+}
+
+$script:Msg = @{
+    'err.admin'           = @('Dieser Schritt braucht Administratorrechte. Install.cmd startet sich selbst erhoeht - bitte die UAC-Abfrage bestaetigen.',
+                              'This step needs administrator rights. Install.cmd re-launches itself elevated - please confirm the UAC prompt.')
+
+    'payload.header'      = @('--- Payload ---', '--- payload ---')
+    'payload.dirMissing'  = @('Payload-Ordner fehlt: {0}', 'payload folder missing: {0}')
+    'payload.missing'     = @('  FEHLT {0}', '  MISSING {0}')
+    'payload.hashMissing' = @('  Hash: Datei fehlt: {0}', '  hash: file missing: {0}')
+    'payload.hashBad'     = @('  Hash stimmt nicht: {0}', '  hash mismatch: {0}')
+    'payload.hashesOk'    = @('  alle SHA256 stimmen', '  all SHA256 checksums match')
+    'payload.hashCount'   = @('  {0} Hash-Abweichungen', '  {0} checksum mismatch(es)')
+    'payload.noSums'      = @('  checksums.sha256 fehlt (uebersprungen)', '  checksums.sha256 missing (skipped)')
+
+    'prereq.header'       = @('--- Voraussetzungen ---', '--- prerequisites ---')
+    'prereq.not64'        = @('LunaBridge gibt es nur fuer 64-bit-Windows.', 'LunaBridge is available for 64-bit Windows only.')
+    'prereq.x64ok'        = @('  Windows: x64 ok', '  Windows: x64 ok')
+    'prereq.build'        = @('  Windows-Build: {0} ({1})', '  Windows build: {0} ({1})')
+    'prereq.buildOld'     = @('Windows 10 2004 (Build 19041) oder neuer noetig - gefunden: {0}.',
+                              'Windows 10 2004 (build 19041) or newer required - found: {0}.')
+    'prereq.buildOk'      = @('  Windows-Build ok (virtuelle Media-Foundation-Kamera verfuegbar)',
+                              '  Windows build ok (virtual Media Foundation camera available)')
+    'prereq.bt'           = @('  Bluetooth-Dienst: {0}', '  Bluetooth service: {0}')
+    'prereq.btMissing'    = @('  Bluetooth-Dienst nicht gefunden - Kamera-Aufwecken per BLE nicht moeglich (WLAN-Betrieb geht)',
+                              '  Bluetooth service not found - waking the camera via BLE is unavailable (WiFi mode works)')
+
+    'legacy.header'       = @('--- Altlasten ---', '--- legacy installs ---')
+    'legacy.task'         = @('Task {0} entfernt', 'scheduled task {0} removed')
+    'legacy.taskAbsent'   = @('Task {0} war nicht vorhanden', 'scheduled task {0} was not present')
+    'legacy.oldDll'       = @('alte Media-Source abgemeldet (exit={0})', 'old media source unregistered (exit={0})')
+    'legacy.clsid'        = @('alte Media-Source-CLSID aus HKLM entfernt', 'old media source CLSID removed from HKLM')
+    'legacy.proc'         = @('VCamSample.exe (PID {0}) beendet', 'VCamSample.exe (PID {0}) terminated')
+
+    'svc.wasStopped'      = @('Dienst {0} lief nicht', 'service {0} was not running')
+    'svc.stopped'         = @('Dienst {0} gestoppt', 'service {0} stopped')
+    'svc.alreadyStopped'  = @('Dienst {0} war schon gestoppt', 'service {0} was already stopped')
+    'svc.hungKilled'      = @('haengender Dienstprozess PID {0} hart beendet', 'hung service process PID {0} killed')
+    'svc.header'          = @('--- Dienst ---', '--- service ---')
+    'svc.exeMissing'      = @('Dienst-EXE fehlt: {0}', 'service EXE missing: {0}')
+    'svc.oldRemoved'      = @('  alte Dienstregistrierung entfernt', '  old service registration removed')
+    'svc.created'         = @('  Dienst angelegt: {0}', '  service created: {0}')
+    'svc.createFail'      = @('sc create fehlgeschlagen (exit={0}) - laeuft das Skript erhoeht?',
+                              'sc create failed (exit={0}) - is the script running elevated?')
+    'svc.running'         = @('  Dienst laeuft: PID {0}, Konto {1}\{2}, Sitzung {3}',
+                              '  service running: PID {0}, account {1}\{2}, session {3}')
+    'svc.notRunning'      = @('Dienst laeuft nicht (Status: {0})', 'service is not running (status: {0})')
+    'svc.description'     = @('Liest den Luna-Ultra-Livestream (TCP 6666), dekodiert nach NV12 und veroeffentlicht den Ring Global\LunaBridgeFrames fuer den DirectShow-Filter und die Media-Foundation-Kamera.',
+                              'Reads the Luna Ultra live stream (TCP 6666), decodes it to NV12 and publishes the ring Global\LunaBridgeFrames for the DirectShow filter and the Media Foundation camera.')
+
+    'fs.killed'           = @('  Frame-Server-Host (PID {0}) beendet - laedt die DLL beim naechsten Zugriff neu',
+                              '  frame server host (PID {0}) stopped - reloads the DLL on next access')
+    'fs.stopFail'         = @('  Frame-Server-Host-Stop fehlgeschlagen: {0}', '  stopping the frame server host failed: {0}')
+    'fs.wasNotRunning'    = @('  Frame-Server-Host lief nicht', '  frame server host was not running')
+
+    'files.header'        = @('--- Dateien ---', '--- files ---')
+    'files.app'           = @('  app\  (Dienst)   {0,10:N0} B', '  app\  (service)  {0,10:N0} B')
+    'files.client'        = @('  client\ (Client) {0,10:N0} B', '  client\ (client) {0,10:N0} B')
+    'files.acl'           = @('  ACL: Jeder:(RX) auf Filter und Media-Source', '  ACL: Everyone:(RX) on filter and media source')
+    'files.version'       = @('  Version: {0}', '  version: {0}')
+
+    'reg.header'          = @('--- Registrierung ---', '--- registration ---')
+    'reg.msExit'          = @('regsvr32 (Media-Source) exit={0}', 'regsvr32 (media source) exit={0}')
+    'reg.msMissing'       = @('Media-Source nicht registriert: HKLM\SOFTWARE\Classes\CLSID\{0} fehlt',
+                              'media source not registered: HKLM\SOFTWARE\Classes\CLSID\{0} missing')
+    'reg.msOk'            = @('  Media-Source registriert: {0}', '  media source registered: {0}')
+    'reg.axExit'          = @('regsvr32 (DirectShow-Filter) exit={0}', 'regsvr32 (DirectShow filter) exit={0}')
+    'reg.keysFail'        = @('Filter-Schluessel konnten nicht nach HKLM geschrieben werden',
+                              'filter keys could not be written to HKLM')
+    'reg.machineWide'     = @('  Filter maschinenweit: {0}', '  filter registered machine-wide: {0}')
+    'reg.axOk'            = @('  DirectShow-Filter registriert: {0} -> {1}', '  DirectShow filter registered: {0} -> {1}')
+    'reg.axElsewhere'     = @("Filter zeigt auf '{0}' statt '{1}'", "filter points to '{0}' instead of '{1}'")
+
+    'links.skipped'       = @('--- Verknuepfungen uebersprungen (-NoShortcuts) ---', '--- shortcuts skipped (-NoShortcuts) ---')
+    'links.header'        = @('--- Verknuepfungen ---', '--- shortcuts ---')
+    'links.noClient'      = @('  Client-EXE nicht gefunden - keine Verknuepfung', '  client EXE not found - no shortcut created')
+    'links.desc'          = @('LunaBridge - Luna Ultra als Windows-Kamera', 'LunaBridge - Luna Ultra as a Windows camera')
+    'apps.entry'          = @('in "Apps & Features" eingetragen', 'added to "Apps & features"')
+
+    'verify.header'       = @('--- Verifikation ---', '--- verification ---')
+    'verify.svcOk'        = @('  Dienst: laeuft', '  service: running')
+    'verify.svcBad'       = @('  Dienst: NICHT in Ordnung ({0})', '  service: NOT ok ({0})')
+    'verify.mfName'       = @('Media-Foundation-Kamera', 'Media Foundation camera')
+    'verify.dsName'       = @('DirectShow-Filter', 'DirectShow filter')
+    'verify.registered'   = @('  {0}: registriert', '  {0}: registered')
+    'verify.keyMissing'   = @('  {0}: FEHLT', '  {0}: MISSING')
+    'verify.oldClsidGone' = @('  alte VCamSample-CLSID: entfernt', '  old VCamSample CLSID: removed')
+    'verify.oldClsidHere' = @('  alte VCamSample-CLSID: noch da', '  old VCamSample CLSID: still present')
+    'verify.oldTaskHere'  = @('  Task {0}: noch da', '  task {0}: still present')
+    'verify.vcamWarn'     = @('  virtuelle Kamera meldet eine Warnung', '  virtual camera reports a warning')
+    'verify.noVcamLine'   = @('  service.log: noch keine [vcam]-Zeile (Dienst startet evtl. noch)',
+                              '  service.log: no [vcam] line yet (the service may still be starting)')
+    'verify.noLog'        = @('  service.log fehlt noch', '  service.log does not exist yet')
+
+    'next.header'         = @('--- So geht es weiter ---', '--- next steps ---')
+    'next.1'              = @('  1. Kamera einschalten (eigenes WLAN "Luna Ultra ... OSC" am PC verbinden).',
+                              '  1. Turn the camera on (connect the PC to its own WiFi "Luna Ultra ... OSC").')
+    'next.2'              = @('  2. LunaBridge-Client starten -> Status ansehen, ggf. Kamera aufwecken/paaren.',
+                              '  2. Start the LunaBridge client -> check the status, wake/pair the camera if needed.')
+    'next.3'              = @('  3. In OBS/Zoom/Teams als Kamera waehlen:', '  3. Pick it as the camera in OBS/Zoom/Teams:')
+    'next.ds'             = @('     DirectShow  : "{0}"   (OBS, ffmpeg, aeltere Win32-Apps)',
+                              '     DirectShow  : "{0}"   (OBS, ffmpeg, older Win32 apps)')
+    'next.mf'             = @('     Media Found.: "{0} (Windows virtuelle Kamera)"   (Teams, Kamera-App, Chrome)',
+                              '     Media Found.: "{0} (Windows Virtual Camera)"   (Teams, Camera app, Chrome)')
+    'next.diag'           = @('  Diagnose: scripts\check.ps1 bzw. <InstallDir>\service.log',
+                              '  diagnostics: scripts\check.ps1 or <InstallDir>\service.log')
+
+    'uninst.header'       = @('--- Deinstallation ---', '--- uninstall ---')
+    'uninst.svcRemoved'   = @('  Dienst {0} entfernt', '  service {0} removed')
+    'uninst.svcAbsent'    = @('  Dienst {0} war nicht installiert', '  service {0} was not installed')
+    'uninst.axUnreg'      = @('  DirectShow-Filter abgemeldet (exit={0})', '  DirectShow filter unregistered (exit={0})')
+    'uninst.msUnreg'      = @('  Media-Source abgemeldet (exit={0})', '  media source unregistered (exit={0})')
+    'uninst.keyRemoved'   = @('  {0} entfernt', '  {0} removed')
+    'uninst.purged'       = @('  {0} komplett entfernt (-Purge)', '  {0} completely removed (-Purge)')
+    'uninst.kept'         = @('  Logs/Einstellungen bleiben in {0} (komplett weg mit -Purge)',
+                              '  logs and settings remain in {0} (use -Purge to remove them)')
+    'uninst.done'         = @('--- Deinstallation fertig ---', '--- uninstall finished ---')
+
+    'run.header'          = @('=== Install-LunaBridge.ps1 (Sprache={0}, DryRun={1}, Uninstall={2}, Ip={3}) ===',
+                              '=== Install-LunaBridge.ps1 (language={0}, DryRun={1}, Uninstall={2}, Ip={3}) ===')
+    'run.logPath'         = @('Protokoll: {0}', 'log: {0}')
+    'dry.header'          = @('--- DryRun: es wird nichts geaendert ---', '--- dry run: nothing will be changed ---')
+    'dry.target'          = @('geplantes Ziel:   {0}', 'planned install dir: {0}')
+    'dry.service'         = @('geplanter Dienst: {0}  binPath: "{1}" --service --ip {2} --ffmpeg "{3}" --vcam-name {4} --vcam-lifetime session --vcam-access all',
+                              'planned service:  {0}  binPath: "{1}" --service --ip {2} --ffmpeg "{3}" --vcam-name {4} --vcam-lifetime session --vcam-access all')
+    'dry.reg'             = @('geplante Registrierung: {0} und {1} (HKLM\SOFTWARE\Classes\CLSID)',
+                              'planned registration: {0} and {1} (HKLM\SOFTWARE\Classes\CLSID)')
+    'dry.problems'        = @('Probleme: {0}', 'problems: {0}')
+    'dry.ok'              = @('=== DryRun ok ===', '=== dry run ok ===')
+
+    'done.ok'             = @('=== Installation erfolgreich ===', '=== installation succeeded ===')
+    'done.warn'           = @('=== Installation mit Warnungen beendet ===', '=== installation finished with warnings ===')
+}
+
+function Tr {
+    param([Parameter(Mandatory)][string]$Key, [object[]]$Arg)
+    $entry = $script:Msg[$Key]
+    if (-not $entry) { return $Key }
+    $text = if ($script:IsGerman) { $entry[0] } else { $entry[1] }
+    # Achtung: NICHT "if ($Arg)" - ein einelementiges Array mit 0/$null/$false
+    # wird von PowerShell zu $false konvertiert und {0} bliebe stehen.
+    if ($null -ne $Arg) { return ($text -f $Arg) }
+    return $text
+}
 
 # --- Konstanten (identisch zur Entwickler-Installation im Repo) ---------------
 $AppDir       = Join-Path $InstallDir 'app'
@@ -79,6 +249,7 @@ if (-not $LogPath) {
 }
 
 $script:Problems = 0
+$script:LevelErr = if ($script:IsGerman) { 'FEHL' } else { 'ERR ' }
 
 # --- Logging -------------------------------------------------------------------
 function Write-Log {
@@ -86,14 +257,14 @@ function Write-Log {
     $line = '{0} [{1,-5}] {2}' -f (Get-Date).ToString('yyyy-MM-dd HH:mm:ss'), $Level, $Message
     Write-Host $line
     try { Add-Content -Path $LogPath -Value $line -ErrorAction Stop } catch { }
-    if ($Level -eq 'FEHL') { $script:Problems++ }
+    if ($Level -eq $script:LevelErr) { $script:Problems++ }
 }
 
 function Assert-Admin {
     $id = [Security.Principal.WindowsIdentity]::GetCurrent()
     if (-not ([Security.Principal.WindowsPrincipal]$id).IsInRole(
               [Security.Principal.WindowsBuiltInRole]::Administrator)) {
-        throw 'Dieser Schritt braucht Administratorrechte. Install.cmd startet sich selbst erhoeht - bitte die UAC-Abfrage bestaetigen.'
+        throw (Tr 'err.admin')
     }
 }
 
@@ -106,7 +277,7 @@ function Invoke-Regsvr32 {
     # regsvr32 ist GUI-Subsystem: $LASTEXITCODE bleibt $null, auch bei Erfolg.
     # Nur Start-Process -PassThru liefert den echten Exitcode.
     param([Parameter(Mandatory)][string]$Path, [switch]$Unregister)
-    if (-not (Test-Path $Path)) { throw "regsvr32: Datei fehlt: $Path" }
+    if (-not (Test-Path $Path)) { throw "regsvr32: $Path" }
     $argv = @()
     if ($Unregister) { $argv += '/u' }
     $argv += @('/s', $Path)
@@ -116,8 +287,8 @@ function Invoke-Regsvr32 {
 
 # --- 1) Payload und Voraussetzungen -------------------------------------------
 function Test-Payload {
-    Write-Log '--- Payload ---'
-    if (-not (Test-Path $PayloadRoot)) { throw "Payload-Ordner fehlt: $PayloadRoot" }
+    Write-Log (Tr 'payload.header')
+    if (-not (Test-Path $PayloadRoot)) { throw (Tr 'payload.dirMissing' @($PayloadRoot)) }
 
     $required = @(
         "app\lunabridge-service.exe",
@@ -133,7 +304,7 @@ function Test-Payload {
         if (Test-Path $p) {
             Write-Log ("  ok    {0,-38} {1,10:N0} B" -f $rel, (Get-Item $p).Length)
         } else {
-            Write-Log "  FEHLT $rel" 'FEHL'
+            Write-Log (Tr 'payload.missing' @($rel)) $script:LevelErr
         }
     }
 
@@ -144,77 +315,78 @@ function Test-Payload {
             if ($line -notmatch '^([0-9a-fA-F]{64})\s+\*?(.+)$') { continue }
             $want = $Matches[1].ToLower(); $rel = $Matches[2].Trim()
             $file = Join-Path $PayloadRoot $rel
-            if (-not (Test-Path $file)) { Write-Log "  Hash: Datei fehlt: $rel" 'FEHL'; $bad++; continue }
+            if (-not (Test-Path $file)) { Write-Log (Tr 'payload.hashMissing' @($rel)) $script:LevelErr; $bad++; continue }
             $got = (Get-FileHash $file -Algorithm SHA256).Hash.ToLower()
-            if ($got -ne $want) { Write-Log "  Hash stimmt nicht: $rel" 'FEHL'; $bad++ }
+            if ($got -ne $want) { Write-Log (Tr 'payload.hashBad' @($rel)) $script:LevelErr; $bad++ }
         }
-        if ($bad -eq 0) { Write-Log '  alle SHA256 stimmen' } else { Write-Log "  $bad Hash-Abweichungen" 'FEHL' }
+        if ($bad -eq 0) { Write-Log (Tr 'payload.hashesOk') }
+        else { Write-Log (Tr 'payload.hashCount' @($bad)) $script:LevelErr }
     } else {
-        Write-Log '  checksums.sha256 fehlt (uebersprungen)' 'WARN'
+        Write-Log (Tr 'payload.noSums') 'WARN'
     }
 }
 
 function Test-Prereqs {
-    Write-Log '--- Voraussetzungen ---'
+    Write-Log (Tr 'prereq.header')
 
     if (-not [Environment]::Is64BitOperatingSystem) {
-        throw 'LunaBridge gibt es nur fuer 64-bit-Windows.'
+        throw (Tr 'prereq.not64')
     }
-    Write-Log '  Windows: x64 ok'
+    Write-Log (Tr 'prereq.x64ok')
 
     $build = [int](Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').CurrentBuildNumber
-    Write-Log ("  Windows-Build: {0} ({1})" -f $build,
-        (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').DisplayVersion)
+    Write-Log (Tr 'prereq.build' @($build,
+        (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').DisplayVersion))
     if ($build -lt 19041) {
-        throw "Windows 10 2004 (Build 19041) oder neuer noetig - gefunden: $build."
+        throw (Tr 'prereq.buildOld' @($build))
     }
-    Write-Log '  Windows-Build ok (virtuelle Media-Foundation-Kamera verfuegbar)'
+    Write-Log (Tr 'prereq.buildOk')
 
     # Bluetooth ist optional (nur fuer das Aufwecken/Pairen der Kamera), WLAN nicht.
     $bt = Get-Service -Name bthserv -ErrorAction SilentlyContinue
-    if ($bt) { Write-Log "  Bluetooth-Dienst: $($bt.Status)" }
-    else { Write-Log '  Bluetooth-Dienst nicht gefunden - Kamera-Aufwecken per BLE nicht moeglich (WLAN-Betrieb geht)' 'WARN' }
+    if ($bt) { Write-Log (Tr 'prereq.bt' @($bt.Status)) }
+    else { Write-Log (Tr 'prereq.btMissing') 'WARN' }
 }
 
 # --- 2) Altes wegraeumen -------------------------------------------------------
 function Remove-LegacyInstall {
-    Write-Log '--- Altlasten ---'
+    Write-Log (Tr 'legacy.header')
 
     $task = Get-ScheduledTask -TaskName $OldTaskName -ErrorAction SilentlyContinue
-    if ($task) { Unregister-ScheduledTask -TaskName $OldTaskName -Confirm:$false; Write-Log "Task $OldTaskName entfernt" }
-    else { Write-Log "Task $OldTaskName war nicht vorhanden" }
+    if ($task) { Unregister-ScheduledTask -TaskName $OldTaskName -Confirm:$false; Write-Log (Tr 'legacy.task' @($OldTaskName)) }
+    else { Write-Log (Tr 'legacy.taskAbsent' @($OldTaskName)) }
 
     $oldDll = Join-Path $OldSpikeDir 'VCamSampleSource.dll'
-    if (Test-Path $oldDll) { Write-Log "alte Media-Source abgemeldet (exit=$(Invoke-Regsvr32 -Path $oldDll -Unregister))" }
+    if (Test-Path $oldDll) { Write-Log (Tr 'legacy.oldDll' @((Invoke-Regsvr32 -Path $oldDll -Unregister))) }
 
     if (Test-RegistryKey "HKLM:\SOFTWARE\Classes\CLSID\$OldClsid") {
         Remove-Item -Path "HKLM:\SOFTWARE\Classes\CLSID\$OldClsid" -Recurse -Force
-        Write-Log 'alte Media-Source-CLSID aus HKLM entfernt'
+        Write-Log (Tr 'legacy.clsid')
     }
 
     Get-Process -Name 'VCamSample' -ErrorAction SilentlyContinue | ForEach-Object {
-        Stop-Process -Id $_.Id -Force; Write-Log "VCamSample.exe (PID $($_.Id)) beendet"
+        Stop-Process -Id $_.Id -Force; Write-Log (Tr 'legacy.proc' @($_.Id))
     }
 }
 
 function Stop-ExistingService {
     $svc = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
-    if (-not $svc) { Write-Log "Dienst $ServiceName lief nicht"; return }
+    if (-not $svc) { Write-Log (Tr 'svc.wasStopped' @($ServiceName)); return }
     if ($svc.Status -ne 'Stopped') {
         Stop-Service $ServiceName -Force
         $svc.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(20))
-        Write-Log "Dienst $ServiceName gestoppt"
-    } else { Write-Log "Dienst $ServiceName war schon gestoppt" }
+        Write-Log (Tr 'svc.stopped' @($ServiceName))
+    } else { Write-Log (Tr 'svc.alreadyStopped' @($ServiceName)) }
 
     Start-Sleep -Seconds 2
     Get-Process -Name 'lunabridge-service' -ErrorAction SilentlyContinue | ForEach-Object {
-        Stop-Process -Id $_.Id -Force; Write-Log "haengender Dienstprozess PID $($_.Id) hart beendet" 'WARN'
+        Stop-Process -Id $_.Id -Force; Write-Log (Tr 'svc.hungKilled' @($_.Id)) 'WARN'
     }
 }
 
 # --- 3) Dateien ---------------------------------------------------------------
 function Copy-Payload {
-    Write-Log '--- Dateien ---'
+    Write-Log (Tr 'files.header')
     New-Item -ItemType Directory -Force -Path $InstallDir, $AppDir, $ClientDir, $BinDir | Out-Null
 
     Copy-Item (Join-Path $PayloadRoot 'app\*')    $AppDir    -Recurse -Force
@@ -228,15 +400,15 @@ function Copy-Payload {
         Write-Log ("  {0,-30} {1,10:N0} B  sha256 {2}" -f $f, (Get-Item $dst).Length,
             (Get-FileHash $dst).Hash.Substring(0, 16))
     }
-    Write-Log ("  app\  (Dienst)   {0,10:N0} B" -f (Get-ChildItem $AppDir -Recurse -File | Measure-Object Length -Sum).Sum)
-    Write-Log ("  client\ (Client) {0,10:N0} B" -f (Get-ChildItem $ClientDir -Recurse -File | Measure-Object Length -Sum).Sum)
+    Write-Log (Tr 'files.app'    @((Get-ChildItem $AppDir    -Recurse -File | Measure-Object Length -Sum).Sum))
+    Write-Log (Tr 'files.client' @((Get-ChildItem $ClientDir -Recurse -File | Measure-Object Length -Sum).Sum))
 
     # Der Frame Server laeuft als LocalService, der DirectShow-Host als angemeldeter
     # Benutzer - beide muessen die beiden DLLs laden koennen.
     foreach ($f in @($FilterAx, $MediaSourceDll)) {
         & icacls (Join-Path $InstallDir $f) /grant '*S-1-1-0:(RX)' | Out-Null
     }
-    Write-Log '  ACL: Jeder:(RX) auf Filter und Media-Source'
+    Write-Log (Tr 'files.acl')
 
     # Alte rotierende Filterkopien sind nach dem Neu-Registrieren tot.
     Get-ChildItem -Path $InstallDir -Filter 'lunabridge_virtualcam_r*.ax' -ErrorAction SilentlyContinue |
@@ -245,7 +417,7 @@ function Copy-Payload {
     $verSrc = Join-Path $PayloadRoot 'VERSION'
     if (Test-Path $verSrc) {
         Copy-Item $verSrc (Join-Path $InstallDir 'VERSION') -Force
-        Write-Log ("  Version: {0}" -f (Get-Content $verSrc -First 1))
+        Write-Log (Tr 'files.version' @((Get-Content $verSrc -First 1)))
     }
 }
 
@@ -267,43 +439,43 @@ function Write-FilterKeysMachineWide {
     & reg.exe add $catBase /v Merit /t REG_DWORD /d 0x00200000 /f | Out-Null
 
     if (-not (Test-RegistryKey "$basePs\InprocServer32")) {
-        throw 'Filter-Schluessel konnten nicht nach HKLM geschrieben werden'
+        throw (Tr 'reg.keysFail')
     }
-    Write-Log "  Filter maschinenweit: $((Get-ItemProperty "$basePs\InprocServer32").'(default)')"
+    Write-Log (Tr 'reg.machineWide' @((Get-ItemProperty "$basePs\InprocServer32").'(default)'))
 }
 
 function Register-Endpoints {
-    Write-Log '--- Registrierung ---'
+    Write-Log (Tr 'reg.header')
 
     $ms = Join-Path $InstallDir $MediaSourceDll
     $code = Invoke-Regsvr32 -Path $ms
-    if ($code -ne 0) { throw "regsvr32 (Media-Source) exit=$code" }
+    if ($code -ne 0) { throw (Tr 'reg.msExit' @($code)) }
     if (-not (Test-RegistryKey "HKLM:\SOFTWARE\Classes\CLSID\$MediaSourceClsid\InprocServer32")) {
-        throw "Media-Source nicht registriert: HKLM\SOFTWARE\Classes\CLSID\$MediaSourceClsid fehlt"
+        throw (Tr 'reg.msMissing' @($MediaSourceClsid))
     }
-    Write-Log "  Media-Source registriert: $MediaSourceClsid"
+    Write-Log (Tr 'reg.msOk' @($MediaSourceClsid))
 
     $ax = Join-Path $InstallDir $FilterAx
     $code = Invoke-Regsvr32 -Path $ax
-    if ($code -ne 0) { throw "regsvr32 (DirectShow-Filter) exit=$code" }
+    if ($code -ne 0) { throw (Tr 'reg.axExit' @($code)) }
     Write-FilterKeysMachineWide
     $registered = (Get-ItemProperty "HKLM:\SOFTWARE\Classes\CLSID\$FilterClsid\InprocServer32").'(default)'
-    Write-Log "  DirectShow-Filter registriert: $FilterClsid -> $registered"
-    if ($registered -ne $ax) { Write-Log "Filter zeigt auf '$registered' statt '$ax'" 'WARN' }
+    Write-Log (Tr 'reg.axOk' @($FilterClsid, $registered))
+    if ($registered -ne $ax) { Write-Log (Tr 'reg.axElsewhere' @($registered, $ax)) 'WARN' }
 }
 
 function Register-Service {
-    Write-Log '--- Dienst ---'
+    Write-Log (Tr 'svc.header')
 
     $exe = Join-Path $AppDir 'lunabridge-service.exe'
-    if (-not (Test-Path $exe)) { throw "Dienst-EXE fehlt: $exe" }
+    if (-not (Test-Path $exe)) { throw (Tr 'svc.exeMissing' @($exe)) }
 
     $existing = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
     if ($existing) {
         if ($existing.Status -ne 'Stopped') { Stop-Service $ServiceName -Force; Start-Sleep -Seconds 2 }
         & sc.exe delete $ServiceName | Out-Null
         Start-Sleep -Seconds 1
-        Write-Log '  alte Dienstregistrierung entfernt'
+        Write-Log (Tr 'svc.oldRemoved')
     }
 
     # --vcam-access all: die Kamera muss in der Benutzersitzung sichtbar sein, nicht in
@@ -314,22 +486,21 @@ function Register-Service {
                -f $exe, $Ip, $ffmpeg, $VcamName
 
     & sc.exe create $ServiceName binPath= $binPath start= auto obj= LocalSystem DisplayName= $DisplayName | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw "sc create fehlgeschlagen (exit=$LASTEXITCODE) - laeuft das Skript erhoeht?" }
-    & sc.exe description $ServiceName 'Liest den Luna-Ultra-Livestream (TCP 6666), dekodiert nach NV12 und veroeffentlicht den Ring Global\LunaBridgeFrames fuer den DirectShow-Filter und die Media-Foundation-Kamera.' | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw (Tr 'svc.createFail' @($LASTEXITCODE)) }
+    & sc.exe description $ServiceName (Tr 'svc.description') | Out-Null
     & sc.exe failure $ServiceName reset= 86400 actions= restart/5000/restart/15000/restart/60000 | Out-Null
-    Write-Log "  Dienst angelegt: $binPath"
+    Write-Log (Tr 'svc.created' @($binPath))
 
     Restart-FrameServerHost
 
     & sc.exe start $ServiceName | Out-Null
     Start-Sleep -Seconds 6
     $svc = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
-    if (-not $svc -or $svc.Status -ne 'Running') { throw "Dienst laeuft nicht (Status: $($svc.Status))" }
+    if (-not $svc -or $svc.Status -ne 'Running') { throw (Tr 'svc.notRunning' @($svc.Status)) }
     $proc = Get-CimInstance Win32_Process -Filter "Name='lunabridge-service.exe'" | Select-Object -First 1
     if ($proc) {
         $owner = Invoke-CimMethod -InputObject $proc -MethodName GetOwner
-        Write-Log ("  Dienst laeuft: PID {0}, Konto {1}\{2}, Sitzung {3}" -f
-            $proc.ProcessId, $owner.Domain, $owner.User, $proc.SessionId)
+        Write-Log (Tr 'svc.running' @($proc.ProcessId, $owner.Domain, $owner.User, $proc.SessionId))
     }
 }
 
@@ -339,16 +510,16 @@ function Restart-FrameServerHost {
     if ($fs -and $fs.ProcessId -gt 0) {
         try {
             Stop-Process -Id $fs.ProcessId -Force
-            Write-Log "  Frame-Server-Host (PID $($fs.ProcessId)) beendet - laedt die DLL beim naechsten Zugriff neu"
+            Write-Log (Tr 'fs.killed' @($fs.ProcessId))
             Start-Sleep -Seconds 2
-        } catch { Write-Log "  Frame-Server-Host-Stop fehlgeschlagen: $($_.Exception.Message)" 'WARN' }
-    } else { Write-Log '  Frame-Server-Host lief nicht' }
+        } catch { Write-Log (Tr 'fs.stopFail' @($_.Exception.Message)) 'WARN' }
+    } else { Write-Log (Tr 'fs.wasNotRunning') }
 }
 
 # --- 5) Verknuepfungen und Apps-Eintrag ---------------------------------------
 function New-Shortcuts {
-    if ($NoShortcuts) { Write-Log '--- Verknuepfungen uebersprungen (-NoShortcuts) ---'; return }
-    Write-Log '--- Verknuepfungen ---'
+    if ($NoShortcuts) { Write-Log (Tr 'links.skipped'); return }
+    Write-Log (Tr 'links.header')
 
     $preferred = Join-Path $ClientDir 'LunaBridge.Client.exe'
     $clientExe = if (Test-Path $preferred) { Get-Item $preferred }
@@ -356,7 +527,7 @@ function New-Shortcuts {
                      Get-ChildItem -Path $ClientDir -Filter '*.exe' -ErrorAction SilentlyContinue |
                          Where-Object { $_.Name -notlike '*createdump*' } | Select-Object -First 1
                  }
-    if (-not $clientExe) { Write-Log '  Client-EXE nicht gefunden - keine Verknuepfung' 'WARN'; return }
+    if (-not $clientExe) { Write-Log (Tr 'links.noClient') 'WARN'; return }
 
     $shell = New-Object -ComObject WScript.Shell
     $targets = @(
@@ -367,7 +538,7 @@ function New-Shortcuts {
         $s = $shell.CreateShortcut($lnk)
         $s.TargetPath       = $clientExe.FullName
         $s.WorkingDirectory = $ClientDir
-        $s.Description      = 'LunaBridge - Luna Ultra als Windows-Kamera'
+        $s.Description      = (Tr 'links.desc')
         $s.Save()
         Write-Log "  $lnk"
     }
@@ -382,106 +553,107 @@ function Write-UninstallEntry {
     & reg.exe add $UninstallKey /v Publisher /d 'LunaBridge-Projekt' /f | Out-Null
     & reg.exe add $UninstallKey /v InstallLocation /d $InstallDir /f | Out-Null
     & reg.exe add $UninstallKey /v UninstallString /t REG_SZ /d "powershell.exe -ExecutionPolicy Bypass -File `"$ps`" -Uninstall" /f | Out-Null
-    Write-Log 'in "Apps & Features" eingetragen'
+    Write-Log (Tr 'apps.entry')
 }
 
 # --- 6) Verifikation ----------------------------------------------------------
 function Test-Installation {
-    Write-Log '--- Verifikation ---'
+    Write-Log (Tr 'verify.header')
     $ok = $true
 
     $svc = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
-    if ($svc -and $svc.Status -eq 'Running') { Write-Log '  Dienst: laeuft' }
-    else { Write-Log "  Dienst: NICHT in Ordnung ($($svc.Status))" 'FEHL'; $ok = $false }
+    if ($svc -and $svc.Status -eq 'Running') { Write-Log (Tr 'verify.svcOk') }
+    else { Write-Log (Tr 'verify.svcBad' @($svc.Status)) $script:LevelErr; $ok = $false }
 
     foreach ($pair in @(
-        @{ Name = 'Media-Foundation-Kamera'; Key = "HKLM:\SOFTWARE\Classes\CLSID\$MediaSourceClsid\InprocServer32" },
-        @{ Name = 'DirectShow-Filter';       Key = "HKLM:\SOFTWARE\Classes\CLSID\$FilterClsid\InprocServer32" })) {
-        if (Test-RegistryKey $pair.Key) { Write-Log "  $($pair.Name): registriert" }
-        else { Write-Log "  $($pair.Name): FEHLT" 'FEHL'; $ok = $false }
+        @{ Name = (Tr 'verify.mfName'); Key = "HKLM:\SOFTWARE\Classes\CLSID\$MediaSourceClsid\InprocServer32" },
+        @{ Name = (Tr 'verify.dsName'); Key = "HKLM:\SOFTWARE\Classes\CLSID\$FilterClsid\InprocServer32" })) {
+        if (Test-RegistryKey $pair.Key) { Write-Log (Tr 'verify.registered' @($pair.Name)) }
+        else { Write-Log (Tr 'verify.keyMissing' @($pair.Name)) $script:LevelErr; $ok = $false }
     }
 
-    if (Test-RegistryKey "HKLM:\SOFTWARE\Classes\CLSID\$OldClsid") { Write-Log '  alte VCamSample-CLSID: noch da' 'WARN' }
-    else { Write-Log '  alte VCamSample-CLSID: entfernt' }
-    if (Get-ScheduledTask -TaskName $OldTaskName -ErrorAction SilentlyContinue) { Write-Log "  Task ${OldTaskName}: noch da" 'WARN' }
+    if (Test-RegistryKey "HKLM:\SOFTWARE\Classes\CLSID\$OldClsid") { Write-Log (Tr 'verify.oldClsidHere') 'WARN' }
+    else { Write-Log (Tr 'verify.oldClsidGone') }
+    if (Get-ScheduledTask -TaskName $OldTaskName -ErrorAction SilentlyContinue) { Write-Log (Tr 'verify.oldTaskHere' @($OldTaskName)) 'WARN' }
 
     $log = Join-Path $InstallDir 'service.log'
     if (Test-Path $log) {
         $vcam = Get-Content $log -Tail 80 | Select-String -Pattern '\[vcam\]'
         if ($vcam) {
             $vcam | Select-Object -Last 3 | ForEach-Object { Write-Log ('  service.log | ' + $_.Line.Trim()) }
-            if ($vcam | Select-String -Pattern 'WARNUNG') { Write-Log '  virtuelle Kamera meldet eine Warnung' 'WARN' }
-        } else { Write-Log '  service.log: noch keine [vcam]-Zeile (Dienst startet evtl. noch)' 'WARN' }
-    } else { Write-Log '  service.log fehlt noch' 'WARN' }
+            if ($vcam | Select-String -Pattern 'WARNUNG|WARNING') { Write-Log (Tr 'verify.vcamWarn') 'WARN' }
+        } else { Write-Log (Tr 'verify.noVcamLine') 'WARN' }
+    } else { Write-Log (Tr 'verify.noLog') 'WARN' }
 
-    Write-Log '--- So geht es weiter ---'
-    Write-Log '  1. Kamera einschalten (eigenes WLAN "Luna Ultra ... OSC" am PC verbinden).'
-    Write-Log '  2. LunaBridge-Client starten -> Status ansehen, ggf. Kamera aufwecken/paaren.'
-    Write-Log '  3. In OBS/Zoom/Teams als Kamera waehlen:'
-    Write-Log "     DirectShow  : \"$FilterFriendly\"   (OBS, ffmpeg, aeltere Win32-Apps)"
-    Write-Log "     Media Found.: \"$VcamName (Windows virtuelle Kamera)\"   (Teams, Kamera-App, Chrome)"
-    Write-Log '  Diagnose: scripts\check.ps1 bzw. <InstallDir>\service.log'
+    Write-Log (Tr 'next.header')
+    Write-Log (Tr 'next.1')
+    Write-Log (Tr 'next.2')
+    Write-Log (Tr 'next.3')
+    Write-Log (Tr 'next.ds' @($FilterFriendly))
+    Write-Log (Tr 'next.mf' @($VcamName))
+    Write-Log (Tr 'next.diag')
 
     return $ok
 }
 
 # --- Uninstall ----------------------------------------------------------------
 function Invoke-Uninstall {
-    Write-Log '--- Deinstallation ---'
+    Write-Log (Tr 'uninst.header')
 
     $svc = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
     if ($svc) {
         if ($svc.Status -ne 'Stopped') { Stop-Service $ServiceName -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2 }
         Get-Process -Name 'lunabridge-service' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
         & sc.exe delete $ServiceName | Out-Null
-        Write-Log "  Dienst $ServiceName entfernt"
-    } else { Write-Log "  Dienst $ServiceName war nicht installiert" }
+        Write-Log (Tr 'uninst.svcRemoved' @($ServiceName))
+    } else { Write-Log (Tr 'uninst.svcAbsent' @($ServiceName)) }
 
     $ax = Join-Path $InstallDir $FilterAx
-    if (Test-Path $ax) { Write-Log "  DirectShow-Filter abgemeldet (exit=$(Invoke-Regsvr32 -Path $ax -Unregister))" }
+    if (Test-Path $ax) { Write-Log (Tr 'uninst.axUnreg' @((Invoke-Regsvr32 -Path $ax -Unregister))) }
     $ms = Join-Path $InstallDir $MediaSourceDll
-    if (Test-Path $ms) { Write-Log "  Media-Source abgemeldet (exit=$(Invoke-Regsvr32 -Path $ms -Unregister))" }
+    if (Test-Path $ms) { Write-Log (Tr 'uninst.msUnreg' @((Invoke-Regsvr32 -Path $ms -Unregister))) }
 
     foreach ($key in @("HKLM:\SOFTWARE\Classes\CLSID\$MediaSourceClsid",
                        "HKLM:\SOFTWARE\Classes\CLSID\$FilterClsid",
                        "HKLM:\SOFTWARE\Classes\CLSID\$VcamCategoryClsid\Instance\$FilterClsid",
                        $UninstallKey)) {
-        if (Test-RegistryKey $key) { Remove-Item -Path $key -Recurse -Force; Write-Log "  $key entfernt" }
+        if (Test-RegistryKey $key) { Remove-Item -Path $key -Recurse -Force; Write-Log (Tr 'uninst.keyRemoved' @($key)) }
     }
 
     foreach ($lnk in @((Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\LunaBridge.lnk'),
                        (Join-Path $env:PUBLIC 'Desktop\LunaBridge.lnk'))) {
-        if (Test-Path $lnk) { Remove-Item $lnk -Force; Write-Log "  $lnk entfernt" }
+        if (Test-Path $lnk) { Remove-Item $lnk -Force; Write-Log (Tr 'uninst.keyRemoved' @($lnk)) }
     }
 
     foreach ($dir in @($AppDir, $ClientDir)) {
-        if (Test-Path $dir) { Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue; Write-Log "  $dir entfernt" }
+        if (Test-Path $dir) { Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue; Write-Log (Tr 'uninst.keyRemoved' @($dir)) }
     }
 
     if ($Purge -and (Test-Path $InstallDir)) {
         Remove-Item $InstallDir -Recurse -Force -ErrorAction SilentlyContinue
-        Write-Log "  $InstallDir komplett entfernt (-Purge)"
+        Write-Log (Tr 'uninst.purged' @($InstallDir))
     } else {
-        Write-Log "  Logs/Einstellungen bleiben in $InstallDir (komplett weg mit -Purge)"
+        Write-Log (Tr 'uninst.kept' @($InstallDir))
     }
-    Write-Log '--- Deinstallation fertig ---'
+    Write-Log (Tr 'uninst.done')
 }
 
 # --- Ablauf -------------------------------------------------------------------
-Write-Log ('=== Install-LunaBridge.ps1 (DryRun={0}, Uninstall={1}, Ip={2}) ===' -f $DryRun, $Uninstall, $Ip)
-Write-Log "Protokoll: $LogPath"
+$langLabel = if ($script:IsGerman) { 'de' } else { 'en' }
+Write-Log (Tr 'run.header' @($langLabel, $DryRun, $Uninstall, $Ip))
+Write-Log (Tr 'run.logPath' @($LogPath))
 
 if ($DryRun) {
-    Write-Log '--- DryRun: es wird nichts geaendert ---'
+    Write-Log (Tr 'dry.header')
     Test-Prereqs
     Test-Payload
-    Write-Log ('geplantes Ziel:   {0}' -f $InstallDir)
-    Write-Log ('geplanter Dienst: {0}  binPath: "{1}" --service --ip {2} --ffmpeg "{3}" --vcam-name {4} --vcam-lifetime session --vcam-access all' `
-        -f $ServiceName, (Join-Path $AppDir 'lunabridge-service.exe'), $Ip, (Join-Path $BinDir 'ffmpeg.exe'), $VcamName)
-    Write-Log ('geplante Registrierung: {0} und {1} (HKLM\SOFTWARE\Classes\CLSID)' -f $FilterClsid, $MediaSourceClsid)
-    Write-Log ('Probleme: {0}' -f $script:Problems)
+    Write-Log (Tr 'dry.target' @($InstallDir))
+    Write-Log (Tr 'dry.service' @($ServiceName, (Join-Path $AppDir 'lunabridge-service.exe'), $Ip,
+        (Join-Path $BinDir 'ffmpeg.exe'), $VcamName))
+    Write-Log (Tr 'dry.reg' @($FilterClsid, $MediaSourceClsid))
+    Write-Log (Tr 'dry.problems' @($script:Problems))
     if ($script:Problems -gt 0) { exit 1 }
-    Write-Log '=== DryRun ok ==='
+    Write-Log (Tr 'dry.ok')
     exit 0
 }
 
@@ -500,5 +672,5 @@ New-Shortcuts
 Write-UninstallEntry
 
 $ok = Test-Installation
-Write-Log ($(if ($ok) { '=== Installation erfolgreich ===' } else { '=== Installation mit Warnungen beendet ===' }))
+Write-Log ($(if ($ok) { Tr 'done.ok' } else { Tr 'done.warn' }))
 if (-not $ok) { exit 1 }

@@ -38,7 +38,7 @@ Danach in den Programmen die Kamera wählen:
 
 Die Dateien sind nicht signiert, SmartScreen warnt deshalb einmal — das ist erwartet.
 Schritt-für-Schritt-Anleitung, Diagnose und Deinstallation:
-[Installationsanleitung](packaging/install/README-INSTALL.md).
+[Installationsanleitung](packaging/install/README-INSTALL.md) · [English](packaging/install/README-INSTALL.en.md).
 
 Das Release-Archiv selbst bauen:
 

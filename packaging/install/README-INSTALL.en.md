@@ -1,0 +1,130 @@
+# LunaBridge — Installing on a Windows PC
+
+**English** | [Deutsch](README-INSTALL.md)
+
+LunaBridge turns the **Insta360 Luna Ultra** into a normal Windows camera. The PC
+pulls the live stream from the camera over Wi-Fi, decodes it on the GPU and
+publishes it in **two** places:
+
+| Camera path | Name in applications | intended for |
+|---|---|---|
+| **Media Foundation** (modern virtual camera) | `LunaBridge (Windows Virtual Camera)` | Teams, Camera app, Chrome/Edge, Windows Studio |
+| **DirectShow** | `LunaBridge Virtual Camera` | OBS, VLC, older Win32 applications |
+
+Both show the same picture. Pick the one your application offers.
+
+---
+
+## 1. Requirements
+
+* Windows 10 **2004 or newer** (build 19041) or Windows 11 — older builds have no
+  virtual Media Foundation camera
+* 64-bit PC, ~1 GB free on C:
+* Administrator rights **for the installation only** (Windows service + COM registration)
+* Camera switched on, PC connected to the camera's **own Wi-Fi** (`Luna Ultra … OSC`)
+* No .NET needed — the applications ship their own runtime
+
+> **Windows warns on start:** the files are not signed (no code-signing
+> certificate). SmartScreen reports an "unknown publisher" — "More info" →
+> "Run anyway". This is expected.
+
+## 2. Installation
+
+1. Unpack the ZIP into a **permanent** folder, e.g. `C:\Temp\LunaBridge-0.1.0`
+   (installing straight out of the ZIP works, but then the uninstall information
+   points into the temp folder).
+2. Double-click **`Install.cmd`** → confirm the UAC prompt.
+3. Wait until it finishes (`=== installation succeeded ===`). The log is written
+   to `C:\ProgramData\LunaBridge\install.log`.
+
+What the installer does:
+
+| Step | Target |
+|---|---|
+| Copy | `C:\ProgramData\LunaBridge` (`app\` service, `client\` UI, `bin\ffmpeg.exe`, filter, MF DLL) |
+| Register | Media Foundation camera + DirectShow filter, machine-wide in `HKLM\SOFTWARE\Classes\CLSID` |
+| Service | Windows service `LunaBridge`, autostart, restart on crash, log `service.log` |
+| Shortcuts | Start menu + desktop → `LunaBridge-Client` |
+| Entry | "Apps & features", uninstallable from the Windows settings |
+
+Camera IP other than `192.168.42.1`? Then in a command prompt:
+
+```bat
+powershell -ExecutionPolicy Bypass -File Install-LunaBridge.ps1 -Ip 192.168.42.2
+```
+
+All messages follow the Windows display language. Force it with
+`-Language de` or `-Language en`. Same for the check:
+
+```bat
+powershell -ExecutionPolicy Bypass -File Install-LunaBridge.ps1 -DryRun -Language en
+```
+
+## 3. Connecting the camera
+
+1. Switch the camera on (its OSC Wi-Fi only starts then).
+2. Connect the PC to the Wi-Fi `Luna Ultra … OSC`. If no connection comes up the
+   service logs `connect … timeout` — connect the Wi-Fi first, the service keeps
+   retrying on its own.
+3. Start **`LunaBridge-Client`** (desktop shortcut). The top shows the state:
+   camera connected, frames/s, latency, camera battery. There you also find
+   "wake camera" (BLE) and the resolution / frame-rate settings.
+
+## 4. Selecting the camera in an application
+
+* **Teams / Camera app / browser:** camera `LunaBridge (Windows Virtual Camera)`
+* **OBS:** source "Video Capture Device" → `LunaBridge Virtual Camera`
+
+Defaults (adjustable in the DirectShow property dialog): brightness 116,
+contrast 128, saturation 128. The values live in
+`C:\ProgramData\LunaBridge\procamp.txt` and survive reboots.
+
+In **OBS** there is also "Configure Video" with format/rate — unnecessary for
+LunaBridge: negotiation always yields NV12 at camera size (so the format and rate
+dropdowns show 0 entries). The picture arrives as configured.
+
+## 5. Checking and diagnostics
+
+```bat
+Diagnose.cmd        :: status report, needs no admin rights, changes nothing
+```
+
+Shows service status, registrations, files and the last lines of the service log.
+For the full payload check including SHA256:
+
+```bat
+powershell -ExecutionPolicy Bypass -File Install-LunaBridge.ps1 -DryRun
+```
+
+Useful places when something is wrong:
+
+* `C:\ProgramData\LunaBridge\install.log` — what the installer did
+* `C:\ProgramData\LunaBridge\service.log` — state, connection attempts, errors
+* Event Viewer → Windows Logs → System → source `Service Control Manager`
+
+**Camera does not show up?** Restart the service
+(`Restart-Service LunaBridge` in an admin command prompt) and restart the
+application. Teams/Chrome sometimes keep the virtual camera locked after exit.
+
+## 6. Uninstalling
+
+`Uninstall.cmd` (confirm admin) or Windows Settings → Apps → "LunaBridge".
+Removes the service, both registrations and the shortcuts.
+
+```bat
+Uninstall.cmd purge      :: also delete logs and settings
+```
+
+Logs, `procamp.txt` and settings stay by default — handy if you only want to
+reinstall.
+
+## 7. Known limits of this version
+
+* No code signing → SmartScreen warning for the installer, and applications list
+  the camera under an unknown manufacturer.
+* **Stream and camera-display preview at the same time** is still an open project
+  goal (the camera's Android app can do both); in Wi-Fi mode LunaBridge only
+  streams.
+* 64-bit Windows only; the virtual camera requires Windows 10 2004+.
+* One PC per camera session: while LunaBridge runs, the phone app should not
+  stream at the same time.

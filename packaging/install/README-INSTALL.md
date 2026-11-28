@@ -1,5 +1,7 @@
 # LunaBridge — Installation auf einem Windows-PC
 
+[English](README-INSTALL.en.md) | **Deutsch**
+
 LunaBridge macht die **Insta360 Luna Ultra** zu einer normalen Windows-Kamera.
 Der PC holt den Livestream über WLAN von der Kamera, dekodiert ihn auf der GPU
 und veröffentlicht ihn an **zwei** Stellen:

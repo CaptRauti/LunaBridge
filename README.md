@@ -33,7 +33,7 @@ Pick the camera in your app:
 | OBS, ffmpeg, older Win32 apps | `LunaBridge Virtual Camera` (DirectShow) |
 
 The binaries are unsigned, so SmartScreen will warn once — expected.
-Step-by-step instructions, diagnostics and uninstall: [install guide](packaging/install/README-INSTALL.md).
+Step-by-step instructions, diagnostics and uninstall: [install guide (English)](packaging/install/README-INSTALL.en.md) · [Deutsch](packaging/install/README-INSTALL.md).
 
 Rebuilding the release archive yourself:
 

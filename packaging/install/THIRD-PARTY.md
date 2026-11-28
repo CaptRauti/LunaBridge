@@ -1,5 +1,7 @@
 # Fremdkomponenten in diesem Archiv
 
+[English](THIRD-PARTY.en.md) | **Deutsch**
+
 ## ffmpeg (`payload\bin\ffmpeg.exe`)
 
 * Zweck: Dekodiert den H.265-Stream der Kamera. Der Dienst läuft als
