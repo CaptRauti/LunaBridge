@@ -6,9 +6,14 @@
 
 .DESCRIPTION
   Ergebnis: packaging\out\LunaBridge-<Version>-win-x64.zip
+  Ist das Alt-Archiv durch einen anderen Prozess gesperrt (frisch geschriebene
+  Archive haelt der Virenscanner oft noch offen), weicht der Bau auf
+  LunaBridge-<Version>-win-x64-<HHmmss>.zip aus, statt abzubrechen.
+
   Inhalt des ZIPs:
     Install.cmd, Uninstall.cmd, Diagnose.cmd, Install-LunaBridge.ps1,
-    README-INSTALL.md, THIRD-PARTY.md, VERSION
+    README-INSTALL.md / README-INSTALL.en.md, THIRD-PARTY.md / THIRD-PARTY.en.md,
+    VERSION
     payload\  app\  client\  bin\ffmpeg.exe  lunabridge_virtualcam.ax
               LunaBridgeMediaSource.dll  checksums.sha256
 
@@ -165,7 +170,18 @@ Write-Host "  $($sums.Count) Dateien"
 Step 'Archiv'
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 $zip = Join-Path $OutDir "LunaBridge-$Version-win-x64.zip"
-if (Test-Path $zip) { Remove-Item $zip -Force }
+if (Test-Path $zip) {
+    try {
+        Remove-Item $zip -Force -ErrorAction Stop
+    }
+    catch {
+        # Der Virenscanner haelt frisch geschriebene Archive oft noch offen, und ein
+        # gesperrtes Alt-Archiv darf den Bau nicht abbrechen. Deshalb weicht der Bau
+        # auf einen eindeutigen Dateinamen aus.
+        $zip = Join-Path $OutDir ("LunaBridge-$Version-win-x64-{0}.zip" -f [DateTime]::Now.ToString('HHmmss'))
+        Write-Warning "Altes Archiv gesperrt (anderer Prozess) - neues Archiv: $zip"
+    }
+}
 Compress-Archive -Path (Join-Path $StagingRoot '*') -DestinationPath $zip -CompressionLevel Optimal
 $size = (Get-Item $zip).Length
 Write-Host ("`nFERTIG: {0}  ({1:N1} MB)" -f $zip, ($size / 1MB)) -ForegroundColor Green
