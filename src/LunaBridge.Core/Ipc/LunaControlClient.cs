@@ -110,14 +110,31 @@ public sealed class LunaControlClient : IAsyncDisposable
         finally { _gate.Release(); }
     }
 
-    /// <summary>Zerstoert die Verbindung. Nur innerhalb des Gates aufrufen (SendAsync/ConnectAsync).</summary>
+    /// <summary>
+    /// Zerstoert die Verbindung. Nur innerhalb des Gates aufrufen (SendAsync/ConnectAsync).
+    /// </summary>
+    /// <remarks>
+    /// Die Felder werden ZUERST geleert und jeder Dispose einzeln abgefangen. Ein toter Kanal
+    /// laesst <see cref="StreamWriter.Dispose"/> beim Flush mit <c>IOException: Pipe is broken</c>
+    /// sterben (gemessen 2026-11-30); flog dieser Fehler hier heraus, blieb <c>_pipe</c> gesetzt und
+    /// <see cref="IsConnected"/> meldete weiter <c>true</c> — der Tick versuchte dann nie einen
+    /// Neuaufbau, das Log wiederholte sekundenlang „Tick error: Pipe is broken" und die Karte fror
+    /// auf ihrem alten Text ein. Aufraeumen darf nie werfen.
+    /// </remarks>
     private async ValueTask DisposeCoreAsync()
     {
-        _reader?.Dispose();
-        _writer?.Dispose();
-        if (_pipe is not null) { await _pipe.DisposeAsync(); }
+        var reader = _reader;
+        var writer = _writer;
+        var pipe = _pipe;
         _reader = null;
         _writer = null;
         _pipe = null;
+
+        try { reader?.Dispose(); } catch (Exception ex) { _ = ex; }
+        try { writer?.Dispose(); } catch (Exception ex) { _ = ex; }
+        if (pipe is not null)
+        {
+            try { await pipe.DisposeAsync(); } catch (Exception ex) { _ = ex; }
+        }
     }
 }
