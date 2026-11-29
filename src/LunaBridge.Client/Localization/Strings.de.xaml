@@ -86,6 +86,20 @@
     <sys:String x:Key="Log_NoOwnService">Kein selbst gestarteter Dienst in diesem Fenster.</sys:String>
     <sys:String x:Key="Log_ServiceStopped">Dienst gestoppt — die Kamera sollte ihr Display zurueckhaben.</sys:String>
     <sys:String x:Key="Log_StopFailed">Stoppen fehlgeschlagen: {0}</sys:String>
+
+    <!-- Windows-Dienst: Zustand anzeigen und starten/stoppen -->
+    <sys:String x:Key="Val_ServiceRunning">Windows-Dienst läuft</sys:String>
+    <sys:String x:Key="Val_ServiceStopped">Windows-Dienst gestoppt</sys:String>
+    <sys:String x:Key="Val_ServiceStarting">Windows-Dienst startet …</sys:String>
+    <sys:String x:Key="Val_ServiceStopping">Windows-Dienst stoppt …</sys:String>
+    <sys:String x:Key="Val_ServiceMissing">kein Windows-Dienst (Entwicklungsbuild)</sys:String>
+    <sys:String x:Key="Val_ServiceState">Windows-Dienst: {0}</sys:String>
+    <sys:String x:Key="Log_PipeAlready">Kanal {0} antwortet schon — der Dienst läuft.</sys:String>
+    <sys:String x:Key="Log_ServiceStarting">Dienst {0} wird gestartet …</sys:String>
+    <sys:String x:Key="Log_ServiceRunningSvc">Dienst {0} läuft.</sys:String>
+    <sys:String x:Key="Log_ServiceStartDenied">Dienst {0} ließ sich nicht starten: {1}</sys:String>
+    <sys:String x:Key="Log_ServiceStoppedSvc">Dienst {0} gestoppt — die Kamera sollte ihr Display zurückhaben.</sys:String>
+    <sys:String x:Key="Log_ServiceStopDenied">Dienst {0} ließ sich nicht stoppen: {1} (Stoppen braucht Administratorrechte)</sys:String>
     <sys:String x:Key="Log_WindowClosed">Fenster geschlossen — Dienst laeuft weiter (OBS-Bild bleibt).</sys:String>
     <sys:String x:Key="Val_NoAdapter">(keine WLAN-Karte gewaehlt — Einstellungen oeffnen)</sys:String>
     <sys:String x:Key="Val_NotPaired">(nicht gekoppelt)</sys:String>

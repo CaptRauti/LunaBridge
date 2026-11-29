@@ -85,6 +85,20 @@
     <sys:String x:Key="Log_NoOwnService">No service started by this window.</sys:String>
     <sys:String x:Key="Log_ServiceStopped">Service stopped — the camera should have its display back.</sys:String>
     <sys:String x:Key="Log_StopFailed">Stopping failed: {0}</sys:String>
+
+    <!-- Windows service: show state, start/stop it -->
+    <sys:String x:Key="Val_ServiceRunning">Windows service running</sys:String>
+    <sys:String x:Key="Val_ServiceStopped">Windows service stopped</sys:String>
+    <sys:String x:Key="Val_ServiceStarting">starting Windows service …</sys:String>
+    <sys:String x:Key="Val_ServiceStopping">stopping Windows service …</sys:String>
+    <sys:String x:Key="Val_ServiceMissing">no Windows service (development build)</sys:String>
+    <sys:String x:Key="Val_ServiceState">Windows service: {0}</sys:String>
+    <sys:String x:Key="Log_PipeAlready">Channel {0} answers already — the service is running.</sys:String>
+    <sys:String x:Key="Log_ServiceStarting">starting service {0} …</sys:String>
+    <sys:String x:Key="Log_ServiceRunningSvc">service {0} is running.</sys:String>
+    <sys:String x:Key="Log_ServiceStartDenied">service {0} could not be started: {1}</sys:String>
+    <sys:String x:Key="Log_ServiceStoppedSvc">service {0} stopped — the camera should have its display back.</sys:String>
+    <sys:String x:Key="Log_ServiceStopDenied">service {0} could not be stopped: {1} (stopping requires administrator rights)</sys:String>
     <sys:String x:Key="Log_WindowClosed">Window closed — the service keeps running (OBS video stays).</sys:String>
     <sys:String x:Key="Val_NoAdapter">(no Wi-Fi adapter selected — open settings)</sys:String>
     <sys:String x:Key="Val_NotPaired">(not paired)</sys:String>

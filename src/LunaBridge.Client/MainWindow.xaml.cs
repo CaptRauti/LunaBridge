@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.ServiceProcess;
 using System.Text;
 using System.Text.Json;
 using System.Windows;
@@ -241,7 +242,6 @@ public partial class MainWindow : Window
             return;
         }
 
-        ServiceValue.Text = Loc.T("Val_Running");
         StreamValue.Text = Loc.F("Val_Ring", status.Width, status.Height)
                          + (status.Fps > 0 ? Loc.F("Val_AtFps", status.Fps) : Loc.T("Val_NoImage"))
                          + Loc.F("Val_FramesWritten", status.Frames)
@@ -290,9 +290,55 @@ public partial class MainWindow : Window
         LinkValue.Text = connected
             ? Loc.F("Val_ConnectedPipe", Client.PipeName)
             : Loc.T("Val_NotConnected");
-        ServiceValue.Text = _service is { HasExited: false }
-            ? Loc.F("Val_RunningPid", _service.Id)
-            : Loc.T("Val_NotStarted");
+        UpdateServiceStatus();
+    }
+
+    // ---------------------------------------------------------------- Windows-Dienst
+
+    /// <summary>
+    /// Der Windows-Dienst einer Kamera - oder null, wenn es ihn auf dieser Maschine nicht gibt
+    /// (Entwicklungsbuild direkt aus dem Repo). <c>ServiceController.Status</c> wirft eine
+    /// <c>InvalidOperationException</c>, wenn der Dienstname unbekannt ist.
+    /// </summary>
+    private static ServiceController? FindService(string name)
+    {
+        try
+        {
+            var sc = new ServiceController(name);
+            _ = sc.Status;
+            return sc;
+        }
+        catch { return null; }
+    }
+
+    /// <summary>
+    /// Die Zeile "Dienst" zeigt den ECHTEN Dienstzustand: den Windows-Dienst der gewaehlten Kamera.
+    /// Vorher zeigte sie nur, ob DIESES Fenster selbst einen Prozess gestartet hat - ein laufender
+    /// Windows-Dienst stand dort als "nicht gestartet", und "Dienst starten" tat nichts.
+    /// </summary>
+    private void UpdateServiceStatus()
+    {
+        if (_service is { HasExited: false })
+        {
+            ServiceValue.Text = Loc.F("Val_RunningPid", _service.Id);
+            return;
+        }
+
+        using var sc = FindService(_cameras[_selected].ServiceName);
+        if (sc is null)
+        {
+            ServiceValue.Text = Loc.T("Val_ServiceMissing");
+            return;
+        }
+
+        ServiceValue.Text = sc.Status switch
+        {
+            ServiceControllerStatus.Running => Loc.T("Val_ServiceRunning"),
+            ServiceControllerStatus.Stopped => Loc.T("Val_ServiceStopped"),
+            ServiceControllerStatus.StartPending => Loc.T("Val_ServiceStarting"),
+            ServiceControllerStatus.StopPending => Loc.T("Val_ServiceStopping"),
+            var other => Loc.F("Val_ServiceState", other),
+        };
     }
 
     private async Task<bool> TryConnectAsync(bool silent)
@@ -321,10 +367,58 @@ public partial class MainWindow : Window
             return;
         }
 
-        // Antwortet schon EINE der Kameras auf ihrem Steuerkanal (typisch: die beiden installierten
-        // Windows-Dienste), dann KEINEN zweiten Prozess starten: zwei Instanzen kaempfen um EINE
-        // Kamerasitzung (Bild weg, Gimbal faehrt nicht in die Startposition, gemessen 2026-11-28).
-        // Deshalb ALLE Kanaele fragen, nicht nur den der gewaehlten Kamera.
+        var wanted = _cameras[_selected];
+
+        // Antwortet der Kanal der GEWAEHLTEN Kamera, laeuft IHR Dienst bereits - nichts zu tun.
+        // Bewusst nur die gewaehlte: frueher galt "irgendeine antwortet" und damit liess sich
+        // Kamera 2 nicht mehr starten, solange Kamera 1 lief.
+        if (await wanted.Client.ConnectAsync(TimeSpan.FromSeconds(1)))
+        {
+            Log(Loc.F("Log_PipeAlready", wanted.Label));
+            _autoConnect = true;
+            UpdateCameraOverview();
+            UpdateServiceStatus();
+            return;
+        }
+
+        // Ist ein Windows-Dienst installiert, wird DIESER gestartet - nicht ein zweiter Prozess.
+        // Er laeuft als LocalSystem in Session 0 und darf den globalen Frame-Ring halten und die
+        // virtuelle Kamera oeffnen; ein Kindprozess dieses Fensters kann das ohne Erhoehung nicht
+        // (die Kamera bliebe schwarz). Das Start-Recht fuer angemeldete Benutzer setzt der
+        // Installer (sc sdset, Recht RP) - ohne dieses Recht kommt hier "Zugriff verweigert".
+        if (FindService(wanted.ServiceName) is { } svc)
+        {
+            using (svc)
+            {
+                try
+                {
+                    if (svc.Status is ServiceControllerStatus.Stopped or ServiceControllerStatus.StartPending)
+                    {
+                        Log(Loc.F("Log_ServiceStarting", svc.ServiceName));
+                        svc.Start();
+                        await Task.Run(() => svc.WaitForStatus(ServiceControllerStatus.Running,
+                                                              TimeSpan.FromSeconds(20)));
+                    }
+                    Log(Loc.F("Log_ServiceRunningSvc", svc.ServiceName));
+                }
+                catch (Exception ex)
+                {
+                    // Bewusst KEIN Ausweichen auf einen eigenen Prozess: zwei Produzenten kaempfen
+                    // um dieselbe Kamerasitzung (Bild weg, Gimbal faehrt nicht zur Startposition).
+                    Log(Loc.F("Log_ServiceStartDenied", svc.ServiceName, ex.Message));
+                    UpdateServiceStatus();
+                    return;
+                }
+            }
+
+            UpdateServiceStatus();
+            _autoConnect = true;
+            await TryConnectAsync(silent: false);
+            return;
+        }
+
+        // Kein Dienst installiert (Entwicklungsbuild): wie bisher einen eigenen Prozess starten.
+        // Antwortet schon EINE der Kameras, waere das der zweite Produzent zu viel.
         bool anyAnswers = false;
         foreach (var cam in _cameras)
             anyAnswers |= await cam.Client.ConnectAsync(TimeSpan.FromSeconds(1));
@@ -382,7 +476,36 @@ public partial class MainWindow : Window
     {
         if (_service is null || _service.HasExited)
         {
-            Log(Loc.T("Log_NoOwnService"));
+            var wanted = _cameras[_selected];
+            using var svc = FindService(wanted.ServiceName);
+            if (svc is null)
+            {
+                Log(Loc.T("Log_NoOwnService"));
+                return;
+            }
+
+            try
+            {
+                // Display zurueckgeben, bevor der Produzent stirbt - sonst streamt die Kamera in
+                // eine Sitzung, die niemand mehr besitzt.
+                if (Client.IsConnected) Report(Loc.T("Act_StopVideoBeforeExit"), await Client.StopLiveAsync());
+                if (svc.Status is ServiceControllerStatus.Running or ServiceControllerStatus.StartPending)
+                {
+                    svc.Stop();
+                    await Task.Run(() => svc.WaitForStatus(ServiceControllerStatus.Stopped,
+                                                          TimeSpan.FromSeconds(20)));
+                }
+                _autoConnect = false;   // nicht endlos gegen einen absichtlich gestoppten Dienst laufen
+                Log(Loc.F("Log_ServiceStoppedSvc", svc.ServiceName));
+            }
+            catch (Exception ex)
+            {
+                // Stoppen braucht das Recht WP - das haben nur Administratoren.
+                Log(Loc.F("Log_ServiceStopDenied", svc.ServiceName, ex.Message));
+            }
+
+            UpdateServiceStatus();
+            UpdateCameraOverview();
             return;
         }
 

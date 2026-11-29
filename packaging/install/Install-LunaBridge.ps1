@@ -129,6 +129,8 @@ $script:Msg = @{
     'svc.ifIndexKept'     = @('  Adapterbindung uebernommen: --if-index {0} (aus der vorhandenen Installation)',
                               '  kept adapter binding: --if-index {0} (from the existing installation)')
     'svc.created'         = @('  Dienst angelegt: {0}', '  service created: {0}')
+    'svc.startRight'      = @('  Start-Recht fuer angemeldete Benutzer gesetzt (RP): die Oberflaeche kann den Dienst ohne Admin-Klick starten',
+                              '  start right granted to interactive users (RP): the UI can start the service without an admin click')
     'svc.createFail'      = @('sc create fehlgeschlagen (exit={0}) - laeuft das Skript erhoeht?',
                               'sc create failed (exit={0}) - is the script running elevated?')
     'svc.running'         = @('  Dienst laeuft: PID {0}, Konto {1}\{2}, Sitzung {3}',
@@ -152,6 +154,8 @@ $script:Msg = @{
     'files.scripts'       = @('  Installations-Skripte: {0}', '  installer scripts: {0}')
     'files.retry'         = @('  Kopieren fehlgeschlagen ({0}) - Frame-Server-Host neu starten, ein zweiter Versuch',
                               '  copy failed ({0}) - restarting the frame server host, one retry')
+    'files.clientClosed'  = @('  laufende Oberflaeche beendet (PID {0}) - sie hielt die Dateien',
+                              '  running UI closed (PID {0}) - it held the files')
     'files.copyFail'      = @('Kopieren fehlgeschlagen: {0} -> {1}', 'copy failed: {0} -> {1}')
 
     'reg.header'          = @('--- Registrierung ---', '--- registration ---')
@@ -449,9 +453,22 @@ function Copy-Payload {
             } catch {
                 if ($versuch -eq 1) {
                     Write-Log (Tr 'files.retry' @($_.Exception.Message)) 'WARN'
+                    # Haelt die Oberflaeche die Dateien (client\*), hilft der Frame-Server-Neustart
+                    # nicht - sie muss weg, sonst schlaegt auch der zweite Versuch fehl.
+                    Get-Process -Name 'LunaBridge.Client' -ErrorAction SilentlyContinue | ForEach-Object {
+                        Stop-Process -Id $_.Id -Force
+                        Write-Log (Tr 'files.clientClosed' @($_.Id)) 'WARN'
+                    }
                     Restart-FrameServerHost
                     Start-Sleep -Seconds 3
-                } else { throw (Tr 'files.copyFail' @($c.Src, $_.Exception.Message)) }
+                } else {
+                    # ERST ins Log, dann werfen: sonst endet ein Update ohne eine Zeile Grund
+                    # (genau das passierte am 2026-11-29 bei 1.1.2 - das Log brach mitten im
+                    # Kopieren ab und niemand wusste warum).
+                    $msg = Tr 'files.copyFail' @($c.Src, $_.Exception.Message)
+                    Write-Log $msg $script:LevelErr
+                    throw $msg
+                }
             }
         }
     }
@@ -576,6 +593,20 @@ function Register-Service {
     if ($LASTEXITCODE -ne 0) { throw (Tr 'svc.createFail' @($LASTEXITCODE)) }
     & sc.exe description $ServiceName (Tr 'svc.description') | Out-Null
     & sc.exe failure $ServiceName reset= 86400 actions= restart/5000/restart/15000/restart/60000 | Out-Null
+
+    # Start-Recht (RP) fuer angemeldete Benutzer: die Oberflaeche soll den Dienst starten koennen,
+    # ohne dass jemand erhoeht nachklickt. Bewusst NUR Starten - Stoppen und Konfigurieren bleiben
+    # Administratoren vorbehalten, der Dienst laeuft immerhin als LocalSystem.
+    # Ohne diesen Eintrag steht in der Oberflaeche "Zugriff verweigert" (gemessen 2026-11-29).
+    $sddl = (& sc.exe sdshow $ServiceName | Select-Object -First 1)
+    if ($sddl) { $sddl = $sddl.Trim() }
+    if ($sddl -and $sddl -notmatch '\(A;;RP;;;IU\)') {
+        # Ein eventuelles SACL (S:) muss hinter der DACL bleiben.
+        $dacl = if ($sddl -match 'S:') { $sddl.Substring(0, $sddl.IndexOf('S:')) } else { $sddl }
+        & sc.exe sdset $ServiceName ($dacl + '(A;;RP;;;IU)') | Out-Null
+        Write-Log (Tr 'svc.startRight')
+    }
+
     Write-Log (Tr 'svc.created' @($binPath))
 
     Restart-FrameServerHost
