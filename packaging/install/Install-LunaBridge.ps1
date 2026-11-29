@@ -141,6 +141,8 @@ $script:Msg = @{
                               '  frame server host (PID {0}) stopped - reloads the DLL on next access')
     'fs.stopFail'         = @('  Frame-Server-Host-Stop fehlgeschlagen: {0}', '  stopping the frame server host failed: {0}')
     'fs.wasNotRunning'    = @('  Frame-Server-Host lief nicht', '  frame server host was not running')
+    'fs.stillLocked'      = @('  Media-Source nach {0} s noch gesperrt - Kopieren versucht es trotzdem',
+                              '  media source still locked after {0} s - the copy will try anyway')
 
     'files.header'        = @('--- Dateien ---', '--- files ---')
     'files.app'           = @('  app\  (Dienst)   {0,10:N0} B', '  app\  (service)  {0,10:N0} B')
@@ -148,6 +150,9 @@ $script:Msg = @{
     'files.acl'           = @('  ACL: Jeder:(RX) auf Filter und Media-Source', '  ACL: Everyone:(RX) on filter and media source')
     'files.version'       = @('  Version: {0}', '  version: {0}')
     'files.scripts'       = @('  Installations-Skripte: {0}', '  installer scripts: {0}')
+    'files.retry'         = @('  Kopieren fehlgeschlagen ({0}) - Frame-Server-Host neu starten, ein zweiter Versuch',
+                              '  copy failed ({0}) - restarting the frame server host, one retry')
+    'files.copyFail'      = @('Kopieren fehlgeschlagen: {0} -> {1}', 'copy failed: {0} -> {1}')
 
     'reg.header'          = @('--- Registrierung ---', '--- registration ---')
     'reg.msExit'          = @('regsvr32 (Media-Source) exit={0}', 'regsvr32 (media source) exit={0}')
@@ -414,6 +419,11 @@ function Stop-ExistingService {
     Get-Process -Name 'lunabridge-service' -ErrorAction SilentlyContinue | ForEach-Object {
         Stop-Process -Id $_.Id -Force; Write-Log (Tr 'svc.hungKilled' @($_.Id)) 'WARN'
     }
+
+    # Der Frame-Server-Host haelt LunaBridgeMediaSource.dll und LunaBridgeVcamHost.dll offen.
+    # Laeuft er weiter, scheitert schon das Kopieren von app\* mit "wird von einem anderen
+    # Prozess verwendet" - deshalb hier beenden, VOR Copy-Payload.
+    Restart-FrameServerHost
 }
 
 # --- 3) Dateien ---------------------------------------------------------------
@@ -421,11 +431,30 @@ function Copy-Payload {
     Write-Log (Tr 'files.header')
     New-Item -ItemType Directory -Force -Path $InstallDir, $AppDir, $ClientDir, $BinDir | Out-Null
 
-    Copy-Item (Join-Path $PayloadRoot 'app\*')    $AppDir    -Recurse -Force
-    Copy-Item (Join-Path $PayloadRoot 'client\*') $ClientDir -Recurse -Force
-    Copy-Item (Join-Path $PayloadRoot 'bin\ffmpeg.exe') (Join-Path $BinDir 'ffmpeg.exe') -Force
-    Copy-Item (Join-Path $PayloadRoot $FilterAx)       (Join-Path $InstallDir $FilterAx) -Force
-    Copy-Item (Join-Path $PayloadRoot $MediaSourceDll) (Join-Path $InstallDir $MediaSourceDll) -Force
+    # Eine noch offene Datei darf das Update nicht abbrechen: einmal Frame-Server-Host neu
+    # starten und wiederholen, danach mit klarer Meldung aufgeben.
+    $copies = @(
+        @{ Src = (Join-Path $PayloadRoot 'app\*');         Dst = $AppDir;                              Recurse = $true  },
+        @{ Src = (Join-Path $PayloadRoot 'client\*');      Dst = $ClientDir;                           Recurse = $true  },
+        @{ Src = (Join-Path $PayloadRoot 'bin\ffmpeg.exe'); Dst = (Join-Path $BinDir 'ffmpeg.exe');      Recurse = $false },
+        @{ Src = (Join-Path $PayloadRoot $FilterAx);        Dst = (Join-Path $InstallDir $FilterAx);     Recurse = $false },
+        @{ Src = (Join-Path $PayloadRoot $MediaSourceDll);  Dst = (Join-Path $InstallDir $MediaSourceDll); Recurse = $false }
+    )
+    foreach ($c in $copies) {
+        $ok = $false
+        for ($versuch = 1; $versuch -le 2 -and -not $ok; $versuch++) {
+            try {
+                if ($c.Recurse) { Copy-Item $c.Src $c.Dst -Recurse -Force } else { Copy-Item $c.Src $c.Dst -Force }
+                $ok = $true
+            } catch {
+                if ($versuch -eq 1) {
+                    Write-Log (Tr 'files.retry' @($_.Exception.Message)) 'WARN'
+                    Restart-FrameServerHost
+                    Start-Sleep -Seconds 3
+                } else { throw (Tr 'files.copyFail' @($c.Src, $_.Exception.Message)) }
+            }
+        }
+    }
 
     foreach ($f in @($FilterAx, $MediaSourceDll)) {
         $dst = Join-Path $InstallDir $f
@@ -569,9 +598,18 @@ function Restart-FrameServerHost {
         try {
             Stop-Process -Id $fs.ProcessId -Force
             Write-Log (Tr 'fs.killed' @($fs.ProcessId))
-            Start-Sleep -Seconds 2
         } catch { Write-Log (Tr 'fs.stopFail' @($_.Exception.Message)) 'WARN' }
     } else { Write-Log (Tr 'fs.wasNotRunning') }
+
+    # Erst weiter, wenn die DLL wirklich frei ist - sonst kopiert der naechste Schritt in eine
+    # noch offene Datei.
+    $dll = Join-Path $InstallDir $MediaSourceDll
+    for ($i = 1; $i -le 20; $i++) {
+        if (-not (Test-Path $dll)) { return }
+        try { $h = [System.IO.File]::Open($dll, 'Open', 'ReadWrite', 'None'); $h.Close(); return }
+        catch { Start-Sleep -Milliseconds 500 }
+    }
+    Write-Log (Tr 'fs.stillLocked' @(10)) 'WARN'
 }
 
 # --- 5) Verknuepfungen und Apps-Eintrag ---------------------------------------
