@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 namespace LunaBridge.Core.Config;
 
 /// <summary>Persisted user configuration. Resolution/fps are optional and only
-/// meaningful once we know what the camera accepts (see PROTOCOL-NOTES).</summary>
+/// meaningful once we know what the camera accepts.</summary>
 public sealed class LunaBridgeSettings
 {
     public string? WifiAdapterId { get; set; }

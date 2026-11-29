@@ -66,4 +66,4 @@ Key questions to settle when we get there:
 - Does the camera keep station mode across power cycles, or re-pair per session?
 - Does it accept a fixed/static address, or DHCP only?
 - Any per-camera preview-format control (unconfirmed — the live-start body is
-  fixed; see `PROTOCOL-NOTES.md`).
+  fixed).

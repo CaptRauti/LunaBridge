@@ -48,9 +48,9 @@ powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 0.
 
 ## Warum das überhaupt geht
 
-Die Protokollarbeit ist bereits öffentlich (siehe [Protokollnotizen](docs/PROTOCOL-NOTES.md)).
-Was wir bauen, ist die **Windows-Seite**: ein Hintergrunddienst, der die Kamerabindung
-hält, und ein Gerät für die virtuelle Kamera, das sie konsumiert.
+Die Kamera spricht ihr eigenes Bluetooth- und WLAN-Protokoll. Was dieses Projekt baut,
+ist die **Windows-Seite**: ein Hintergrunddienst, der die Kamerabindung hält, und ein
+Gerät für die virtuelle Kamera, das sie konsumiert.
 
 ## Aufbau
 
@@ -176,7 +176,6 @@ src/LunaBridge.Probe/     Bring-up-CLI: echte Kamera prüfen (TCP 6666, Live-Cap
 src/LunaBridge.Service/   Windows-Dienst: Kameralink, Decode, Frame-Ring, Steuer-Pipe
 src/LunaBridge.Client/    WPF-Steueroberfläche (Status, Live, Gimbal)
 native/                   DirectShow-Filter der virtuellen Kamera (C++)
-docs/PROTOCOL-NOTES.md    verifizierte Protokollfakten und Quellen
 scripts/                  Installations-/Deinstallationshelfer (Dienste, Autostart)
 tests/LunaBridge.Core.Tests/
 ```

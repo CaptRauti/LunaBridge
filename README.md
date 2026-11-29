@@ -43,9 +43,9 @@ powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 0.
 
 ## Why this is possible
 
-The protocol work is already public (see [Protocol notes](docs/PROTOCOL-NOTES.md)).
-The part we build is the **Windows side**: a background service that owns the
-camera link and a virtual-camera device that consumes it.
+The camera speaks its own Bluetooth and Wi-Fi protocol. What this project builds is the
+**Windows side**: a background service that owns the camera link and a virtual-camera
+device that consumes it.
 
 ## Architecture
 
@@ -165,7 +165,6 @@ src/LunaBridge.Service/   Windows service: camera link, decode, frame ring, cont
 src/LunaBridge.Client/    WPF control app (status, live, gimbal)
 native/                   DirectShow virtual-camera filter (C++)
 tests/LunaBridge.Core.Tests/
-docs/PROTOCOL-NOTES.md    verified protocol facts and sources
 scripts/                  install/uninstall helpers (services, autostart)
 ```
 
