@@ -143,18 +143,34 @@ Remove-Service2
 $binPath = '"{0}" --service --ip 192.168.42.1 --if-index {1} --ffmpeg "{2}" --ring {3} --control-pipe {4} --vcam-name "{5}" --vcam-clsid {6} --vcam-lifetime session --vcam-access all --log "{7}"' `
            -f $exe, $IfIndex, $ffmpeg, $Ring, $ControlPipe, $VcamFriendly, $VcamClsid, $ServiceLog
 
-& sc.exe create $ServiceName binPath= $binPath start= auto obj= LocalSystem DisplayName= '"LunaBridge 2 (Insta360 Luna Ultra)"'
-# sc.exe meldet Fehler nur ueber den Exitcode. Ohne diese Pruefung galt der Dienst als
-# registriert, obwohl im SCM nichts stand (gemessen 2026-11-29: DisplayName mit Leerzeichen
-# zerlegte sc, das Skript loggte "Dienst registriert" und lief in den 60-s-Timeout).
-if ($LASTEXITCODE -ne 0) {
-    Write-Log "sc create fehlgeschlagen (Exit $LASTEXITCODE) - Dienst NICHT registriert" 'FEHL'
+# sc.exe kann diesen binPath nicht anlegen: er enthaelt den Anzeigenamen der zweiten MF-Kamera
+# in Anfuehrungszeichen (`--vcam-name "LunaBridge 2"`), und die von PowerShell erzeugte Quotierung
+# laesst sc.exe mit Exit 1639 ("ungueltige Argumente") abbrechen - der Dienst stand deshalb NIE im
+# SCM, obwohl das Skript "Dienst registriert" loggte (gemessen 2026-11-29 und erneut 2026-11-30;
+# der Dienst der ersten Kamera hat keinen Namen mit Leerzeichen und geht mit sc.exe durch).
+# New-Service schreibt den Pfad ohne Parser dazwischen.
+New-Service -Name $ServiceName -BinaryPathName $binPath `
+            -DisplayName 'LunaBridge 2 (Insta360 Luna Ultra)' -StartupType Automatic -ErrorAction Stop
+Start-Sleep -Seconds 1
+if (-not (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue)) {
+    Write-Log 'Dienst wurde nicht angelegt - Abbruch' 'FEHL'
     exit 1
 }
+Write-Log ("Dienst registriert: {0}" -f (Get-CimInstance Win32_Service -Filter ("Name='{0}'" -f $ServiceName)).PathName)
+
 & sc.exe description $ServiceName 'Zweite Luna-Ultra-Kamera (Adapter-gebunden per ifIndex). Liest TCP 6666, dekodiert nach NV12 und veroeffentlicht Global\LunaBridgeFrames2 fuer die MF-Kamera "LunaBridge 2".' | Out-Null
 & sc.exe failure $ServiceName reset= 86400 actions= restart/5000/restart/15000/restart/60000 | Out-Null
 & sc.exe config $ServiceName start= delayed-auto | Out-Null   # erst nach dem Netz: die WLAN-Zuordnung braucht laenger als der Dienststart
-Write-Log "Dienst registriert: $binPath"
+
+# Start-Recht (RP) fuer angemeldete Benutzer - wie beim Dienst der ersten Kamera, damit die
+# Oberflaeche starten kann, ohne dass jemand erhoeht nachklickt.
+$sddl2 = ((& sc.exe sdshow $ServiceName) | Where-Object { $_ -match '\S' } | Select-Object -First 1)
+if ($sddl2) { $sddl2 = $sddl2.Trim() }
+if ($sddl2 -and $sddl2 -notmatch '\(A;;RP;;;IU\)') {
+    $dacl2 = if ($sddl2 -match 'S:') { $sddl2.Substring(0, $sddl2.IndexOf('S:')) } else { $sddl2 }
+    & sc.exe sdset $ServiceName ($dacl2 + '(A;;RP;;;IU)') | Out-Null
+    Write-Log ("DACL jetzt: {0}" -f (((& sc.exe sdshow $ServiceName) | Where-Object { $_ -match '\S' } | Select-Object -First 1)))
+}
 
 Set-LunaProfilePriority
 
