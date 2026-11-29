@@ -156,6 +156,9 @@ $script:Msg = @{
                               '  copy failed ({0}) - restarting the frame server host, one retry')
     'files.clientClosed'  = @('  laufende Oberflaeche beendet (PID {0}) - sie hielt die Dateien',
                               '  running UI closed (PID {0}) - it held the files')
+    'files.same'          = @('  unveraendert, nicht angefasst: {0}', '  unchanged, left alone: {0}')
+    'files.holder'        = @('  Die Datei wird gerade von {0} benutzt - bitte schliessen und die Installation wiederholen.',
+                              '  The file is currently in use by {0} - please close it and run the installation again.')
     'files.copyFail'      = @('Kopieren fehlgeschlagen: {0} -> {1}', 'copy failed: {0} -> {1}')
 
     'reg.header'          = @('--- Registrierung ---', '--- registration ---')
@@ -445,6 +448,31 @@ function Copy-Payload {
         @{ Src = (Join-Path $PayloadRoot $MediaSourceDll);  Dst = (Join-Path $InstallDir $MediaSourceDll); Recurse = $false }
     )
     foreach ($c in $copies) {
+        # Erst vergleichen, dann kopieren. Eine unveraenderte Datei wird NICHT angefasst: eine
+        # geladene .ax laesst sich nicht ueberschreiben, solange OBS laeuft - und das Kopieren
+        # bringt ohnehin nichts. Am 2026-11-29 brach der 1.1.2-Lauf genau daran ab.
+        $gleich = $false
+        try {
+            if ($c.Recurse) {
+                $basis = (Split-Path $c.Src).TrimEnd('\')
+                $gleich = $true
+                foreach ($src in (Get-ChildItem $c.Src -Recurse -File)) {
+                    $ziel = Join-Path $c.Dst $src.FullName.Substring($basis.Length).TrimStart('\')
+                    if (-not (Test-Path $ziel) -or (Get-FileHash $src.FullName).Hash -ne (Get-FileHash $ziel).Hash) {
+                        $gleich = $false
+                        break
+                    }
+                }
+            } elseif (Test-Path $c.Dst) {
+                $gleich = (Get-FileHash $c.Src).Hash -eq (Get-FileHash $c.Dst).Hash
+            }
+        } catch { $gleich = $false }
+
+        if ($gleich) {
+            Write-Log (Tr 'files.same' @($c.Dst))
+            continue
+        }
+
         $ok = $false
         for ($versuch = 1; $versuch -le 2 -and -not $ok; $versuch++) {
             try {
@@ -466,6 +494,8 @@ function Copy-Payload {
                     # (genau das passierte am 2026-11-29 bei 1.1.2 - das Log brach mitten im
                     # Kopieren ab und niemand wusste warum).
                     $msg = Tr 'files.copyFail' @($c.Src, $_.Exception.Message)
+                    $halter = Get-FileHolder $c.Dst
+                    if ($halter) { $msg += ' ' + (Tr 'files.holder' @($halter)) }
                     Write-Log $msg $script:LevelErr
                     throw $msg
                 }
@@ -620,6 +650,21 @@ function Register-Service {
         $owner = Invoke-CimMethod -InputObject $proc -MethodName GetOwner
         Write-Log (Tr 'svc.running' @($proc.ProcessId, $owner.Domain, $owner.User, $proc.SessionId))
     }
+}
+
+function Get-FileHolder([string]$Path) {
+    # Wer haelt die Datei? OBS laedt den DirectShow-Filter und laesst sich weder durch einen
+    # Frame-Server-Neustart noch durch Geduld bewegen (gemessen 2026-11-29: genau daran brach
+    # der 1.1.2-Lauf ab). Der Name gehoert in die Meldung, sonst raetselt der Anwender.
+    $names = @()
+    foreach ($p in (Get-Process -ErrorAction SilentlyContinue)) {
+        try {
+            if ($p.Modules | Where-Object { $_.FileName -eq $Path }) {
+                $names += ('{0} (PID {1})' -f $p.ProcessName, $p.Id)
+            }
+        } catch { }
+    }
+    return ($names -join ', ')
 }
 
 function Restart-FrameServerHost {
