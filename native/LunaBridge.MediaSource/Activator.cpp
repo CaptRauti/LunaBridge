@@ -10,9 +10,11 @@
 
 HRESULT Activator::Initialize()
 {
-	_source = winrt::make_self<MediaSource>();
+	_source = winrt::make_self<MediaSource>(_ringBaseName.c_str());
 	RETURN_IF_FAILED(SetUINT32(MF_VIRTUALCAMERA_PROVIDE_ASSOCIATED_CAMERA_SOURCES, 1));
-	RETURN_IF_FAILED(SetGUID(MFT_TRANSFORM_CLSID_Attribute, CLSID_VCam));
+	// Der Transform-CLSID ist der CLSID dieser Quelle: bei zwei Kameras gibt es zwei
+	// CLSIDs und der Frame-Server ordnet die Quelle ueber diesen Wert zu.
+	RETURN_IF_FAILED(SetGUID(MFT_TRANSFORM_CLSID_Attribute, _clsid == GUID_NULL ? CLSID_VCam : _clsid));
 	RETURN_IF_FAILED(_source->Initialize(this));
 	return S_OK;
 }

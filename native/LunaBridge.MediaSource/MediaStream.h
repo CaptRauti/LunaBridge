@@ -32,7 +32,7 @@ public:
 		SetBaseAttributesTraceName(L"MediaStreamAtts");
 	}
 
-	HRESULT Initialize(IMFMediaSource* source, int index);
+	HRESULT Initialize(IMFMediaSource* source, int index, const wchar_t* ringBaseName);
 	HRESULT SetAllocator(IUnknown* allocator);
 	MFSampleAllocatorUsage GetAllocatorUsage();
 	HRESULT SetD3DManager(IUnknown* manager);

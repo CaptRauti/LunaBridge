@@ -58,6 +58,7 @@ param(
     [switch]$Purge,
     [switch]$DryRun,
     [switch]$NoShortcuts,
+    [switch]$StartClient,
     [string]$LogPath,
     [ValidateSet('auto', 'de', 'en')][string]$Language = 'auto'
 )
@@ -113,6 +114,8 @@ $script:Msg = @{
     'svc.wasStopped'      = @('Dienst {0} lief nicht', 'service {0} was not running')
     'svc.stopped'         = @('Dienst {0} gestoppt', 'service {0} stopped')
     'svc.alreadyStopped'  = @('Dienst {0} war schon gestoppt', 'service {0} was already stopped')
+    'svc.stopTimeout'     = @('Dienst {0} meldet nicht "gestoppt" - weiter mit dem Kopieren', 'service {0} did not report "stopped" - continuing with the copy')
+    'svc.secondRestarted' = @('zweiter Dienst {0} wieder gestartet (lief vor dem Update)', 'second service {0} started again (was running before the update)')
     'svc.hungKilled'      = @('haengender Dienstprozess PID {0} hart beendet', 'hung service process PID {0} killed')
     'svc.header'          = @('--- Dienst ---', '--- service ---')
     'svc.exeMissing'      = @('Dienst-EXE fehlt: {0}', 'service EXE missing: {0}')
@@ -136,6 +139,7 @@ $script:Msg = @{
     'files.client'        = @('  client\ (Client) {0,10:N0} B', '  client\ (client) {0,10:N0} B')
     'files.acl'           = @('  ACL: Jeder:(RX) auf Filter und Media-Source', '  ACL: Everyone:(RX) on filter and media source')
     'files.version'       = @('  Version: {0}', '  version: {0}')
+    'files.scripts'       = @('  Installations-Skripte: {0}', '  installer scripts: {0}')
 
     'reg.header'          = @('--- Registrierung ---', '--- registration ---')
     'reg.msExit'          = @('regsvr32 (Media-Source) exit={0}', 'regsvr32 (media source) exit={0}')
@@ -208,6 +212,8 @@ $script:Msg = @{
 
     'done.ok'             = @('=== Installation erfolgreich ===', '=== installation succeeded ===')
     'done.warn'           = @('=== Installation mit Warnungen beendet ===', '=== installation finished with warnings ===')
+    'done.startClient'    = @('  Oberflaeche gestartet: {0}', '  client started: {0}')
+    'done.startClientMissing' = @('  Oberflaeche nicht gefunden: {0}', '  client not found: {0}')
 }
 
 function Tr {
@@ -240,6 +246,17 @@ $FilterFriendly = 'LunaBridge Virtual Camera'
 $FilterClsid    = '{7C1B5A10-9F3E-4A11-9D6B-2A1122334455}'
 $MediaSourceClsid = '{9d4e7a21-3c58-4f6b-b17a-2e648d05c39f}'
 $VcamCategoryClsid = '{860BB310-5D01-11d0-BD3B-00A0C911CE86}'   # VideoInputDeviceCategory
+
+# Zweite Kamera (scripts\install-lunabridge2.ps1): eigener Dienst auf derselben Binary, eigener
+# Quell-CLSID. Beim Update muessen BEIDE Dienste stehen - sonst sperrt die laufende zweite Instanz
+# die lunabridge-service.exe, und das Kopieren scheitert an der gesperrten Datei.
+$Service2Name      = 'LunaBridge2'
+$MediaSource2Clsid = '{9d4e7a22-3c58-4f6b-b17a-2e648d05c39f}'
+
+# Kopie der Installations-Skripte in der Installation selbst: nur so zeigt der Eintrag in
+# "Apps & Features" auf einen Pfad, den der Anwender nicht weg-raeumt.
+$InstallScriptDir  = Join-Path $InstallDir 'install'
+$script:SecondWasRunning = $false
 
 $UninstallKey = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\LunaBridge'
 
@@ -370,13 +387,20 @@ function Remove-LegacyInstall {
 }
 
 function Stop-ExistingService {
-    $svc = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
-    if (-not $svc) { Write-Log (Tr 'svc.wasStopped' @($ServiceName)); return }
-    if ($svc.Status -ne 'Stopped') {
-        Stop-Service $ServiceName -Force
-        $svc.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(20))
-        Write-Log (Tr 'svc.stopped' @($ServiceName))
-    } else { Write-Log (Tr 'svc.alreadyStopped' @($ServiceName)) }
+    # Beide Dienste: Kamera 2 ist ein eigener Dienst auf derselben EXE. Laeuft er weiter, ist
+    # lunabridge-service.exe gesperrt und Copy-Payload bricht ab - der haeufigste Fehlschlag
+    # bei einem Update auf einer Maschine mit zwei Kameras.
+    foreach ($name in @($ServiceName, $Service2Name)) {
+        $svc = Get-Service -Name $name -ErrorAction SilentlyContinue
+        if (-not $svc) { Write-Log (Tr 'svc.wasStopped' @($name)); continue }
+        if ($name -eq $Service2Name) { $script:SecondWasRunning = ($svc.Status -ne 'Stopped') }
+        if ($svc.Status -ne 'Stopped') {
+            Stop-Service $name -Force
+            try { $svc.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(20)) }
+            catch { Write-Log (Tr 'svc.stopTimeout' @($name)) 'WARN' }
+            Write-Log (Tr 'svc.stopped' @($name))
+        } else { Write-Log (Tr 'svc.alreadyStopped' @($name)) }
+    }
 
     Start-Sleep -Seconds 2
     Get-Process -Name 'lunabridge-service' -ErrorAction SilentlyContinue | ForEach-Object {
@@ -419,6 +443,15 @@ function Copy-Payload {
         Copy-Item $verSrc (Join-Path $InstallDir 'VERSION') -Force
         Write-Log (Tr 'files.version' @((Get-Content $verSrc -First 1)))
     }
+
+    # Die Skripte mitkopieren, die "Apps & Features" und der Deinstallations-Knopf der Oberflaeche
+    # aufrufen. Der Download-Ordner ist schnell geloescht - dann liefe die Deinstallation ins Leere.
+    New-Item -ItemType Directory -Force -Path $InstallScriptDir | Out-Null
+    foreach ($name in @('Install-LunaBridge.ps1', 'Install.cmd', 'Uninstall.cmd', 'Diagnose.cmd', 'README-INSTALL.md')) {
+        $src = Join-Path $PSScriptRoot $name
+        if (Test-Path $src) { Copy-Item $src (Join-Path $InstallScriptDir $name) -Force }
+    }
+    Write-Log (Tr 'files.scripts' @($InstallScriptDir))
 }
 
 # --- 4) Registrieren ----------------------------------------------------------
@@ -545,10 +578,14 @@ function New-Shortcuts {
 }
 
 function Write-UninstallEntry {
-    $ps = Join-Path $PSScriptRoot 'Install-LunaBridge.ps1'
+    # Bevorzugt die Kopie in der Installation: der Ordner, aus dem installiert wurde, kann
+    # geloescht werden - dann liefe die Deinstallation ins Leere.
+    $ps = Join-Path $InstallScriptDir 'Install-LunaBridge.ps1'
+    if (-not (Test-Path $ps)) { $ps = Join-Path $PSScriptRoot 'Install-LunaBridge.ps1' }
     & reg.exe add $UninstallKey /ve /d 'LunaBridge' /f | Out-Null
     & reg.exe add $UninstallKey /v DisplayName /d 'LunaBridge (Insta360 Luna Ultra)' /f | Out-Null
     $ver = (Get-Content (Join-Path $PayloadRoot 'VERSION') -First 1 -ErrorAction SilentlyContinue)
+    if (-not $ver) { $ver = (Get-Content (Join-Path $InstallDir 'VERSION') -First 1 -ErrorAction SilentlyContinue) }
     & reg.exe add $UninstallKey /v DisplayVersion /d "$ver" /f | Out-Null
     & reg.exe add $UninstallKey /v Publisher /d 'LunaBridge-Projekt' /f | Out-Null
     & reg.exe add $UninstallKey /v InstallLocation /d $InstallDir /f | Out-Null
@@ -600,13 +637,14 @@ function Test-Installation {
 function Invoke-Uninstall {
     Write-Log (Tr 'uninst.header')
 
-    $svc = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
-    if ($svc) {
-        if ($svc.Status -ne 'Stopped') { Stop-Service $ServiceName -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2 }
-        Get-Process -Name 'lunabridge-service' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-        & sc.exe delete $ServiceName | Out-Null
-        Write-Log (Tr 'uninst.svcRemoved' @($ServiceName))
-    } else { Write-Log (Tr 'uninst.svcAbsent' @($ServiceName)) }
+    foreach ($name in @($ServiceName, $Service2Name)) {
+        $svc = Get-Service -Name $name -ErrorAction SilentlyContinue
+        if (-not $svc) { Write-Log (Tr 'uninst.svcAbsent' @($name)); continue }
+        if ($svc.Status -ne 'Stopped') { Stop-Service $name -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2 }
+        & sc.exe delete $name | Out-Null
+        Write-Log (Tr 'uninst.svcRemoved' @($name))
+    }
+    Get-Process -Name 'lunabridge-service' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 
     $ax = Join-Path $InstallDir $FilterAx
     if (Test-Path $ax) { Write-Log (Tr 'uninst.axUnreg' @((Invoke-Regsvr32 -Path $ax -Unregister))) }
@@ -614,6 +652,7 @@ function Invoke-Uninstall {
     if (Test-Path $ms) { Write-Log (Tr 'uninst.msUnreg' @((Invoke-Regsvr32 -Path $ms -Unregister))) }
 
     foreach ($key in @("HKLM:\SOFTWARE\Classes\CLSID\$MediaSourceClsid",
+                       "HKLM:\SOFTWARE\Classes\CLSID\$MediaSource2Clsid",
                        "HKLM:\SOFTWARE\Classes\CLSID\$FilterClsid",
                        "HKLM:\SOFTWARE\Classes\CLSID\$VcamCategoryClsid\Instance\$FilterClsid",
                        $UninstallKey)) {
@@ -625,7 +664,9 @@ function Invoke-Uninstall {
         if (Test-Path $lnk) { Remove-Item $lnk -Force; Write-Log (Tr 'uninst.keyRemoved' @($lnk)) }
     }
 
-    foreach ($dir in @($AppDir, $ClientDir)) {
+    # bin\ und install\ gehoeren mit dazu: das Deinstallations-Skript selbst liegt in install\,
+    # es laeuft weiter (PowerShell hat es schon gelesen), die Ordner sind danach leer.
+    foreach ($dir in @($AppDir, $ClientDir, $BinDir, $InstallScriptDir)) {
         if (Test-Path $dir) { Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue; Write-Log (Tr 'uninst.keyRemoved' @($dir)) }
     }
 
@@ -668,9 +709,29 @@ Remove-LegacyInstall
 Copy-Payload
 Register-Endpoints
 Register-Service
+
+# Kamera 2 lief vor dem Update: wieder starten, sonst waere das Update fuer den Anwender ein
+# Rueckschritt (der Dienst ist eigenstaendig, dieses Skript kennt nur seinen Namen).
+if ($script:SecondWasRunning) {
+    & sc.exe start $Service2Name | Out-Null
+    Start-Sleep -Seconds 3
+    Write-Log (Tr 'svc.secondRestarted' @($Service2Name))
+}
+
 New-Shortcuts
 Write-UninstallEntry
 
 $ok = Test-Installation
 Write-Log ($(if ($ok) { Tr 'done.ok' } else { Tr 'done.warn' }))
+
+# Nach einem Update die Oberflaeche wieder starten: der Aufrufer (die Oberflaeche selbst) hat sie
+# beendet, damit ihre EXE nicht gesperrt ist.
+if ($StartClient) {
+    $clientExe = Join-Path $ClientDir 'LunaBridge.Client.exe'
+    if (Test-Path $clientExe) {
+        Write-Log (Tr 'done.startClient' @($clientExe))
+        Start-Process -FilePath $clientExe -WorkingDirectory $ClientDir
+    } else { Write-Log (Tr 'done.startClientMissing' @($clientExe)) 'WARN' }
+}
+
 if (-not $ok) { exit 1 }

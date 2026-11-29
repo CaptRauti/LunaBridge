@@ -56,6 +56,13 @@ public sealed record LunaResponse(
     string? Detail = null);
 
 /// <summary>Snapshot of the service for the UI header - what is connected and what is streaming.</summary>
+/// <remarks>
+/// The session fields below the angle exist because a PC can run several LunaBridge services at
+/// once (one camera per adapter). The client then asks each service the same questions and has to
+/// show, per camera, which network that service is on - the camera address alone (192.168.42.1 for
+/// every camera) cannot tell them apart. All of them are optional: an older service simply leaves
+/// them null and the client falls back to its own settings.
+/// </remarks>
 public sealed record LunaStatus(
     bool Connected,
     int Width,
@@ -64,7 +71,19 @@ public sealed record LunaStatus(
     long Frames,
     int PendingReplies,
     string? Angle,
-    string? Note = null);
+    string? Note = null,
+    /// <summary>Adapter this service is pinned to (<c>--if-index</c>); null when it binds by address.</summary>
+    int? NetworkInterfaceIndex = null,
+    /// <summary>Adapter name as seen by the service ("WLAN 4"); resolved by the service itself.</summary>
+    string? AdapterName = null,
+    /// <summary>Camera address this service talks to (usually 192.168.42.1).</summary>
+    string? Host = null,
+    /// <summary>Control pipe of this service - the client's own key for "which camera is this?".</summary>
+    string? PipeName = null,
+    /// <summary>Virtual-camera name this service publishes ("LunaBridge 2").</summary>
+    string? VcamName = null,
+    /// <summary>Version of the running service binary (from VERSION next to the exe).</summary>
+    string? Version = null);
 
 /// <summary>JSON options shared by both ends; the format is newline-delimited JSON in UTF-8.</summary>
 public static class LunaControlJson

@@ -6,6 +6,7 @@ using LunaBridge.Core.Pairing;
 using LunaBridge.Core.Protocol;
 using LunaBridge.Core.Video;
 using LunaBridge.Core.Imaging;
+using LunaBridge.Core.Networking;
 
 // lunabridge-probe — talk to a real Luna Ultra over TCP 6666.
 //
@@ -37,6 +38,8 @@ int keepAliveSeconds = 10;
 string stepsFile = "steps.txt";
 string? logFile = null;
 string? liveBodyHex = null;   // --live-body: eigener cmd-1-Body (Auflösungs-/Audio-Tests)
+int? ifIndex = null;          // --if-index: Socket an diesen Adapter binden (Multi-Kamera)
+string? localAddress = null;  // --local-ip: Quelladresse binden (Alternative zu --if-index)
 
 for (int i = 0; i < args.Length; i++)
 {
@@ -65,6 +68,8 @@ for (int i = 0; i < args.Length; i++)
         case "--show-credentials": showCredentials = true; break;
         case "--log": logFile = args[++i]; break;
         case "--live-body": liveBodyHex = args[++i]; break;
+        case "--if-index": ifIndex = int.Parse(args[++i]); break;
+        case "--local-ip": localAddress = args[++i]; break;
     }
 }
 
@@ -113,8 +118,10 @@ if (oscOnly)
 }
 
 using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(seconds + 12));
-using var client = new TcpClient();
+using var client = new TcpClient(AddressFamily.InterNetwork);
 client.NoDelay = true;
+var pin = SocketPinning.Apply(client.Client, ifIndex, localAddress);
+if (pin is not null) Console.WriteLine($"socket pinned: {pin}");
 
 try
 {
@@ -131,7 +138,8 @@ catch (Exception ex)
     return;
 }
 
-Console.WriteLine("CONNECTED.");
+Console.WriteLine($"CONNECTED.  local endpoint = {client.Client.LocalEndPoint}" +
+                  (pin is null ? "" : $"   (pin: {pin})"));
 
 await using var stream = client.GetStream();
 var parser = new Ucd2StreamParser();

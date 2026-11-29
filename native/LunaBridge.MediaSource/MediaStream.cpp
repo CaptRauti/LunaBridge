@@ -8,11 +8,19 @@
 #include "MediaStream.h"
 #include "MediaSource.h"
 
-HRESULT MediaStream::Initialize(IMFMediaSource* source, int index)
+HRESULT MediaStream::Initialize(IMFMediaSource* source, int index, const wchar_t* ringBaseName)
 {
 	RETURN_HR_IF_NULL(E_POINTER, source);
 	_source = source;
 	_index = index;
+
+	// Welchen Shared-Memory-Ring liest dieser Stream? Der Name kommt vom
+	// Quell-CLSID (siehe dllmain.cpp), damit zwei Kameras getrennte Ringe lesen.
+	if (ringBaseName != nullptr && *ringBaseName != L'\0')
+	{
+		_generator.Ring().SetRingBaseName(ringBaseName);
+	}
+	VcamLog("MediaStream[%d]: Ring '%S'", index, _generator.Ring().RingBaseName().c_str());
 
 	RETURN_IF_FAILED(SetGUID(MF_DEVICESTREAM_STREAM_CATEGORY, PINNAME_VIDEO_CAPTURE));
 	RETURN_IF_FAILED(SetUINT32(MF_DEVICESTREAM_STREAM_ID, index));

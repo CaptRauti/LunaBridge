@@ -72,6 +72,10 @@ public:
 	HRESULT EnsureRenderTarget(UINT width, UINT height);
 	HRESULT Generate(IMFSample* sample, REFGUID format, IMFSample** outSample);
 
+	// Zugriff auf den Ringleser, damit der Aufrufer den Ringnamen pro Instanz
+	// setzen kann (zwei Quell-CLSIDs => zwei Ringe, siehe dllmain.cpp: kSources[]).
+	RingFrameSource& Ring() { return _ring; }
+
 	// Diagnose: wie viele Frames kamen aus dem Ring bzw. aus dem Testmuster?
 	unsigned long long RingFramesSeen() const { return _ringFrames; }
 	unsigned long long PatternFramesSeen() const { return _patternFrames; }

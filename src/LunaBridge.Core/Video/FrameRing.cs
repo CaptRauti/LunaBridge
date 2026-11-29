@@ -157,6 +157,22 @@ public sealed class FrameRing : IDisposable
             try
             {
                 creatorHandle = PrecreateWithOpenDacl(candidate, size);
+
+                // Ein unprivilegierter Prozess (Konsole bzw. GUI-Start ohne --service) darf kein
+                // Objekt im globalen Namensraum anlegen; CreateFileMappingW meldet dann Fehler statt
+                // des Objekts (Handle 0). NICHT trotzdem CreateOrOpen darauf rufen: existiert das
+                // Objekt noch nicht, laeuft der Aufruf in eine InvalidOperationException
+                // ("Cannot create file mapping.") - gemessen erst nach 82 s (29.11.2026, normaler
+                // Benutzerprozess; der sitzungslokale Kandidat danach in 0 ms). Vorher billig
+                // pruefen - ist das Objekt wirklich da (vom Dienst angelegt), gilt die bereits
+                // gesetzte DACL und CreateOrOpen ist sofort erfolgreich.
+                if (creatorHandle == IntPtr.Zero &&
+                    candidate.StartsWith(GlobalPrefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    try { using var present = MemoryMappedFile.OpenExisting(candidate); }
+                    catch { continue; } // hier nicht anlegbar -> sitzungslokalen Namen versuchen
+                }
+
                 var mmf = MemoryMappedFile.CreateOrOpen(candidate, size);
                 var acc = mmf.CreateViewAccessor(0, size);
                 var ring = new FrameRing(candidate, mmf, acc, true, width, height, stride, slots, creatorHandle);

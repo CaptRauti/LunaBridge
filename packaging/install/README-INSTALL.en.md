@@ -60,6 +60,24 @@ All messages follow the Windows display language. Force it with
 powershell -ExecutionPolicy Bypass -File Install-LunaBridge.ps1 -DryRun -Language en
 ```
 
+### Second camera (optional)
+
+Every camera needs **its own Wi-Fi adapter** — Windows cannot be in your home/office network
+and the camera network on the same adapter at the same time. Whoever pairs the camera over the
+PC's only Wi-Fi adapter loses that adapter's internet.
+
+1. Join the second Wi-Fi adapter to the second camera's network (`Luna Ultra … OSC`).
+2. Run **`Zweite-Kamera.cmd`** from this folder (one UAC prompt). It asks for the adapter index
+   — Enter takes 46. The client shows the index in the **Wi-Fi adapter** row, or run
+   `netsh interface ipv4 show interfaces`.
+3. Camera 2 shows up as **`LunaBridge 2 Virtual Camera`** (DirectShow) resp. `LunaBridge 2
+   (Windows virtuelle Kamera)` (Media Foundation). Pick the camera at the top of the client —
+   the **Wi-Fi adapter** row then shows *that* camera's network (`WLAN 4 (ifIndex 46)`).
+
+Also in the client: **Export logs (ZIP)** for support cases (log, settings, status of both
+cameras, adapter/network facts, service logs), **Check for updates at startup** with *Check
+now*, and **Uninstall** for the service and the virtual camera.
+
 ## 3. Connecting the camera
 
 1. Switch the camera on (its OSC Wi-Fi only starts then).

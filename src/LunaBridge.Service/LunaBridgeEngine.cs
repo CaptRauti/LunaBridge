@@ -1,6 +1,8 @@
 using LunaBridge.Core.Ipc;
 using LunaBridge.Core.Link;
+using LunaBridge.Core.Networking;
 using LunaBridge.Core.Protocol;
+using LunaBridge.Core.Update;
 using LunaBridge.Core.Video;
 
 namespace LunaBridge.Service;
@@ -26,11 +28,14 @@ internal static class LunaBridgeEngine
         string startSeq = "";
         int stepMs = 400;
         int keepAliveMs = 10000;
+        int? ifIndex = null;          // Socket an diesen Adapter binden (Multi-Kamera)
+        string? localAddress = null;  // Quelladresse binden (Alternative zu --if-index)
         bool vcamOn = true;
         string vcamName = VirtualCameraHost.DefaultFriendlyName;
         string vcamClsid = VirtualCameraHost.DefaultSourceClsid;
         int vcamLifetime = 0;   // 0 = Session (stirbt mit diesem Prozess), 1 = System
         int vcamAccess = 1;     // 0 = CurrentUser, 1 = AllUsers (braucht Admin - der Dienst hat es)
+        string controlPipe = LunaControlCommands.DefaultPipeName;  // pro Instanz eigener Kanal (Mehr-Kamera)
 
         for (int i = 0; i < args.Length; i++)
         {
@@ -46,10 +51,13 @@ internal static class LunaBridgeEngine
                 case "--no-stall-wake": stallWake = false; break;
                 case "--no-stall": stallOn = false; break;
                 case "--no-control": controlOn = false; break;
+                case "--control-pipe": controlPipe = args[++i]; break;
                 case "--inject": injectPath = args[++i]; break;
                 case "--start-seq": startSeq = args[++i]; break;
                 case "--step-ms": stepMs = int.Parse(args[++i]); break;
                 case "--keepalive-ms": keepAliveMs = int.Parse(args[++i]); break;
+                case "--if-index": ifIndex = int.Parse(args[++i]); break;
+                case "--local-ip": localAddress = args[++i]; break;
                 case "--no-vcam": vcamOn = false; break;
                 case "--vcam-name": vcamName = args[++i]; break;
                 case "--vcam-clsid": vcamClsid = args[++i]; break;
@@ -101,6 +109,8 @@ internal static class LunaBridgeEngine
         await using var link = new CameraLink(new CameraLinkOptions
         {
             Host = ip,
+            NetworkInterfaceIndex = ifIndex,
+            LocalAddress = localAddress,
             StartSequence = startCodes,
             StartStepDelayMs = stepMs,
             KeepAliveInterval = TimeSpan.FromMilliseconds(keepAliveMs),
@@ -255,8 +265,17 @@ internal static class LunaBridgeEngine
                 Angle: null,
                 // No prose from here: the client owns the wording of its status line (the ring
                 // geometry above already carries everything the UI shows).
-                Note: null));
-            var server = new LunaControlServer(LunaControlCommands.DefaultPipeName, handler.HandleAsync);
+                Note: null,
+                // Which session is this? Two services answer the same question and differ only by their
+                // adapter (both cameras are 192.168.42.1), so the client needs these facts to label the
+                // selected camera with the network it is really on instead of its own settings.
+                NetworkInterfaceIndex: ifIndex,
+                AdapterName: ifIndex is { } idx ? NetworkAdapterService.NameOfIndex(idx) : null,
+                Host: ip,
+                PipeName: controlPipe,
+                VcamName: vcamOn ? vcamName : null,
+                Version: LunaVersion.Current));
+            var server = new LunaControlServer(controlPipe, handler.HandleAsync);
             Console.WriteLine($"[ctl ] control pipe '{server.PipeName}' bereit " +
                               "(status, set-angle, get-angle, back-center, wake-head, acquire-live, " +
                               "release-preview, restart-live, stop-live, inject)");

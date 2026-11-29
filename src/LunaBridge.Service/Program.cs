@@ -14,9 +14,17 @@ using LunaBridge.Service;
 //
 //   lunabridge-service [--ip 192.168.42.1] [--width 1280] [--height 720]
 //                      [--ring LunaBridgeFrames] [--seconds 0] [--no-rewake]
-//                      [--no-stall-wake] [--inject <control-file>] [--no-control]
-//                      [--start-seq 39,226,1] [--step-ms 400] [--keepalive-ms 10000]
+//                      [--no-stall-wake] [--no-stall] [--inject <control-file>]
+//                      [--no-control] [--control-pipe lunabridge-control]
+//                      [--start-seq 39,1] [--step-ms 400] [--keepalive-ms 10000]
 //                      [--ffmpeg <path>] [--service] [--log <file>]
+//
+// Mehr-Kamera: ein Prozess je Kamera, jeder mit eigenem Ring und eigenem Steuerkanal.
+// Die Kamera steckt an GENAU EINEM Adapter; ohne --if-index waere unbestimmt, welche
+// gemeint ist (alle Kameras sind 192.168.42.1).
+//                      [--if-index <n>] [--local-ip 192.168.42.x]
+//                      [--vcam-name "LunaBridge (Luna A)"] [--vcam-clsid {GUID}]
+//                      [--no-vcam] [--vcam-lifetime session|system] [--vcam-access user|all]
 //
 // Ohne --service laeuft die EXE als Konsolenprozess (wie bisher, GUI-kompatibel).
 // MIT --service uebernimmt der Dienst-Wirt (install-service.bat registriert sie).

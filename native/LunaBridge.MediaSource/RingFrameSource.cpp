@@ -3,7 +3,6 @@
 #include "VcamLog.h"
 
 // --- Ring-Layout (Spiegel von FrameRing.cs) -------------------------------
-static const wchar_t* kRingNames[] = { L"Global\\LunaBridgeFrames", L"LunaBridgeFrames" };
 static const int kHeaderRegion = 4096;
 static const int kRingMagic = 0x3142524C; // 'LBR1'
 
@@ -28,7 +27,8 @@ RingFrameSource::RingFrameSource() :
 	_hMap(nullptr),
 	_base(nullptr),
 	_viewSize(0),
-	_frames(0)
+	_frames(0),
+	_baseName(LB_DEFAULT_RING_BASE)
 {
 }
 
@@ -55,14 +55,16 @@ void RingFrameSource::Close()
 bool RingFrameSource::Open(unsigned long timeoutMs)
 {
 	const DWORD start = GetTickCount();
+	// Namensraum-Praefix je Durchlauf: der Ring wird von einem Dienst in Global\
+	// erzeugt; von Hand gestartet liegt er nur in der Sitzung des Erzeugers.
+	// Der Basisname ist pro Instanz einstellbar (zwei Kameras => zwei Ringe).
+	const std::wstring names[] = { L"Global\\" + _baseName, _baseName };
 	for (;;)
 	{
-		// Beide Namensraeume: der Ring wird von einem Dienst in Global\ erzeugt;
-		// von Hand gestartet liegt er nur in der Sitzung des Erzeugers.
-		for (int i = 0; i < _countof(kRingNames); i++)
+		for (int i = 0; i < _countof(names); i++)
 		{
 			Close();
-			HANDLE h = OpenFileMappingW(FILE_MAP_READ, FALSE, kRingNames[i]);
+			HANDLE h = OpenFileMappingW(FILE_MAP_READ, FALSE, names[i].c_str());
 			if (!h)
 			{
 				static bool loggedOpenFail = false;
@@ -71,7 +73,7 @@ bool RingFrameSource::Open(unsigned long timeoutMs)
 					loggedOpenFail = true;
 					VcamLog("RingFrameSource: OpenFileMapping('%S') fehlgeschlagen, GetLastError=%lu "
 						"(2 = anderer Namensraum, 5 = DACL)",
-						kRingNames[i], GetLastError());
+						names[i].c_str(), GetLastError());
 				}
 				continue;
 			}
@@ -103,7 +105,7 @@ bool RingFrameSource::Open(unsigned long timeoutMs)
 				{
 					loggedForeign = true;
 					VcamLog("RingFrameSource: Mapping '%S' existiert, hat aber Magic 0x%08X statt 0x%08X",
-						kRingNames[i], (unsigned)probeMagic, (unsigned)kRingMagic);
+						names[i].c_str(), (unsigned)probeMagic, (unsigned)kRingMagic);
 				}
 				CloseHandle(h); // existiert, ist aber nicht unser Ring
 				continue;
@@ -119,7 +121,7 @@ bool RingFrameSource::Open(unsigned long timeoutMs)
 			}
 			_viewSize = need;
 			VcamLog("RingFrameSource: Ring geoeffnet (Name '%S', %dx%d, stride=%d, %d Slots, %llu Bytes)",
-				kRingNames[i], probeWidth, probeHeight, probeStride, probeSlots, (unsigned long long)need);
+				names[i].c_str(), probeWidth, probeHeight, probeStride, probeSlots, (unsigned long long)need);
 			return true;
 		}
 

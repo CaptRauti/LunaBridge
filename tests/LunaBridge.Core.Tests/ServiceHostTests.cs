@@ -21,6 +21,11 @@ public class ServiceHostTests
         if (exe is null) return; // solution not built in this working copy - nothing to host
 
         string ring = $"LunaBridgeTestRing{Guid.NewGuid():N}";
+        // Eigener Steuerkanal: der Standardname gehoert dem Dienst, der auf dieser Maschine
+        // laeuft. Ohne eigenen Namen verbindet sich der Test mit dem echten Dienst und liest
+        // dessen Status - der Test prueft dann das Falsche (und faellt um, sobald eine Kamera
+        // verbunden ist).
+        string pipe = $"lb-test-{Guid.NewGuid():N}";
         var startInfo = new ProcessStartInfo(exe)
         {
             UseShellExecute = false,
@@ -34,6 +39,7 @@ public class ServiceHostTests
                  {
                      "--ip", "127.0.0.1",
                      "--ring", ring,
+                     "--control-pipe", pipe,
                      "--seconds", "25",
                      "--no-rewake",
                      "--no-stall",
@@ -53,7 +59,7 @@ public class ServiceHostTests
 
         try
         {
-            await using var client = new LunaControlClient();
+            await using var client = new LunaControlClient(pipe);
             bool connected = false;
             var deadline = Stopwatch.StartNew();
             while (!connected && deadline.Elapsed < TimeSpan.FromSeconds(15))
@@ -72,10 +78,14 @@ public class ServiceHostTests
             Assert.NotNull(reply.Status);
             Assert.False(reply.Status!.Connected);   // no camera was reachable on 127.0.0.1
             // geometry comes from the ring the service created, so it is known before the camera
-            // reports anything; the note states that the camera has not been heard from yet
+            // reports anything
             Assert.Equal(1280, reply.Status.Width);
             Assert.Equal(720, reply.Status.Height);
-            Assert.NotNull(reply.Status.Note);
+            // Der Status nennt, WER antwortet: Adresse, eigener Steuerkanal und Kameraname. Genau
+            // daran unterscheidet der Client zwei Kameras (beide heissen 192.168.42.1).
+            Assert.Equal("127.0.0.1", reply.Status.Host);
+            Assert.Equal(pipe, reply.Status.PipeName);
+            Assert.False(string.IsNullOrWhiteSpace(reply.Status.VcamName));
         }
         finally
         {

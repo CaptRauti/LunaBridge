@@ -93,7 +93,8 @@
     <sys:String x:Key="Val_AtFps"> @ {0} fps</sys:String>
     <sys:String x:Key="Val_FramesWritten"> · {0} Frames geschrieben</sys:String>
     <sys:String x:Key="Val_PendingReplies"> · {0} offene Befehle</sys:String>
-    <sys:String x:Key="Val_AngleMissing">(nicht im Status — ueber „Winkel lesen“ abfragen)</sys:String>
+    <sys:String x:Key="Val_AngleMissing">(nicht im Status — mit „Winkel lesen“ abfragen)</sys:String>
+    <sys:String x:Key="Val_AnglesRead">roll {0:0.0}° · pitch {1:0.0}° · yaw {2:0.0}°</sys:String>
 
     <!-- Antwortzeilen. {0} ist der Aktionsname aus den Act_*-Schluesseln oben. -->
     <sys:String x:Key="Rep_Ok">{0}: ok</sys:String>
@@ -155,5 +156,63 @@
     <sys:String x:Key="Set_LogPairCancelled">Kopplung abgebrochen.</sys:String>
     <sys:String x:Key="Set_LogError">Fehler: {0}</sys:String>
     <sys:String x:Key="Set_LogPassword">WLAN-Passwort der Kamera uebernommen (wird nicht protokolliert).</sys:String>
+
+    <!-- Mehrere Kameras: Auswahl und Sammelzeile im Hauptfenster -->
+    <sys:String x:Key="Lb_ActiveCamera">Kamera steuern:</sys:String>
+    <sys:String x:Key="Lb_AllCameras">Kameras:</sys:String>
+    <sys:String x:Key="Cam_Line">{0} — {1}×{2}{3} · {4} Frames</sys:String>
+    <sys:String x:Key="Cam_AtFps"> @ {0} fps</sys:String>
+    <sys:String x:Key="Cam_NoImage"> (kein Bild)</sys:String>
+    <sys:String x:Key="Cam_NoChannel">{0} — kein Steuerkanal</sys:String>
+    <sys:String x:Key="Log_CamerasKnown">Steuerbare Kameras: {0}</sys:String>
+    <sys:String x:Key="Log_CameraSwitched">Steuere jetzt {0} (Kanal '{1}').</sys:String>
+    <sys:String x:Key="Log_ControlGoneOne">Steuerkanal von {0} ist weg — Dienst beendet?</sys:String>
+    <sys:String x:Key="Log_AutoRequestCamera">Bild von {0} wird automatisch angefordert …</sys:String>
+    <sys:String x:Key="Log_PipeConnectedOne">Steuerkanal von {0} verbunden.</sys:String>
+
+    <!-- Hauptfenster: Log-Export, Live-Regler, Update, Deinstallation -->
+    <sys:String x:Key="Btn_ExportLogs">Logs exportieren (ZIP)…</sys:String>
+    <sys:String x:Key="Tip_ExportLogs">Sammelt GUI-Protokoll, Einstellungen, Kamera-Status und Dienst-Logs in eine ZIP-Datei.</sys:String>
+    <sys:String x:Key="Dlg_ZipFilter">ZIP-Archiv (*.zip)|*.zip|Alle Dateien (*.*)|*.*</sys:String>
+    <sys:String x:Key="Log_LogsExported">Logs exportiert: {0} ({1} Dateien)</sys:String>
+    <sys:String x:Key="Log_LogsExportFailed">Logs exportieren fehlgeschlagen: {0}</sys:String>
+    <sys:String x:Key="Msg_LogsExportFailed">Die Logs konnten nicht geschrieben werden: {0}</sys:String>
+    <sys:String x:Key="Chk_LiveDrag">Kopf live bewegen, während der Regler gehalten wird</sys:String>
+    <sys:String x:Key="Log_LiveDrag">Live-Bewegung beim Ziehen: {0}</sys:String>
+    <sys:String x:Key="Val_On">an</sys:String>
+    <sys:String x:Key="Val_Off">aus</sys:String>
+    <sys:String x:Key="Val_AdapterUnknown">nicht gemeldet</sys:String>
+    <sys:String x:Key="Txt_Version">Version</sys:String>
+
+    <!-- Hauptfenster: Auto-Update -->
+    <sys:String x:Key="Chk_AutoUpdate">Beim Start nach Updates suchen</sys:String>
+    <sys:String x:Key="Btn_CheckUpdate">Jetzt prüfen</sys:String>
+    <sys:String x:Key="Tip_CheckUpdate">Sucht die neueste Fassung auf GitHub und installiert sie auf Wunsch.</sys:String>
+    <sys:String x:Key="Log_UpdateChecking">Suche nach Updates …</sys:String>
+    <sys:String x:Key="Log_UpdateUpToDate">Kein Update: {0} ist die neueste Fassung.</sys:String>
+    <sys:String x:Key="Msg_UpdateUpToDate">LunaBridge {0} ist die neueste Fassung.</sys:String>
+    <sys:String x:Key="Log_UpdateFound">Update verfügbar: {0} (installiert: {1})</sys:String>
+    <sys:String x:Key="Log_UpdateSkipped">Update {0} übersprungen.</sys:String>
+    <sys:String x:Key="Msg_UpdateAvailable">Version {0} ist verfügbar (installiert: {1}). Jetzt herunterladen und installieren? LunaBridge wird dafür kurz beendet und startet danach neu.</sys:String>
+    <sys:String x:Key="Log_UpdateDownloading">Lade {0} herunter …</sys:String>
+    <sys:String x:Key="Log_UpdateProgress">Download: {0} %</sys:String>
+    <sys:String x:Key="Log_UpdateChecksumOk">Prüfsumme des Archivs stimmt.</sys:String>
+    <sys:String x:Key="Log_UpdateChecksumFailed">Prüfsumme fehlt oder stimmt nicht — es wird nichts installiert.</sys:String>
+    <sys:String x:Key="Msg_UpdateChecksumFailed">Die Prüfsumme des Archivs fehlt oder stimmt nicht. Aus Sicherheitsgründen wird nichts installiert.</sys:String>
+    <sys:String x:Key="Log_UpdateUnpack">Update {0} wird entpackt …</sys:String>
+    <sys:String x:Key="Log_UpdateNoInstaller">Das Archiv enthält keinen Installer.</sys:String>
+    <sys:String x:Key="Msg_UpdateNoInstaller">Das heruntergeladene Archiv enthält keinen Installer. Bitte die neue Fassung von der GitHub-Seite laden.</sys:String>
+    <sys:String x:Key="Log_UpdateUacDeclined">Ohne Administratorrechte wird nicht installiert.</sys:String>
+    <sys:String x:Key="Msg_UpdateUacDeclined">Ohne Zustimmung zur Administratorabfrage kann LunaBridge nicht aktualisiert werden.</sys:String>
+    <sys:String x:Key="Log_UpdateClosing">Update {0} bereit — LunaBridge wird beendet und installiert jetzt.</sys:String>
+    <sys:String x:Key="Log_UpdateFailed">Update-Prüfung fehlgeschlagen: {0}</sys:String>
+    <sys:String x:Key="Msg_UpdateFailed">Die Update-Prüfung ist fehlgeschlagen: {0}</sys:String>
+
+    <!-- Hauptfenster: Deinstallation -->
+    <sys:String x:Key="Btn_Uninstall">Deinstallieren…</sys:String>
+    <sys:String x:Key="Tip_Uninstall">Entfernt Dienst und virtuelle Kamera. Die Einstellungen in ProgramData bleiben erhalten.</sys:String>
+    <sys:String x:Key="Msg_UninstallNotInstalled">Diese Fassung ist nicht installiert (Entwicklerbuild) — es gibt nichts zu deinstallieren.</sys:String>
+    <sys:String x:Key="Msg_UninstallConfirm">LunaBridge wird deinstalliert: Dienst und virtuelle Kamera werden entfernt, die Einstellungen in ProgramData bleiben erhalten. Fortfahren?</sys:String>
+    <sys:String x:Key="Log_UninstallStarted">Deinstallation gestartet — LunaBridge wird beendet.</sys:String>
 
 </ResourceDictionary>

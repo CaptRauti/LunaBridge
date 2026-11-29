@@ -40,14 +40,17 @@ public:
 	STDMETHOD_(NTSTATUS, KsEvent)(PKSEVENT Event, ULONG EventLength, LPVOID EventData, ULONG DataLength, ULONG* BytesReturned);
 
 public:
-	MediaSource() :
+	// ringBaseName: welchen Shared-Memory-Ring diese Quelle liest. Kommt vom
+	// Quell-CLSID (dllmain.cpp: kSources[]), damit zwei Kameras getrennte Ringe lesen.
+	explicit MediaSource(const wchar_t* ringBaseName = L"LunaBridgeFrames") :
+		_ringBaseName(ringBaseName != nullptr && *ringBaseName != L'\0' ? ringBaseName : L"LunaBridgeFrames"),
 		_streams(_numStreams)
 	{
 		SetBaseAttributesTraceName(L"MediaSourceAtts");
 		for (auto i = 0; i < _numStreams; i++)
 		{
 			auto stream = winrt::make_self<MediaStream>();
-			stream->Initialize(this, i);
+			stream->Initialize(this, i, _ringBaseName.c_str());
 			_streams[i].attach(stream.detach()); // this is needed because of wil+winrt mumbo-jumbo, as "_streams[i] = stream.detach()" just cause one extra AddRef
 		}
 	}
@@ -80,6 +83,7 @@ private:
 private:
 	const int _numStreams = 1;  // 1 stream for now
 	winrt::slim_mutex _lock;
+	std::wstring _ringBaseName;  // wird vor _streams initialisiert (Reihenfolge s. ctor)
 	winrt::com_array<wil::com_ptr_nothrow<MediaStream>> _streams;
 	wil::com_ptr_nothrow<IMFMediaEventQueue> _queue;
 	wil::com_ptr_nothrow<IMFPresentationDescriptor> _descriptor;

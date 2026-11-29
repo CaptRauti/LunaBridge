@@ -93,6 +93,7 @@
     <sys:String x:Key="Val_FramesWritten"> · {0} frames written</sys:String>
     <sys:String x:Key="Val_PendingReplies"> · {0} pending commands</sys:String>
     <sys:String x:Key="Val_AngleMissing">(not in status — query with “Read angles”)</sys:String>
+    <sys:String x:Key="Val_AnglesRead">roll {0:0.0}° · pitch {1:0.0}° · yaw {2:0.0}°</sys:String>
 
     <!-- Reply lines. {0} is the action name from the Act_* keys above. -->
     <sys:String x:Key="Rep_Ok">{0}: ok</sys:String>
@@ -154,6 +155,64 @@
     <sys:String x:Key="Set_LogPairCancelled">Pairing cancelled.</sys:String>
     <sys:String x:Key="Set_LogError">Error: {0}</sys:String>
     <sys:String x:Key="Set_LogPassword">Camera Wi-Fi password captured (it is not logged).</sys:String>
+
+    <!-- Several cameras: picker and overview line in the main window -->
+    <sys:String x:Key="Lb_ActiveCamera">Manage camera:</sys:String>
+    <sys:String x:Key="Lb_AllCameras">Cameras:</sys:String>
+    <sys:String x:Key="Cam_Line">{0} — {1}×{2}{3} · {4} frames</sys:String>
+    <sys:String x:Key="Cam_AtFps"> @ {0} fps</sys:String>
+    <sys:String x:Key="Cam_NoImage"> (no image)</sys:String>
+    <sys:String x:Key="Cam_NoChannel">{0} — no control channel</sys:String>
+    <sys:String x:Key="Log_CamerasKnown">Controllable cameras: {0}</sys:String>
+    <sys:String x:Key="Log_CameraSwitched">Now steering {0} (channel '{1}').</sys:String>
+    <sys:String x:Key="Log_ControlGoneOne">Control channel of {0} is gone — service stopped?</sys:String>
+    <sys:String x:Key="Log_AutoRequestCamera">Requesting image from {0} automatically …</sys:String>
+    <sys:String x:Key="Log_PipeConnectedOne">Control channel of {0} connected.</sys:String>
+
+    <!-- Main window: log export, live slider, update, uninstall -->
+    <sys:String x:Key="Btn_ExportLogs">Export logs (ZIP)…</sys:String>
+    <sys:String x:Key="Tip_ExportLogs">Collects the GUI log, settings, camera status and service logs into one ZIP file.</sys:String>
+    <sys:String x:Key="Dlg_ZipFilter">ZIP archive (*.zip)|*.zip|All files (*.*)|*.*</sys:String>
+    <sys:String x:Key="Log_LogsExported">Logs exported: {0} ({1} files)</sys:String>
+    <sys:String x:Key="Log_LogsExportFailed">Exporting logs failed: {0}</sys:String>
+    <sys:String x:Key="Msg_LogsExportFailed">The logs could not be written: {0}</sys:String>
+    <sys:String x:Key="Chk_LiveDrag">Move the head live while the slider is held</sys:String>
+    <sys:String x:Key="Log_LiveDrag">Live movement while dragging: {0}</sys:String>
+    <sys:String x:Key="Val_On">on</sys:String>
+    <sys:String x:Key="Val_Off">off</sys:String>
+    <sys:String x:Key="Val_AdapterUnknown">not reported</sys:String>
+    <sys:String x:Key="Txt_Version">Version</sys:String>
+
+    <!-- Main window: automatic update -->
+    <sys:String x:Key="Chk_AutoUpdate">Check for updates at startup</sys:String>
+    <sys:String x:Key="Btn_CheckUpdate">Check now</sys:String>
+    <sys:String x:Key="Tip_CheckUpdate">Looks for the newest release on GitHub and installs it on request.</sys:String>
+    <sys:String x:Key="Log_UpdateChecking">Looking for updates …</sys:String>
+    <sys:String x:Key="Log_UpdateUpToDate">No update: {0} is the newest release.</sys:String>
+    <sys:String x:Key="Msg_UpdateUpToDate">LunaBridge {0} is the newest release.</sys:String>
+    <sys:String x:Key="Log_UpdateFound">Update available: {0} (installed: {1})</sys:String>
+    <sys:String x:Key="Log_UpdateSkipped">Update {0} skipped.</sys:String>
+    <sys:String x:Key="Msg_UpdateAvailable">Version {0} is available (installed: {1}). Download and install now? LunaBridge closes briefly and starts again afterwards.</sys:String>
+    <sys:String x:Key="Log_UpdateDownloading">Downloading {0} …</sys:String>
+    <sys:String x:Key="Log_UpdateProgress">Download: {0} %</sys:String>
+    <sys:String x:Key="Log_UpdateChecksumOk">Archive checksum matches.</sys:String>
+    <sys:String x:Key="Log_UpdateChecksumFailed">Checksum missing or wrong — nothing is installed.</sys:String>
+    <sys:String x:Key="Msg_UpdateChecksumFailed">The archive checksum is missing or does not match. Nothing is installed for safety.</sys:String>
+    <sys:String x:Key="Log_UpdateUnpack">Unpacking update {0} …</sys:String>
+    <sys:String x:Key="Log_UpdateNoInstaller">The archive contains no installer.</sys:String>
+    <sys:String x:Key="Msg_UpdateNoInstaller">The downloaded archive contains no installer. Please get the new release from the GitHub page.</sys:String>
+    <sys:String x:Key="Log_UpdateUacDeclined">Without administrator rights nothing is installed.</sys:String>
+    <sys:String x:Key="Msg_UpdateUacDeclined">LunaBridge cannot be updated without approving the administrator prompt.</sys:String>
+    <sys:String x:Key="Log_UpdateClosing">Update {0} is ready — LunaBridge is closing and installing now.</sys:String>
+    <sys:String x:Key="Log_UpdateFailed">Update check failed: {0}</sys:String>
+    <sys:String x:Key="Msg_UpdateFailed">The update check failed: {0}</sys:String>
+
+    <!-- Main window: uninstall -->
+    <sys:String x:Key="Btn_Uninstall">Uninstall…</sys:String>
+    <sys:String x:Key="Tip_Uninstall">Removes the service and the virtual camera. Settings in ProgramData are kept.</sys:String>
+    <sys:String x:Key="Msg_UninstallNotInstalled">This build is not installed (developer build) — there is nothing to uninstall.</sys:String>
+    <sys:String x:Key="Msg_UninstallConfirm">LunaBridge will be uninstalled: the service and the virtual camera are removed, the settings in ProgramData are kept. Continue?</sys:String>
+    <sys:String x:Key="Log_UninstallStarted">Uninstall started — LunaBridge is closing.</sys:String>
 
     <!--
       Checklist for a new language:

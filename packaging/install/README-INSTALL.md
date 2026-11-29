@@ -53,6 +53,24 @@ Andere Kamera-IP als `192.168.42.1`? Dann in der Eingabeaufforderung:
 powershell -ExecutionPolicy Bypass -File Install-LunaBridge.ps1 -Ip 192.168.42.2
 ```
 
+### Zweite Kamera (optional)
+
+Jede Kamera braucht ihren **eigenen WLAN-Adapter** — Windows kann auf einem Adapter nicht
+gleichzeitig im Heim-/Büro-Netz und im Kamera-Netz sein. Wer den einzigen WLAN-Adapter des PCs
+zum Koppeln benutzt, verliert darüber das Internet.
+
+1. Zweiten WLAN-Adapter mit dem WLAN der zweiten Kamera verbinden (`Luna Ultra … OSC`).
+2. **`Zweite-Kamera.cmd`** aus diesem Ordner starten (eine UAC-Abfrage). Sie fragt nach dem
+   Adapter-Index — Enter nimmt 46. Den Index zeigt der LunaBridge-Client in der Zeile
+   **WLAN-Adapter** oder `netsh interface ipv4 show interfaces`.
+3. Kamera 2 erscheint als **`LunaBridge 2 Virtual Camera`** (DirectShow) bzw. `LunaBridge 2
+   (Windows virtuelle Kamera)` (Media Foundation). Im Client oben die Kamera wählen — die
+   Zeile **WLAN-Adapter** zeigt dann das Netz *dieser* Kamera (`WLAN 4 (ifIndex 46)`).
+
+Im Client außerdem: **Logs exportieren (ZIP)** für Supportfälle (Protokoll, Einstellungen,
+Status beider Kameras, Adapter-/Netzangaben, Dienst-Logs), **Beim Start nach Updates suchen**
+mit *Jetzt prüfen* und **Deinstallieren** für Dienst und virtuelle Kamera.
+
 ## 3. Kamera verbinden
 
 1. Kamera einschalten (das OSC-WLAN sendet erst dann).

@@ -42,6 +42,20 @@ public sealed class LunaBridgeSettings
     public bool ConnectOnStartup { get; set; }
 
     /// <summary>
+    /// Gimbal sliders: send while the mouse button is held (true) or only when it is released (false).
+    /// Both were in use — holding moves the head live and feels direct, releasing is calmer for fine
+    /// framing. Remembered per user, default false (release), because that is what the shipped builds
+    /// do today.
+    /// </summary>
+    public bool LiveSliderWhileDragging { get; set; }
+
+    /// <summary>Ask GitHub for a newer release once at startup (silent when nothing new).</summary>
+    public bool CheckForUpdatesOnStartup { get; set; } = true;
+
+    /// <summary>Version the user chose to skip — not offered again ("nicht mehr fragen").</summary>
+    public string? SkippedUpdateVersion { get; set; }
+
+    /// <summary>
     /// Sprache der GUI als ISO-Kuerzel ("en", "de"). Vorgabe ist Englisch: eine frische
     /// Installation (noch keine settings.json) startet damit englisch. Die Einstellungen
     /// schreiben den Wert, wirksam wird er beim naechsten Start der GUI.

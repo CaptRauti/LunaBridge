@@ -11,7 +11,8 @@
   LunaBridge-<Version>-win-x64-<HHmmss>.zip aus, statt abzubrechen.
 
   Inhalt des ZIPs:
-    Install.cmd, Uninstall.cmd, Diagnose.cmd, Install-LunaBridge.ps1,
+    Install.cmd, Uninstall.cmd, Diagnose.cmd, Zweite-Kamera.cmd, Install-LunaBridge.ps1,
+    install-lunabridge2.ps1 (zweite Kamera, eigener Dienst je WLAN-Adapter),
     README-INSTALL.md / README-INSTALL.en.md, THIRD-PARTY.md / THIRD-PARTY.en.md,
     VERSION
     payload\  app\  client\  bin\ffmpeg.exe  lunabridge_virtualcam.ax
@@ -153,8 +154,16 @@ Write-Host "  ffmpeg: $($candidates[0]) -> $($ffDst)"
 
 # Installer-Beigaben
 Copy-Item (Join-Path $PSScriptRoot 'install\*') $StagingRoot -Force
+# Zweite Kamera: eigener Dienst auf einem zweiten WLAN-Adapter. Das Skript gehoert ins Paket,
+# sonst koennte der Anwender die zweite Kamera nur aus dem Quellbaum heraus einrichten.
+Copy-Item (Join-Path $RepoRoot 'scripts\install-lunabridge2.ps1') $StagingRoot -Force
 Set-Content -Path (Join-Path $Payload 'VERSION') -Value $Version -Encoding ASCII
 Set-Content -Path (Join-Path $StagingRoot 'VERSION') -Value $Version -Encoding ASCII
+# Auch NEBEN die Programme: LunaVersion liest die Datei direkt neben der laufenden EXE. Ohne sie
+# meldet der Client die Assembly-Version - die Versionsanzeige waere falsch und die Update-Pruefung
+# wuerde dieselbe Fassung immer wieder anbieten.
+Set-Content -Path (Join-Path $Payload 'app\VERSION') -Value $Version -Encoding ASCII
+Set-Content -Path (Join-Path $Payload 'client\VERSION') -Value $Version -Encoding ASCII
 
 Step 'Pruefsummen'
 $sums = Get-ChildItem -Path $Payload -Recurse -File |

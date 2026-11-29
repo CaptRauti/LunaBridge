@@ -29,12 +29,26 @@ seine Laufzeit mit.
 3. PC mit dem WLAN der Kamera verbinden (`Luna Ultra … OSC`) und den
    **LunaBridge-Client** starten.
 
+> **Wichtig: eine eigene WLAN-Verbindung pro Kamera.** LunaBridge bindet sich an **einen**
+> WLAN-Adapter (`--if-index`) und hält dessen Verbindung zum Kamera-Access-Point dauerhaft.
+> Nimm dafür einen **zweiten** Adapter (USB-WLAN-Stick) und lass ihn ausschließlich für die
+> Kamera arbeiten. Wer den einzigen WLAN-Adapter des PCs zum Koppeln benutzt, verliert dessen
+> Internetverbindung: Windows kann auf einem Adapter nicht gleichzeitig im Heim-/Büro-Netz und
+> im Kamera-Netz sein. Siehe [Zwei Kameras, zwei Adapter](#zwei-kameras-zwei-adapter).
+
 Danach in den Programmen die Kamera wählen:
 
 | Programm | Gerät |
 | --- | --- |
 | Teams, Kamera-App, Chrome/Edge | `LunaBridge (Windows virtuelle Kamera)` (Media Foundation) |
 | OBS, ffmpeg, ältere Win32-Programme | `LunaBridge Virtual Camera` (DirectShow) |
+
+Im Client: **Logs exportieren (ZIP)** sammelt GUI-Protokoll, Einstellungen, Status beider
+Kameras, Adapter-/Netzangaben und die Dienst-Protokolle in eine Datei für Supportfälle.
+**Beim Start nach Updates suchen** (mit *Jetzt prüfen*) holt neue Fassungen von GitHub,
+**Deinstallieren** entfernt Dienst und virtuelle Kamera wieder. Die Option
+**Kopf live bewegen, während der Regler gehalten wird** lässt den Gimbal direkt mit dem Regler
+mitfahren — ohne sie fährt er erst beim Loslassen auf die Position.
 
 Die Dateien sind nicht signiert, SmartScreen warnt deshalb einmal — das ist erwartet.
 Schritt-für-Schritt-Anleitung, Diagnose und Deinstallation:
@@ -45,6 +59,24 @@ Das Release-Archiv selbst bauen:
 ```powershell
 powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 0.1.0
 ```
+
+## Zwei Kameras, zwei Adapter
+
+Jede Luna Ultra bekommt **einen eigenen WLAN-Adapter** und **einen eigenen Dienst**. Beide
+Kameras sind im Netz unter `192.168.42.1` erreichbar — unterscheidbar sind sie nur über den
+Adapter (`ifIndex`), an den der Dienst gebunden ist.
+
+1. Ersten Adapter mit der ersten Kamera verbinden, `Install.cmd` ausführen (Kamera 1 →
+   virtuelle Kamera `LunaBridge Virtual Camera`).
+2. Zweiten Adapter mit der zweiten Kamera verbinden, dann
+   [`scripts/install-lunabridge2.ps1`](scripts/install-lunabridge2.ps1) **erhöht** starten
+   (Kamera 2 → `LunaBridge 2 Virtual Camera`).
+3. Im LunaBridge-Client oben die Kamera wählen: die Zeile **WLAN-Adapter** zeigt, auf welchem
+   Netz *diese* Kamera sitzt (`WLAN 4 (ifIndex 46)`), damit zwei Kameras nicht verwechselt
+   werden.
+
+Teilen sich zwei Kameras einen Adapter, schlägt das Koppeln fehl oder die Videoverbindung
+bricht ab — jede Kamera braucht ihre eigene Verbindung.
 
 ## Warum das überhaupt geht
 
@@ -95,20 +127,25 @@ LAN behält.
 | 5 | DirectShow-Filter für die virtuelle Kamera | ✅ verifiziert (echte Kamera, ffmpeg-Capture) |
 | 6 | Dienst-Paketierung, Konfiguration, Steuerkanal | ✅ installierter Windows-Dienst, Live 720p30 |
 | 7 | GUI-Überarbeitung, Auto-Live beim Verbinden, Gimbal-Regler, Installer | ✅ fertig (Paket 0.1.0 veröffentlicht) |
+| 8 | Zweite Kamera (eigener Dienst je Adapter), Log-Export (ZIP), Auto-Update, Deinstallation aus der GUI, Live-Regler | ✅ fertig (Paket 1.1.0) |
 
 Die Phasen 0–5 sind gegen eine echte Luna Ultra verifiziert: BLE-Bootstrap und
 WLAN-Beitritt an der echten Hardware, danach Live-HEVC-Demux, Media-Foundation-Decode
 (720p30) in den Shared Ring und ein ffmpeg-Capture von der virtuellen DirectShow-Kamera.
 
-**Später (Evaluierung):** die Luna als **Client in einem Infrastruktur-WLAN** betreiben
-(Station-Mode) und **mehrere Kameras** in einem Dienst — siehe
+**Mehrere Kameras laufen:** jede mit eigenem Dienst auf eigenem Adapter — siehe
+[Zwei Kameras, zwei Adapter](#zwei-kameras-zwei-adapter); Entwurf in
+[`docs/design/multi-camera-and-cross-platform.md`](docs/design/multi-camera-and-cross-platform.md).
+
+**Offen (Evaluierung):** die Luna als **Client in einem Infrastruktur-WLAN** betreiben
+(Station-Mode) — siehe
 [`docs/design/station-mode-multi-device.md`](docs/design/station-mode-multi-device.md).
 
 ## Bauen & testen
 
 ```bash
 dotnet build
-dotnet test          # 55 Tests, inkl. echter HEVC-Roundtrip, mit ffprobe verifiziert
+dotnet test          # 74 Tests, inkl. echter HEVC-Roundtrip, mit ffprobe verifiziert
 ```
 
 ## Session-Hygiene (warum der Gimbal wach bleibt)

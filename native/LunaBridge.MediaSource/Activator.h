@@ -1,15 +1,22 @@
 #pragma once
 
+#include <string>
+
 struct Activator : winrt::implements<Activator, CBaseAttributes<IMFActivate>>
 {
 public:
 	// IMFActivate
-	STDMETHOD(ActivateObject(REFIID riid, void** ppv));
+	STDMETHOD(ActivateObject)(REFIID riid, void** ppv);
 	STDMETHOD(ShutdownObject)();
 	STDMETHOD(DetachObject)();
 
 public:
-	Activator()
+	// ringBaseName: Shared-Memory-Ring dieser Quelle.
+	// clsid:        CLSID, unter dem diese Quelle registriert ist (zwei Kameras
+	//               => zwei CLSIDs, siehe dllmain.cpp: kSources[]).
+	explicit Activator(const wchar_t* ringBaseName = L"LunaBridgeFrames", const GUID& clsid = GUID_NULL) :
+		_ringBaseName(ringBaseName != nullptr && *ringBaseName != L'\0' ? ringBaseName : L"LunaBridgeFrames"),
+		_clsid(clsid)
 	{
 		SetBaseAttributesTraceName(L"ActivatorAtts");
 	}
@@ -34,5 +41,7 @@ private:
 
 private:
 	winrt::com_ptr<MediaSource> _source;
+	std::wstring _ringBaseName;
+	GUID _clsid;
 };
 

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Text;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -8,7 +9,10 @@ using System.Windows.Input;
 using System.Windows.Threading;
 using LunaBridge.Client.Localization;
 using LunaBridge.Core.Config;
+using LunaBridge.Core.Diagnostics;
 using LunaBridge.Core.Ipc;
+using LunaBridge.Core.Networking;
+using LunaBridge.Core.Update;
 
 namespace LunaBridge.Client;
 
@@ -23,12 +27,48 @@ namespace LunaBridge.Client;
 public partial class MainWindow : Window
 {
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
-    private readonly LunaControlClient _client = new();
+
+    /// <summary>
+    /// Die Kameras, die dieses Fenster steuern kann: je Kamera ein eigener Steuerkanal
+    /// (Named Pipe). "LunaBridge" ist der installierte Dienst (Kamera an WLAN 3), "LunaBridge 2"
+    /// der zweite Dienst aus <c>scripts\install-lunabridge2.ps1</c> (Kamera an WLAN 4).
+    /// Beide Kameras heißen 192.168.42.1 — unterschieden werden sie nur durch den Adapter
+    /// (ifIndex) des jeweiligen Dienstes, nicht durch die Adresse.
+    /// </summary>
+    private static readonly (string Label, string Pipe, string Service)[] KnownCameras =
+    [
+        ("LunaBridge", LunaControlCommands.DefaultPipeName, "LunaBridge"),
+        ("LunaBridge 2", "lb-ctl-cam2", "LunaBridge2"),
+    ];
+
+    private readonly List<CameraEntry> _cameras;
+    private int _selected;
     private LunaBridgeSettings _settings;
     private Process? _service;
     private bool _autoConnect;
     private bool _tickRunning;
-    private bool _autoLiveRequested;
+    private bool _ready;                   // Konstruktor fertig: erst dann darf der Kamerawechsel laufen
+    private readonly UpdateChecker _updates = new();
+    private bool _updateBusy;
+    private DateTime _lastLiveSend = DateTime.MinValue;   // Live-Regler: hoechstens ~20 Nachrichten/s
+
+    /// <summary>Eine steuerbare Kamera: eigener Kanal, eigener letzter Status.</summary>
+    private sealed class CameraEntry(string label, string pipeName, string serviceName)
+    {
+        public string Label { get; } = label;
+        public string PipeName { get; } = pipeName;
+
+        /// <summary>Windows-Dienstname dieser Kamera - Grundlage fuer Deinstallation und Diagnose-ZIP.</summary>
+        public string ServiceName { get; } = serviceName;
+        public LunaControlClient Client { get; } = new(pipeName);
+        public LunaStatus? Status { get; set; }
+
+        /// <summary>Je Kamera einmal: das automatische "Bild holen" darf sich nicht wiederholen.</summary>
+        public bool AutoLiveRequested { get; set; }
+    }
+
+    /// <summary>Der Kanal der gerade gewaehlten Kamera — alle Knoepfe wirken auf sie.</summary>
+    private LunaControlClient Client => _cameras[_selected].Client;
     private bool _gimbalDragging;          // Griff in Bewegung: keine Rueckmeldung in den Regler
     private bool _gimbalBusy;              // ein set-angle gleichzeitig (die Steuer-Pipe vertraegt keine zwei)
     private bool _gimbalPending;           // waehrend des Sendens weitergezogen: danach noch einmal
@@ -37,13 +77,25 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        _cameras = KnownCameras.Select(c => new CameraEntry(c.Label, c.Pipe, c.Service)).ToList();
+        CameraBox.ItemsSource = _cameras.Select(c => c.Label).ToList();
         _settings = SettingsStore.Load();
         IpBox.Text = string.IsNullOrWhiteSpace(_settings.CameraHost) ? "192.168.42.1" : _settings.CameraHost;
 
-        AdapterValue.Text = string.IsNullOrWhiteSpace(_settings.WifiAdapterName)
-            ? Loc.T("Val_NoAdapter")
-            : _settings.WifiAdapterName;
+        // Zwei Nutzerentscheidungen, die bleiben sollen: Live-Regler und Auto-Update.
+        LiveDragBox.IsChecked = _settings.LiveSliderWhileDragging;
+        AutoUpdateBox.IsChecked = _settings.CheckForUpdatesOnStartup;
+        VersionValue.Text = $"{Loc.T("Txt_Version")} {LunaVersion.Current}";
+        // Deinstallieren geht nur bei einer installierten Fassung (Eintrag in "Apps & Features").
+        UninstallBtn.IsEnabled = InstalledUninstallerPath() is not null;
         UpdateCameraValue();
+
+        // Auto-Update: still im Hintergrund. Kein Netz oder kein GitHub ist kein Fehlerfall -
+        // so etwas landet im Log, nicht in einem Dialog beim Start.
+        if (_settings.CheckForUpdatesOnStartup)
+        {
+            Loaded += async (_, _) => await CheckForUpdateAsync(silent: true);
+        }
 
         // Ticks duerfen sich nicht ueberholen: ein langsamer Statusabruf liess sonst zwei Aufrufe
         // gleichzeitig auf der Steuer-Pipe laufen und der Prozess starb an einer
@@ -60,66 +112,183 @@ public partial class MainWindow : Window
         _timer.Start();
 
         Log(Loc.F("Log_Started", LunaControlCommands.DefaultPipeName));
+        Log(Loc.F("Log_CamerasKnown", string.Join(", ", _cameras.Select(c => $"{c.Label} ({c.PipeName})"))));
         Log(Loc.T("Log_ServiceHint"));
         ShowLink(false);
+
+        // Auswahl erst stellen, wenn alles initialisiert ist: der Handler laeuft sonst in ein
+        // halbfertiges Fenster (Regler, Log) — deshalb das Tor _ready.
+        CameraBox.SelectedIndex = 0;
 
         // Laeuft der Dienst schon (installierter Windows-Dienst), soll sich das Fenster von selbst
         // anhaengen — der Anwender muss nichts anklicken.
         _autoConnect = true;
+        _ready = true;
     }
 
     private void UpdateCameraValue()
-        => CameraValue.Text = (_settings.IsPaired
+    {
+        CameraValue.Text = (_settings.IsPaired
             ? $"{_settings.PairedCameraName} (SN {_settings.PairedCameraSerial})"
             : Loc.T("Val_NotPaired")) + $" · SSID {_settings.CameraSsid}";
+        AdapterValue.Text = DescribeAdapter(_cameras[_selected]);
+    }
+
+    /// <summary>
+    /// Der Adapter, ueber den DIESE Kamera laeuft. Quelle ist der Dienst selbst (er kennt sein
+    /// <c>--if-index</c>) — bei zwei Kameras ist das der einzige Unterschied: beide heissen
+    /// 192.168.42.1. Ohne Kanal gilt die Einstellung, aber die beschreibt nur die erste Kamera;
+    /// bei der zweiten waere sie schlicht falsch (genau der Fehler, der vorher "WLAN 3" bei
+    /// Kamera 2 anzeigte).
+    /// </summary>
+    private string DescribeAdapter(CameraEntry cam)
+    {
+        if (cam.Status is { } s)
+        {
+            if (s.NetworkInterfaceIndex is int idx && idx > 0)
+            {
+                return string.IsNullOrWhiteSpace(s.AdapterName)
+                    ? NetworkAdapterService.DescribeIndex(idx)
+                    : $"{s.AdapterName} (ifIndex {idx})";
+            }
+            if (!string.IsNullOrWhiteSpace(s.AdapterName)) return s.AdapterName;
+        }
+
+        if (cam.PipeName == LunaControlCommands.DefaultPipeName &&
+            !string.IsNullOrWhiteSpace(_settings.WifiAdapterName))
+        {
+            return _settings.WifiAdapterName;
+        }
+        return Loc.T("Val_AdapterUnknown");
+    }
 
     // ---------------------------------------------------------------- status
 
+    /// <summary>
+    /// Ein Tick fuer ALLE Kameras: jede wird verbunden (falls noetig) und abgefragt. Die
+    /// Sammelzeile zeigt danach alle, die Detailzeilen die gewaehlte. Der Tick darf sich nicht
+    /// ueberholen (siehe Konstruktor) — deshalb laeuft die Schleife seriell, nicht parallel.
+    /// </summary>
     private async Task TickAsync()
     {
-        if (!_client.IsConnected)
+        foreach (var cam in _cameras)
         {
-            ShowLink(false);
-            if (_autoConnect) await TryConnectAsync(silent: true);
+            if (!cam.Client.IsConnected)
+            {
+                // _autoConnect ist das Tor: das Fenster verbindet sich von selbst mit allem, was auf
+                // einem Kanal antwortet — aber nach "Dienst beenden" rennt es nicht endlos gegen
+                // einen Dienst an, den Stefan absichtlich gestoppt hat.
+                if (!_autoConnect || !await cam.Client.ConnectAsync(TimeSpan.FromSeconds(1)))
+                {
+                    cam.Status = null;
+                    continue;
+                }
+            }
+
+            var response = await cam.Client.StatusAsync();
+            if (response?.Status is not { } status)
+            {
+                Log(Loc.F("Log_ControlGoneOne", cam.Label));
+                cam.Status = null;
+                await cam.Client.DisposeAsync();
+                continue;
+            }
+
+            // Kein Note-Text vom Dienst mehr: er war deutsch formuliert und wiederholte nur, was in
+            // der Video-Zeile darunter schon steht. Der Client bildet seinen Statustext selbst.
+            cam.Status = status;
+
+            // Bild automatisch anfordern, sobald die Verbindung steht (genau einmal pro Kamera).
+            if (!cam.AutoLiveRequested && status.Fps <= 0)
+            {
+                cam.AutoLiveRequested = true;
+                Log(Loc.F("Log_AutoRequestCamera", cam.Label));
+                Report(Loc.T("Act_RequestVideo"), await cam.Client.AcquireLiveAsync());
+            }
+            else if (status.Fps > 0)
+            {
+                cam.AutoLiveRequested = true;
+            }
+        }
+
+        UpdateCameraOverview();
+        UpdateSelectedStatus();
+    }
+
+    /// <summary>Sammelzeile: je Kamera eine Zeile — auch die, die gerade nicht gewaehlt ist.</summary>
+    private void UpdateCameraOverview()
+        => CamerasValue.Text = string.Join(Environment.NewLine, _cameras.Select(DescribeCamera));
+
+    private static string DescribeCamera(CameraEntry cam)
+        => cam.Status is { } s
+            ? Loc.F("Cam_Line", cam.Label, s.Width, s.Height,
+                    s.Fps > 0 ? Loc.F("Cam_AtFps", s.Fps) : Loc.T("Cam_NoImage"), s.Frames)
+            : Loc.F("Cam_NoChannel", cam.Label);
+
+    /// <summary>Die Detailzeilen gehoeren der GEWAEHLTEN Kamera.</summary>
+    private void UpdateSelectedStatus()
+    {
+        var cam = _cameras[_selected];
+        ShowLink(cam.Client.IsConnected);
+
+        // Der Adapter gehoert zur gewaehlten Kamera: bei jedem Statuslauf mitziehen, sonst zeigt
+        // die Zeile nach einem Wechsel weiter das Netz der vorigen Kamera ("WLAN 3" bei Kamera 2).
+        AdapterValue.Text = DescribeAdapter(cam);
+
+        if (cam.Status is not { } status)
+        {
+            if (cam.Client.IsConnected) StreamValue.Text = Loc.T("Val_NoImage");
             return;
         }
 
-        var response = await _client.StatusAsync();
-        if (response?.Status is not { } status)
-        {
-            Log(Loc.T("Log_ControlGone"));
-            await _client.DisposeAsync();
-            ShowLink(false);
-            return;
-        }
-
-        ShowLink(true);
-        // Kein Note-Text vom Dienst mehr: er war deutsch formuliert und wiederholte nur, was in
-        // der Video-Zeile darunter schon steht. Der Client bildet seinen Statustext selbst.
         ServiceValue.Text = Loc.T("Val_Running");
         StreamValue.Text = Loc.F("Val_Ring", status.Width, status.Height)
                          + (status.Fps > 0 ? Loc.F("Val_AtFps", status.Fps) : Loc.T("Val_NoImage"))
                          + Loc.F("Val_FramesWritten", status.Frames)
                          + (status.PendingReplies > 0 ? Loc.F("Val_PendingReplies", status.PendingReplies) : "");
-        AngleValue.Text = status.Angle ?? Loc.T("Val_AngleMissing");
+        // Die Winkelzeile gehoert der letzten Messung: der Dienst liefert im Status (Stand heute)
+        // keinen Winkel, und ihn jede Sekunde auf "nicht im Status" zurueckzusetzen loeschte genau
+        // das Ergebnis von "Winkel lesen". Nur ein wirklich gelieferter Winkel ueberschreibt sie;
+        // ist noch keiner gemessen, steht der Hinweis da.
+        if (status.Angle is { } angle)
+            AngleValue.Text = angle;
+        else if (string.IsNullOrWhiteSpace(AngleValue.Text))
+            AngleValue.Text = Loc.T("Val_AngleMissing");
+    }
 
-        // Bild automatisch anfordern, sobald die Verbindung steht (genau einmal pro Verbindung).
-        if (!_autoLiveRequested && status.Fps <= 0)
-        {
-            _autoLiveRequested = true;
-            Log(Loc.T("Log_AutoRequest"));
-            Report(Loc.T("Act_RequestVideo"), await _client.AcquireLiveAsync());
-        }
-        else if (status.Fps > 0)
-        {
-            _autoLiveRequested = true;
-        }
+    /// <summary>
+    /// Kamerawechsel: die Auswahl bestimmt, wem alle Knoepfe und Regler gehoeren.
+    /// </summary>
+    private async void CameraBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_ready || CameraBox.SelectedIndex < 0) return;
+        _selected = CameraBox.SelectedIndex;
+
+        // Die Regler gelten fuer die gewaehlte Kamera: die zuletzt gesendeten Werte der anderen
+        // duerfen nicht als "steht schon so" gelten, sonst faellt die erste Geste aus.
+        _sentYaw = double.NaN;
+        _sentPitch = double.NaN;
+
+        var cam = _cameras[_selected];
+        Log(Loc.F("Log_CameraSwitched", cam.Label, cam.PipeName));
+
+        // Erst leeren: die Winkel-Zeile darf nicht die Messung der VORIGEN Kamera weiterzeigen,
+        // solange die neue nicht geantwortet hat.
+        AngleValue.Text = string.Empty;
+
+        if (!cam.Client.IsConnected) await TryConnectAsync(silent: true);
+        UpdateCameraOverview();
+        UpdateSelectedStatus();
+        UpdateCameraValue();   // Kopfzeile samt Adapter der neuen Kamera
+
+        // Kopfstellung LESEN statt raten: der Regler soll zeigen, wo die neue Kamera steht.
+        await RunAsync(Loc.T("Act_ReadAngles"), () => cam.Client.GetAngleAsync(), ApplyAngle);
     }
 
     private void ShowLink(bool connected)
     {
         LinkValue.Text = connected
-            ? Loc.F("Val_ConnectedPipe", LunaControlCommands.DefaultPipeName)
+            ? Loc.F("Val_ConnectedPipe", Client.PipeName)
             : Loc.T("Val_NotConnected");
         ServiceValue.Text = _service is { HasExited: false }
             ? Loc.F("Val_RunningPid", _service.Id)
@@ -128,12 +297,14 @@ public partial class MainWindow : Window
 
     private async Task<bool> TryConnectAsync(bool silent)
     {
-        bool ok = await _client.ConnectAsync(TimeSpan.FromSeconds(2));
+        var cam = _cameras[_selected];
+        bool ok = await cam.Client.ConnectAsync(TimeSpan.FromSeconds(2));
         ShowLink(ok);
         if (ok)
         {
-            Log(Loc.T("Log_PipeConnected"));
-            _autoLiveRequested = false;
+            Log(Loc.F("Log_PipeConnectedOne", cam.Label));
+            cam.AutoLiveRequested = false;
+            _autoConnect = true;          // ab jetzt haelt der Tick die Kanaele von selbst offen
         }
         else if (!silent) Log(Loc.T("Log_NoPipe"));
         return ok;
@@ -150,13 +321,19 @@ public partial class MainWindow : Window
             return;
         }
 
-        // Antwortet schon ein Dienst auf der Steuer-Pipe (typisch: der installierte Windows-Dienst),
-        // dann KEINEN zweiten starten: zwei Instanzen kaempfen um EINE Kamerasitzung (Bild weg,
-        // Gimbal faehrt nicht in die Startposition, gemessen 2026-11-28).
-        if (await _client.ConnectAsync(TimeSpan.FromSeconds(1)))
+        // Antwortet schon EINE der Kameras auf ihrem Steuerkanal (typisch: die beiden installierten
+        // Windows-Dienste), dann KEINEN zweiten Prozess starten: zwei Instanzen kaempfen um EINE
+        // Kamerasitzung (Bild weg, Gimbal faehrt nicht in die Startposition, gemessen 2026-11-28).
+        // Deshalb ALLE Kanaele fragen, nicht nur den der gewaehlten Kamera.
+        bool anyAnswers = false;
+        foreach (var cam in _cameras)
+            anyAnswers |= await cam.Client.ConnectAsync(TimeSpan.FromSeconds(1));
+
+        if (anyAnswers)
         {
             Log(Loc.T("Log_PipeAnswers"));
             _autoConnect = true;
+            UpdateCameraOverview();
             return;
         }
 
@@ -213,7 +390,7 @@ public partial class MainWindow : Window
         {
             // Display zurueckgeben, bevor der Produzent stirbt — sonst streamt die Kamera in eine
             // Sitzung, die niemand mehr besitzt.
-            if (_client.IsConnected) Report(Loc.T("Act_StopVideoBeforeExit"), await _client.StopLiveAsync());
+            if (Client.IsConnected) Report(Loc.T("Act_StopVideoBeforeExit"), await Client.StopLiveAsync());
             _autoConnect = false;
             _service.Kill(entireProcessTree: true);
             Log(Loc.T("Log_ServiceStopped"));
@@ -256,22 +433,22 @@ public partial class MainWindow : Window
     }
 
     private async void AcquireLive_Click(object sender, RoutedEventArgs e)
-        => await RunAsync(Loc.T("Act_GetVideo"), () => _client.AcquireLiveAsync());
+        => await RunAsync(Loc.T("Act_GetVideo"), () => Client.AcquireLiveAsync());
 
     private async void ReleasePreview_Click(object sender, RoutedEventArgs e)
-        => await RunAsync(Loc.T("Act_ReleasePreview"), () => _client.ReleasePreviewAsync());
+        => await RunAsync(Loc.T("Act_ReleasePreview"), () => Client.ReleasePreviewAsync());
 
     private async void RestartLive_Click(object sender, RoutedEventArgs e)
-        => await RunAsync(Loc.T("Act_RestartVideo"), () => _client.RestartLiveAsync());
+        => await RunAsync(Loc.T("Act_RestartVideo"), () => Client.RestartLiveAsync());
 
     private async void StopLive_Click(object sender, RoutedEventArgs e)
-        => await RunAsync(Loc.T("Act_StopVideo"), () => _client.StopLiveAsync());
+        => await RunAsync(Loc.T("Act_StopVideo"), () => Client.StopLiveAsync());
 
     private async void WakeHead_Click(object sender, RoutedEventArgs e)
-        => await RunAsync(Loc.T("Act_WakeHead"), () => _client.WakeHeadAsync());
+        => await RunAsync(Loc.T("Act_WakeHead"), () => Client.WakeHeadAsync());
 
     private async void GetAngle_Click(object sender, RoutedEventArgs e)
-        => await RunAsync(Loc.T("Act_ReadAngles"), () => _client.GetAngleAsync(), ApplyAngle);
+        => await RunAsync(Loc.T("Act_ReadAngles"), () => Client.GetAngleAsync(), ApplyAngle);
 
     /// <summary>Setzt den Kopf auf die Mittelstellung — ueber SET_ANGLE, nicht ueber BACK_CENTER
     /// (BACK_CENTER bewegt einen geparkten Kopf nicht, am Geraet gemessen).</summary>
@@ -287,13 +464,27 @@ public partial class MainWindow : Window
         PitchSlider.Value = 0;
         UpdateAngleLabels();
 
-        await RunAsync(Loc.T("Act_Center"), () => _client.SetAngleAsync(0, 0, 0));
+        await RunAsync(Loc.T("Act_Center"), () => Client.SetAngleAsync(0, 0, 0));
         _sentYaw = 0; _sentPitch = 0;
     }
 
-    /// <summary>Regler gezogen: nur die Anzeige mitfuehren, noch nichts senden.</summary>
+    /// <summary>
+    /// Regler gezogen: Anzeige mitfuehren — und im Live-Modus den Kopf gleich mitfahren lassen.
+    /// Gesendet wird nur waehrend einer echten Geste (Griff gezogen oder linke Maustaste gedrueckt)
+    /// und hoechstens alle 100 ms; der letzte Wert kommt beim Loslassen ohnehin noch einmal.
+    /// Ohne diese Bremse schickte jede Statusaktualisierung einen Befehl ueber die Steuer-Pipe.
+    /// </summary>
     private void GimbalSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
-        => UpdateAngleLabels();
+    {
+        UpdateAngleLabels();
+
+        if (LiveDragBox.IsChecked != true) return;
+        if (!_gimbalDragging && Mouse.LeftButton != MouseButtonState.Pressed) return;
+        if ((DateTime.UtcNow - _lastLiveSend).TotalMilliseconds < 100) return;
+
+        _lastLiveSend = DateTime.UtcNow;
+        _ = SendAngleAsync();
+    }
 
     private void GimbalSlider_DragStarted(object sender, DragStartedEventArgs e) => _gimbalDragging = true;
 
@@ -366,7 +557,7 @@ public partial class MainWindow : Window
                 if (yaw == _sentYaw && pitch == _sentPitch) break;
 
                 await RunAsync(Loc.F("Act_SetAngle", yaw.ToString("0.#"), pitch.ToString("0.#")),
-                    () => _client.SetAngleAsync(0, pitch, yaw));
+                    () => Client.SetAngleAsync(0, pitch, yaw));
 
                 _sentYaw = yaw; _sentPitch = pitch;
             }
@@ -385,7 +576,7 @@ public partial class MainWindow : Window
     {
         try
         {
-            if (!_client.IsConnected && !await TryConnectAsync(silent: true))
+            if (!Client.IsConnected && !await TryConnectAsync(silent: true))
             {
                 Log(Loc.F("Rep_NoControlFor", what));
                 return;
@@ -425,6 +616,12 @@ public partial class MainWindow : Window
         if (response.Yaw is { } y) YawSlider.Value = y;
         if (response.Pitch is { } p) PitchSlider.Value = p;
         UpdateAngleLabels();
+
+        // Die Winkel-Zeile zeigt den ZURUECKGELESENEN Wert — nur er belegt, wo der Kopf steht.
+        // Der Sekundentakt laesst sie stehen (der Dienst liefert im Status keinen Winkel), sonst
+        // waere das Ergebnis von "Winkel lesen" nach einer Sekunde wieder weg (gemessen 2026-11-29).
+        if (response.Roll is { } roll && response.Pitch is { } pitchRead && response.Yaw is { } yawRead)
+            AngleValue.Text = Loc.F("Val_AnglesRead", roll, pitchRead, yawRead);
     }
 
     // ---------------------------------------------------------------- rahmen
@@ -440,9 +637,6 @@ public partial class MainWindow : Window
             _settings = window.Settings;
             SettingsStore.Save(_settings);
 
-            AdapterValue.Text = string.IsNullOrWhiteSpace(_settings.WifiAdapterName)
-                ? Loc.T("Val_NoAdapter")
-                : _settings.WifiAdapterName;
             UpdateCameraValue();
             if (string.IsNullOrWhiteSpace(IpBox.Text)) IpBox.Text = _settings.CameraHost;
 
@@ -472,6 +666,319 @@ public partial class MainWindow : Window
         Application.Current.Shutdown();
     }
 
+    // ---------------------------------------------------------------- Diagnose, Update, Deinstallation
+
+    /// <summary>
+    /// "Logs exportieren": ein ZIP mit allem, was ein Supportfall braucht (GUI-Protokoll,
+    /// Einstellungen, Status beider Kameras, Adapter/Netz, Dienst-Protokolle). Der Anwender soll
+    /// nichts zusammenkopieren muessen — er legt die Datei ab und haengt sie an die Mail.
+    /// </summary>
+    private void ExportLogs_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            FileName = $"LunaBridge-Logs-{DateTime.Now:yyyyMMdd-HHmm}.zip",
+            DefaultExt = ".zip",
+            Filter = Loc.T("Dlg_ZipFilter"),
+            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
+        };
+        if (dialog.ShowDialog(this) != true) return;
+
+        try
+        {
+            var bundle = new LogBundle(
+                GuiLog: LogBox.Text,
+                SettingsJson: JsonSerializer.Serialize(_settings, JsonOptions),
+                StatusJson: BuildStatusJson(),
+                AppDirectory: AppContext.BaseDirectory,
+                ServiceLogFiles: CollectServiceLogs(),
+                ServiceNames: _cameras.Select(c => c.ServiceName).ToArray());
+            var count = LogExporter.Export(dialog.FileName, bundle);
+            Log(Loc.F("Log_LogsExported", dialog.FileName, count));
+        }
+        catch (Exception ex)
+        {
+            Log(Loc.F("Log_LogsExportFailed", ex.Message));
+            MessageBox.Show(this, Loc.F("Msg_LogsExportFailed", ex.Message), Loc.T("App_Title"),
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+
+    /// <summary>Status aller Kameras als JSON — "welche Kamera sitzt auf welchem Netz" beantwortet
+    /// der Bericht damit ohne Rueckfragen.</summary>
+    private string BuildStatusJson() => JsonSerializer.Serialize(
+        _cameras.Select(c => new
+        {
+            c.Label,
+            c.ServiceName,
+            c.PipeName,
+            Connected = c.Client.IsConnected,
+            Adapter = DescribeAdapter(c),
+            Status = c.Status,
+        }),
+        JsonOptions);
+
+    /// <summary>Dienst-Protokolle, die auf dieser Maschine liegen (C:\ProgramData\LunaBridge und
+    /// neben der EXE). Eine fehlende Datei ist kein Fehler.</summary>
+    private static string[] CollectServiceLogs()
+    {
+        var files = new List<string>();
+        var dirs = new[]
+        {
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "LunaBridge"),
+            AppContext.BaseDirectory,
+        };
+        foreach (var dir in dirs)
+        {
+            try
+            {
+                if (Directory.Exists(dir)) files.AddRange(Directory.EnumerateFiles(dir, "*.log"));
+            }
+            catch { /* unlesbarer Ordner: der Rest des ZIP ist wichtiger */ }
+        }
+        return files.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
+    // ---------------------------------------------------------------- Auto-Update
+
+    private async void CheckUpdate_Click(object sender, RoutedEventArgs e)
+        => await CheckForUpdateAsync(silent: false);
+
+    private void AutoUpdate_Changed(object sender, RoutedEventArgs e)
+    {
+        _settings.CheckForUpdatesOnStartup = AutoUpdateBox.IsChecked == true;
+        SettingsStore.Save(_settings);
+    }
+
+    private void LiveDrag_Changed(object sender, RoutedEventArgs e)
+    {
+        _settings.LiveSliderWhileDragging = LiveDragBox.IsChecked == true;
+        SettingsStore.Save(_settings);
+        Log(Loc.F("Log_LiveDrag", LiveDragBox.IsChecked == true ? Loc.T("Val_On") : Loc.T("Val_Off")));
+    }
+
+    /// <summary>
+    /// Sucht eine neue Fassung. <paramref name="silent"/> = Start (nur Protokoll, kein Dialog);
+    /// ein Klick auf den Knopf darf dagegen antworten — auch mit "alles aktuell".
+    /// </summary>
+    private async Task CheckForUpdateAsync(bool silent)
+    {
+        if (_updateBusy) return;
+        _updateBusy = true;
+        if (!silent)
+        {
+            CheckUpdateBtn.IsEnabled = false;
+            Log(Loc.T("Log_UpdateChecking"));
+        }
+
+        try
+        {
+            var info = await _updates.CheckLatestAsync();
+            if (info is null)
+            {
+                Log(Loc.F("Log_UpdateUpToDate", LunaVersion.Current));
+                if (!silent)
+                    MessageBox.Show(this, Loc.F("Msg_UpdateUpToDate", LunaVersion.Current), Loc.T("App_Title"),
+                        MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            Log(Loc.F("Log_UpdateFound", info.Version, LunaVersion.Current));
+            // Beim Start nicht wieder fragen: der Nutzer hat diese Fassung schon abgelehnt.
+            if (silent && _settings.SkippedUpdateVersion == info.Version)
+            {
+                Log(Loc.F("Log_UpdateSkipped", info.Version));
+                return;
+            }
+
+            var answer = MessageBox.Show(this, Loc.F("Msg_UpdateAvailable", info.Version, LunaVersion.Current),
+                Loc.T("App_Title"), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.Yes);
+            if (answer != MessageBoxResult.Yes)
+            {
+                _settings.SkippedUpdateVersion = info.Version;
+                SettingsStore.Save(_settings);
+                Log(Loc.F("Log_UpdateSkipped", info.Version));
+                return;
+            }
+
+            await DownloadAndInstallAsync(info);
+        }
+        catch (Exception ex)
+        {
+            // Kein Netz, GitHub offline, Rate-Limit: beim Start nur ins Protokoll, auf Klick auch
+            // als Meldung. Ein Update darf die Arbeit nie blockieren.
+            Log(Loc.F("Log_UpdateFailed", ex.Message));
+            if (!silent)
+                MessageBox.Show(this, Loc.F("Msg_UpdateFailed", ex.Message), Loc.T("App_Title"),
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _updateBusy = false;
+            CheckUpdateBtn.IsEnabled = true;
+        }
+    }
+
+    /// <summary>Laedt das Archiv, prueft die Pruefsumme und uebergibt es dem Installer. Ohne
+    /// passende Pruefsumme wird nichts installiert — ein halbes oder getauschtes Archiv waere
+    /// schlimmer als kein Update.</summary>
+    private async Task DownloadAndInstallAsync(UpdateInfo info)
+    {
+        var dir = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "LunaBridge", "updates", info.Version);
+        Directory.CreateDirectory(dir);
+
+        Log(Loc.F("Log_UpdateDownloading", info.AssetName));
+        var lastDecile = new[] { -1 };
+        var progress = new Progress<double>(p =>
+        {
+            if (p < 0) return;
+            var decile = (int)(p * 10);
+            if (decile == lastDecile[0]) return;
+            lastDecile[0] = decile;
+            Log(Loc.F("Log_UpdateProgress", Math.Min(decile * 10, 100)));
+        });
+
+        var zip = await _updates.DownloadAsync(info, dir, progress);
+
+        if (!await _updates.VerifyAsync(zip, info))
+        {
+            Log(Loc.T("Log_UpdateChecksumFailed"));
+            MessageBox.Show(this, Loc.T("Msg_UpdateChecksumFailed"), Loc.T("App_Title"),
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        Log(Loc.T("Log_UpdateChecksumOk"));
+
+        Log(Loc.F("Log_UpdateUnpack", info.Version));
+        var installer = UpdateChecker.ExtractInstaller(zip, Path.Combine(dir, "payload"));
+        // ExtractInstaller nimmt Install.cmd zuerst; fuer das Warten-Skript brauchen wir das
+        // PowerShell-Skript, das daneben liegt.
+        if (installer is not null && installer.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase))
+        {
+            var ps1 = Path.Combine(Path.GetDirectoryName(installer)!, "Install-LunaBridge.ps1");
+            if (File.Exists(ps1)) installer = ps1;
+        }
+        if (installer is null)
+        {
+            Log(Loc.T("Log_UpdateNoInstaller"));
+            MessageBox.Show(this, Loc.T("Msg_UpdateNoInstaller"), Loc.T("App_Title"),
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        // Die Oberflaeche sperrt ihre eigene EXE: der Installer darf erst laufen, wenn dieser
+        // Prozess beendet ist. Deshalb ein kleines Skript, das auf das Ende wartet und dann
+        // installiert und die Oberflaeche neu startet.
+        var script = WriteApplyScript(dir, Environment.ProcessId, installer, startClient: true, uninstall: false);
+        if (!UpdateChecker.RunInstallerElevated(script))
+        {
+            Log(Loc.T("Log_UpdateUacDeclined"));
+            MessageBox.Show(this, Loc.T("Msg_UpdateUacDeclined"), Loc.T("App_Title"),
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        Log(Loc.F("Log_UpdateClosing", info.Version));
+        Application.Current.Shutdown();
+    }
+
+    // ---------------------------------------------------------------- Deinstallation
+
+    /// <summary>Deinstallieren aus dem Fenster heraus — derselbe Weg wie "Apps &amp; Features":
+    /// das Skript steht im Registry-Eintrag. Die Konfiguration in ProgramData bleibt erhalten.</summary>
+    private void Uninstall_Click(object sender, RoutedEventArgs e)
+    {
+        var script = InstalledUninstallerPath();
+        if (script is null)
+        {
+            MessageBox.Show(this, Loc.T("Msg_UninstallNotInstalled"), Loc.T("App_Title"),
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        if (MessageBox.Show(this, Loc.T("Msg_UninstallConfirm"), Loc.T("App_Title"),
+                MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        var dir = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LunaBridge");
+        var cmd = WriteApplyScript(dir, Environment.ProcessId, script, startClient: false, uninstall: true);
+        if (!UpdateChecker.RunInstallerElevated(cmd))
+        {
+            Log(Loc.T("Log_UpdateUacDeclined"));
+            return;
+        }
+
+        Log(Loc.T("Log_UninstallStarted"));
+        Application.Current.Shutdown();
+    }
+
+    /// <summary>Pfad des Deinstallations-Skripts aus "Apps &amp; Features" (null = nicht installiert,
+    /// zum Beispiel ein Entwicklerbuild).</summary>
+    private static string? InstalledUninstallerPath()
+    {
+        const string subKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\LunaBridge";
+        foreach (var root in new[] { Microsoft.Win32.Registry.LocalMachine, Microsoft.Win32.Registry.CurrentUser })
+        {
+            try
+            {
+                using var sub = root.OpenSubKey(subKey);
+                if (sub?.GetValue("UninstallString") is not string text || text.Length == 0) continue;
+                // Der Eintrag lautet "powershell.exe ... -File "<Skript>" -Uninstall": es zaehlt das Skript.
+                var match = System.Text.RegularExpressions.Regex.Match(text, "\"([^\"]+\\.ps1)\"");
+                var file = match.Success ? match.Groups[1].Value : null;
+                if (file is not null && File.Exists(file)) return file;
+            }
+            catch { /* Registry unlesbar: dann gilt "nicht installiert" */ }
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Schreibt ein Warte-Skript: es blockiert, bis dieser Prozess beendet ist, und ruft dann den
+    /// Installer (oder die Deinstallation) auf. Der Installer braucht eine EXE, die nicht mehr
+    /// laeuft — ohne das Warten scheitert das Kopieren an der laufenden Oberflaeche.
+    /// </summary>
+    private static string WriteApplyScript(string dir, int pid, string script, bool startClient, bool uninstall)
+    {
+        Directory.CreateDirectory(dir);
+        var path = Path.Combine(dir, uninstall ? "deinstallieren.cmd" : "update-installieren.cmd");
+
+        var arguments = uninstall ? " -Uninstall" : startClient ? " -StartClient" : "";
+        var invoke = script.EndsWith(".ps1", StringComparison.OrdinalIgnoreCase)
+            ? $"powershell -NoProfile -ExecutionPolicy Bypass -File \"{script}\"{arguments}"
+            : $"call \"{script}\"{arguments}";
+
+        var text = new StringBuilder()
+            .AppendLine("@echo off")
+            .AppendLine(uninstall
+                ? "title LunaBridge - Deinstallation"
+                : "title LunaBridge - Update wird installiert")
+            .AppendLine("rem Wartet, bis die laufende LunaBridge-Oberflaeche beendet ist.")
+            .AppendLine(":warten")
+            .AppendLine($"tasklist /FI \"PID eq {pid}\" /NH 2>nul | findstr /C:\"{pid}\" >nul")
+            .AppendLine("if not errorlevel 1 (")
+            .AppendLine("  timeout /t 1 /nobreak >nul")
+            .AppendLine("  goto warten")
+            .AppendLine(")")
+            .AppendLine(invoke)
+            .AppendLine("echo.")
+            .AppendLine(uninstall
+                ? "echo LunaBridge wurde entfernt."
+                : "echo Fertig. LunaBridge wurde aktualisiert.")
+            .AppendLine("pause >nul")
+            .ToString();
+
+        File.WriteAllText(path, text, Encoding.ASCII);
+        return path;
+    }
+
     private void ClearLog_Click(object sender, RoutedEventArgs e) => LogBox.Clear();
 
     private void Log(string line)
@@ -490,6 +997,9 @@ public partial class MainWindow : Window
         // das Schliessen des Steuerfensters darf den Stream nicht abreissen.
         if (_service is { HasExited: false })
             Log(Loc.T("Log_WindowClosed"));
-        await _client.DisposeAsync();
+
+        // Beide Kanaele schliessen, nicht nur den der gewaehlten Kamera.
+        foreach (var cam in _cameras)
+            await cam.Client.DisposeAsync();
     }
 }

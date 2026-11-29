@@ -9,6 +9,23 @@ public sealed class CameraLinkOptions
 {
     public string Host { get; init; } = "192.168.42.1";
     public int Port { get; init; } = 6666;
+
+    /// <summary>
+    /// Pin the session to one network adapter (Windows interface index). Required as soon as
+    /// more than one Luna is connected: every camera answers on the same address (192.168.42.1)
+    /// and its DHCP server can even hand out a colliding local address, so the adapter is the
+    /// only reliable discriminator. See <see cref="Networking.SocketPinning"/>. Measured
+    /// 2026-11-29: ifIndex 39 -> camera A, 46 -> camera B, both at 192.168.42.1.
+    /// </summary>
+    public int? NetworkInterfaceIndex { get; init; }
+
+    /// <summary>
+    /// Optional source address to bind to. Only meaningful while the two links' local
+    /// addresses differ; <see cref="NetworkInterfaceIndex"/> is the collision-proof form and
+    /// takes precedence in practice (both may be set).
+    /// </summary>
+    public string? LocalAddress { get; init; }
+
     /// <summary>
     /// cmd 39 auth check. Mandatory on the real camera: without it the camera accepts cmd 1 but
     /// only ever sends empty stream frames (0 video AUs) - measured 2026-11-26 twice. With it the
@@ -162,8 +179,13 @@ public sealed class CameraLink : IAsyncDisposable
 
     private async Task ConnectAsync(CancellationToken ct)
     {
-        var client = new TcpClient { NoDelay = true };
-        var connect = client.ConnectAsync(IPAddress.Parse(_opt.Host), _opt.Port);
+        var client = new TcpClient(AddressFamily.InterNetwork) { NoDelay = true };
+        // Pin to the adapter BEFORE connecting - IP_UNICAST_IF is only read on the way out.
+        var pin = LunaBridge.Core.Networking.SocketPinning.Apply(
+            client.Client, _opt.NetworkInterfaceIndex, _opt.LocalAddress);
+        if (pin is not null) Log?.Invoke($"socket pinned: {pin}");
+        var target = IPAddress.Parse(_opt.Host);
+        var connect = client.ConnectAsync(target, _opt.Port);
         var winner = await Task.WhenAny(connect, Task.Delay(_opt.ConnectTimeout, ct));
         if (winner != connect) throw new TimeoutException($"connect to {_opt.Host}:{_opt.Port} timed out");
         await connect;
@@ -171,7 +193,8 @@ public sealed class CameraLink : IAsyncDisposable
         _stream = client.GetStream();
         IsConnected = true;
         Interlocked.Exchange(ref _liveStopped, 0); // new session: cmd 2 is allowed again
-        Log?.Invoke($"connected to {_opt.Host}:{_opt.Port}");
+        Log?.Invoke($"connected to {_opt.Host}:{_opt.Port}" +
+                    (client.Client.LocalEndPoint is IPEndPoint lep ? $" via {lep}" : ""));
     }
 
     private async Task PumpAsync(CancellationToken ct)
