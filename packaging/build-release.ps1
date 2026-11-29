@@ -86,7 +86,11 @@ if (-not $SkipPublish) {
         foreach ($pair in @(@{ P = 'src\LunaBridge.Service\LunaBridge.Service.csproj'; O = 'app' },
                             @{ P = 'src\LunaBridge.Client\LunaBridge.Client.csproj';   O = 'client' })) {
             Write-Host "  $($pair.P) -> payload\$($pair.O)"
+            # -p:Version stempelt die Assembly-Version. Ohne sie tragen die Binaerdateien die
+            # Standardversion 1.0.0 aus dem SDK: jedes Diagnoseprotokoll, jeder Ausnahmetext und
+            # jede Anzeige, die nicht auf die VERSION-Datei schaut, meldete dann eine falsche Fassung.
             & dotnet publish $pair.P -c Release -r win-x64 --self-contained true `
+                -p:Version=$Version `
                 -o (Join-Path $Payload $pair.O) --nologo -v minimal
             if ($LASTEXITCODE -ne 0) { Fail "dotnet publish fehlgeschlagen fuer $($pair.P)" }
         }
@@ -193,6 +197,13 @@ if (Test-Path $zip) {
 }
 Compress-Archive -Path (Join-Path $StagingRoot '*') -DestinationPath $zip -CompressionLevel Optimal
 $size = (Get-Item $zip).Length
+$hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
 Write-Host ("`nFERTIG: {0}  ({1:N1} MB)" -f $zip, ($size / 1MB)) -ForegroundColor Green
-Write-Host ("SHA256: {0}" -f (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower())
+Write-Host ("SHA256: {0}" -f $hash)
+# Das Nachbar-Asset ist Pflicht, nicht Kuer: der Client laedt beim Selbst-Update genau
+# "<Archiv>.sha256" herunter und bricht ab, wenn es fehlt (UpdateChecker.VerifyAsync).
+# Deshalb gehoert es zu JEDEM Release hochgeladen - zusammen mit dem Archiv.
+$shaFile = "$zip.sha256"
+Set-Content -Path $shaFile -Value ("{0}  {1}" -f $hash, (Split-Path $zip -Leaf)) -Encoding ASCII
+Write-Host ("Pruefsumme: {0}" -f $shaFile)
 Write-Host ("Inhalt: {0} Dateien" -f (Get-ChildItem $StagingRoot -Recurse -File).Count)
