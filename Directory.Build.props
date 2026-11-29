@@ -7,7 +7,7 @@
     und legt zusaetzlich eine VERSION-Datei neben die EXE. Beides ist noetig:
 
     Ohne diese Zeile tragen die Assemblies die SDK-Vorgabe 1.0.0. Ein Entwicklungsbuild meldet
-    dann 1.0.0, waehrend das neueste Release (z. B. 1.1.1) weiter ist - der Client bietet daraufhin
+    dann 1.0.0, waehrend das neueste Release (z. B. 1.1.2) weiter ist - der Client bietet daraufhin
     dauerhaft ein Update an, das er gar nicht braucht (LunaVersion liest die Assembly-Version,
     wenn keine VERSION-Datei daneben liegt).
 
@@ -15,7 +15,7 @@
     -Version von build-release.ps1.
   -->
   <PropertyGroup>
-    <Version>1.1.1</Version>
+    <Version>1.1.2</Version>
     <Product>LunaBridge</Product>
   </PropertyGroup>
 
