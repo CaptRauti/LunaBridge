@@ -39,6 +39,11 @@
   Removes service, registrations and shortcuts. Logs and settings stay unless
   -Purge is given.
 
+.PARAMETER IfIndex
+  Interface index of the WiFi adapter the camera is bound to (e.g. 39 = WLAN 3).
+  Both cameras answer on the same 192.168.42.1, so each one needs its own adapter.
+  0 (default) = keep the value of an existing installation, otherwise no binding.
+
 .PARAMETER Language
   auto (default) | de | en - language of all messages.
 
@@ -54,6 +59,7 @@ param(
     [string]$InstallDir = 'C:\ProgramData\LunaBridge',
     [string]$Ip         = '192.168.42.1',
     [string]$VcamName   = 'LunaBridge',
+    [int]$IfIndex       = 0,
     [switch]$Uninstall,
     [switch]$Purge,
     [switch]$DryRun,
@@ -120,6 +126,8 @@ $script:Msg = @{
     'svc.header'          = @('--- Dienst ---', '--- service ---')
     'svc.exeMissing'      = @('Dienst-EXE fehlt: {0}', 'service EXE missing: {0}')
     'svc.oldRemoved'      = @('  alte Dienstregistrierung entfernt', '  old service registration removed')
+    'svc.ifIndexKept'     = @('  Adapterbindung uebernommen: --if-index {0} (aus der vorhandenen Installation)',
+                              '  kept adapter binding: --if-index {0} (from the existing installation)')
     'svc.created'         = @('  Dienst angelegt: {0}', '  service created: {0}')
     'svc.createFail'      = @('sc create fehlgeschlagen (exit={0}) - laeuft das Skript erhoeht?',
                               'sc create failed (exit={0}) - is the script running elevated?')
@@ -505,6 +513,17 @@ function Register-Service {
 
     $existing = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
     if ($existing) {
+        # Adapterbindung erhalten: die Kamera haengt ueber --if-index an EINEM WLAN-Adapter
+        # (beide Kameras antworten unter 192.168.42.1). Fehlt die Zeile nach dem Update,
+        # laesst Windows raten, welcher Adapter gemeint ist. Ohne -IfIndex wird der Wert
+        # der vorhandenen Installation uebernommen.
+        if ($IfIndex -le 0) {
+            $oldBin = (Get-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Services\$ServiceName" -Name ImagePath -ErrorAction SilentlyContinue).ImagePath
+            if ($oldBin -match '--if-index\s+(\d+)') {
+                $script:IfIndex = [int]$Matches[1]
+                Write-Log (Tr 'svc.ifIndexKept' @($script:IfIndex))
+            }
+        }
         if ($existing.Status -ne 'Stopped') { Stop-Service $ServiceName -Force; Start-Sleep -Seconds 2 }
         & sc.exe delete $ServiceName | Out-Null
         Start-Sleep -Seconds 1
@@ -515,8 +534,9 @@ function Register-Service {
     # der LocalSystem-Sitzung. --vcam-lifetime session: die Kamera lebt, solange der
     # Dienst laeuft (er laeuft dauerhaft).
     $ffmpeg = Join-Path $BinDir 'ffmpeg.exe'
-    $binPath = '"{0}" --service --ip {1} --ffmpeg "{2}" --vcam-name {3} --vcam-lifetime session --vcam-access all' `
-               -f $exe, $Ip, $ffmpeg, $VcamName
+    $ifArg = if ($IfIndex -gt 0) { ' --if-index {0}' -f $IfIndex } else { '' }
+    $binPath = '"{0}" --service --ip {1}{2} --ffmpeg "{3}" --vcam-name {4} --vcam-lifetime session --vcam-access all' `
+               -f $exe, $Ip, $ifArg, $ffmpeg, $VcamName
 
     & sc.exe create $ServiceName binPath= $binPath start= auto obj= LocalSystem DisplayName= $DisplayName | Out-Null
     if ($LASTEXITCODE -ne 0) { throw (Tr 'svc.createFail' @($LASTEXITCODE)) }
