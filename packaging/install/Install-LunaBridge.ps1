@@ -211,8 +211,8 @@ $script:Msg = @{
     'run.logPath'         = @('Protokoll: {0}', 'log: {0}')
     'dry.header'          = @('--- DryRun: es wird nichts geaendert ---', '--- dry run: nothing will be changed ---')
     'dry.target'          = @('geplantes Ziel:   {0}', 'planned install dir: {0}')
-    'dry.service'         = @('geplanter Dienst: {0}  binPath: "{1}" --service --ip {2} --ffmpeg "{3}" --vcam-name {4} --vcam-lifetime session --vcam-access all',
-                              'planned service:  {0}  binPath: "{1}" --service --ip {2} --ffmpeg "{3}" --vcam-name {4} --vcam-lifetime session --vcam-access all')
+    'dry.service'         = @('geplanter Dienst: {0}  binPath: "{1}" --service --ip {2}{5} --ffmpeg "{3}" --vcam-name {4} --vcam-lifetime session --vcam-access all',
+                              'planned service:  {0}  binPath: "{1}" --service --ip {2}{5} --ffmpeg "{3}" --vcam-name {4} --vcam-lifetime session --vcam-access all')
     'dry.reg'             = @('geplante Registrierung: {0} und {1} (HKLM\SOFTWARE\Classes\CLSID)',
                               'planned registration: {0} and {1} (HKLM\SOFTWARE\Classes\CLSID)')
     'dry.problems'        = @('Probleme: {0}', 'problems: {0}')
@@ -505,25 +505,30 @@ function Register-Endpoints {
     if ($registered -ne $ax) { Write-Log (Tr 'reg.axElsewhere' @($registered, $ax)) 'WARN' }
 }
 
+function Resolve-IfIndex {
+    # Adapterbindung: die Kamera haengt ueber --if-index an EINEM WLAN-Adapter (beide Kameras
+    # antworten unter 192.168.42.1). Fehlt die Zeile, laesst Windows raten, welcher Adapter
+    # gemeint ist. Ohne -IfIndex wird der Wert der vorhandenen Installation uebernommen, damit
+    # ein Update die Bindung nicht verliert.
+    if ($IfIndex -gt 0) { return $IfIndex }
+    $oldBin = (Get-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Services\$ServiceName" -Name ImagePath -ErrorAction SilentlyContinue).ImagePath
+    if ($oldBin -match '--if-index\s+(\d+)') {
+        Write-Log (Tr 'svc.ifIndexKept' @([int]$Matches[1]))
+        return [int]$Matches[1]
+    }
+    return 0
+}
+
 function Register-Service {
     Write-Log (Tr 'svc.header')
 
     $exe = Join-Path $AppDir 'lunabridge-service.exe'
     if (-not (Test-Path $exe)) { throw (Tr 'svc.exeMissing' @($exe)) }
 
+    $IfIndex = Resolve-IfIndex
+
     $existing = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
     if ($existing) {
-        # Adapterbindung erhalten: die Kamera haengt ueber --if-index an EINEM WLAN-Adapter
-        # (beide Kameras antworten unter 192.168.42.1). Fehlt die Zeile nach dem Update,
-        # laesst Windows raten, welcher Adapter gemeint ist. Ohne -IfIndex wird der Wert
-        # der vorhandenen Installation uebernommen.
-        if ($IfIndex -le 0) {
-            $oldBin = (Get-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Services\$ServiceName" -Name ImagePath -ErrorAction SilentlyContinue).ImagePath
-            if ($oldBin -match '--if-index\s+(\d+)') {
-                $script:IfIndex = [int]$Matches[1]
-                Write-Log (Tr 'svc.ifIndexKept' @($script:IfIndex))
-            }
-        }
         if ($existing.Status -ne 'Stopped') { Stop-Service $ServiceName -Force; Start-Sleep -Seconds 2 }
         & sc.exe delete $ServiceName | Out-Null
         Start-Sleep -Seconds 1
@@ -709,8 +714,10 @@ if ($DryRun) {
     Test-Prereqs
     Test-Payload
     Write-Log (Tr 'dry.target' @($InstallDir))
+    $ifIdx = Resolve-IfIndex
+    $ifArg = if ($ifIdx -gt 0) { ' --if-index {0}' -f $ifIdx } else { '' }
     Write-Log (Tr 'dry.service' @($ServiceName, (Join-Path $AppDir 'lunabridge-service.exe'), $Ip,
-        (Join-Path $BinDir 'ffmpeg.exe'), $VcamName))
+        (Join-Path $BinDir 'ffmpeg.exe'), $VcamName, $ifArg))
     Write-Log (Tr 'dry.reg' @($FilterClsid, $MediaSourceClsid))
     Write-Log (Tr 'dry.problems' @($script:Problems))
     if ($script:Problems -gt 0) { exit 1 }
