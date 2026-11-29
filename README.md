@@ -186,4 +186,4 @@ buy me a coffee — that is what keeps the protocol work going:
 
 ## License
 
-Apache-2.0 (to be finalised).
+Apache-2.0 — see [LICENSE](LICENSE). Copyright 2026 CaptRauti.

@@ -198,4 +198,4 @@ gespart hat, kannst du mir einen Kaffee spendieren — das hält die Protokollar
 
 ## Lizenz
 
-Apache-2.0 (finale Fassung folgt).
+Apache-2.0 — siehe [LICENSE](LICENSE). Copyright 2026 CaptRauti.
