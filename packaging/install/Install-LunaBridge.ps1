@@ -722,14 +722,18 @@ function Write-UninstallEntry {
     # geloescht werden - dann liefe die Deinstallation ins Leere.
     $ps = Join-Path $InstallScriptDir 'Install-LunaBridge.ps1'
     if (-not (Test-Path $ps)) { $ps = Join-Path $PSScriptRoot 'Install-LunaBridge.ps1' }
-    & reg.exe add $UninstallKey /ve /d 'LunaBridge' /f | Out-Null
-    & reg.exe add $UninstallKey /v DisplayName /d 'LunaBridge (Insta360 Luna Ultra)' /f | Out-Null
+    # reg.exe versteht den PowerShell-Pfad HKLM:\... NICHT - es antwortete mit "Ungueltiger
+    # Schluesselname" und der Eintrag fehlte deshalb in ALLEN bisherigen Installationen
+    # (gemessen 2026-11-29: HKLM und HKCU waren leer, in "Apps & Features" stand nichts).
+    New-Item -Path $UninstallKey -Force | Out-Null
+    Set-ItemProperty -Path $UninstallKey -Name '(default)'      -Value 'LunaBridge' -Force
+    Set-ItemProperty -Path $UninstallKey -Name 'DisplayName'    -Value 'LunaBridge (Insta360 Luna Ultra)' -Force
     $ver = (Get-Content (Join-Path $PayloadRoot 'VERSION') -First 1 -ErrorAction SilentlyContinue)
     if (-not $ver) { $ver = (Get-Content (Join-Path $InstallDir 'VERSION') -First 1 -ErrorAction SilentlyContinue) }
-    & reg.exe add $UninstallKey /v DisplayVersion /d "$ver" /f | Out-Null
-    & reg.exe add $UninstallKey /v Publisher /d 'LunaBridge-Projekt' /f | Out-Null
-    & reg.exe add $UninstallKey /v InstallLocation /d $InstallDir /f | Out-Null
-    & reg.exe add $UninstallKey /v UninstallString /t REG_SZ /d "powershell.exe -ExecutionPolicy Bypass -File `"$ps`" -Uninstall" /f | Out-Null
+    Set-ItemProperty -Path $UninstallKey -Name 'DisplayVersion'  -Value "$ver" -Force
+    Set-ItemProperty -Path $UninstallKey -Name 'Publisher'       -Value 'LunaBridge-Projekt' -Force
+    Set-ItemProperty -Path $UninstallKey -Name 'InstallLocation' -Value $InstallDir -Force
+    Set-ItemProperty -Path $UninstallKey -Name 'UninstallString' -Value ("powershell.exe -ExecutionPolicy Bypass -File `"$ps`" -Uninstall") -Force
     Write-Log (Tr 'apps.entry')
 }
 
