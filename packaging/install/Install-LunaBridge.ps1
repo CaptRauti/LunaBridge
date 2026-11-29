@@ -628,7 +628,8 @@ function Register-Service {
     # ohne dass jemand erhoeht nachklickt. Bewusst NUR Starten - Stoppen und Konfigurieren bleiben
     # Administratoren vorbehalten, der Dienst laeuft immerhin als LocalSystem.
     # Ohne diesen Eintrag steht in der Oberflaeche "Zugriff verweigert" (gemessen 2026-11-29).
-    $sddl = (& sc.exe sdshow $ServiceName | Select-Object -First 1)
+    # sc.exe stellt der SDDL eine Leerzeile voran - ohne Filter faengt man die und setzt nie etwas.
+    $sddl = ((& sc.exe sdshow $ServiceName) | Where-Object { $_ -match '\S' } | Select-Object -First 1)
     if ($sddl) { $sddl = $sddl.Trim() }
     if ($sddl -and $sddl -notmatch '\(A;;RP;;;IU\)') {
         # Ein eventuelles SACL (S:) muss hinter der DACL bleiben.
