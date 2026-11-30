@@ -104,7 +104,8 @@ internal static class LunaBridgeEngine
         }
 
         using var ring = FrameRing.Create(ringName, width, height, width);
-        Console.WriteLine($"ring ready: {FrameRing.RequiredSize(width, height) / 1024} KiB, {ring.Slots} slots, {ring.FrameBytes} bytes/frame");
+        Console.WriteLine($"[ring ] ready: {FrameRing.RequiredSize(width, height) / 1024} KiB, {ring.Slots} slots, " +
+                          $"{width}x{height}, Stride {width}, {ring.FrameBytes} bytes/frame");
 
         // Virtuelle Kamera (Media Foundation) - der Dienst ist ihr Wirt, nicht mehr eine
         // separate VCamSample.exe. Sie startet NACH dem Ring: die Media-Source oeffnet den
@@ -337,6 +338,7 @@ internal static class LunaBridgeEngine
         var statsTask = Task.Run(async () =>
         {
             long lastSeq = 0, lastAus = 0;
+            bool geometryWarned = false;
             var sw = System.Diagnostics.Stopwatch.StartNew();
             double lastT = 0;
             while (!cts.IsCancellationRequested)
@@ -349,6 +351,17 @@ internal static class LunaBridgeEngine
                 double auRate = (aus - lastAus) / Math.Max(0.001, t - lastT);
                 Console.WriteLine($"[stat ] decoded {fps:0.0} fps | wire {auRate:0.0} AU/s | frames={seq} | " +
                                   $"geometry={link.StreamWidth}x{link.StreamHeight}@{link.StreamFps} | connected={link.IsConnected}");
+                // Die Kamera bestimmt ihre Stream-Groesse selbst; ffmpeg skaliert sie auf die Ring-Groesse
+                // (siehe FfmpegHevcDecoder). Einmal laut sagen, wenn beides abweicht — sonst sucht man bei
+                // Bildfehlern an der falschen Stelle.
+                if (!geometryWarned && link.StreamWidth > 0 &&
+                    (link.StreamWidth != width || link.StreamHeight != height))
+                {
+                    geometryWarned = true;
+                    Console.WriteLine($"[stat ] WARNUNG: Kamera streamt {link.StreamWidth}x{link.StreamHeight}, " +
+                                      $"Ring/Filter sind {width}x{height} — ffmpeg skaliert, das Bild bleibt korrekt, " +
+                                      $"die Schaerfe folgt aber der Stream-Groesse.");
+                }
                 lastSeq = seq; lastAus = aus; lastT = t;
             }
         });

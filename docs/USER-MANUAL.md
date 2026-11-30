@@ -398,6 +398,7 @@ For a support request please attach **one** export ZIP and state:
 | Internet gone while the camera runs | camera on the only Wi-Fi adapter | use a **second adapter** (§2). |
 | Second camera delivers no picture | same adapter, same ring | own adapter + own service (§6). |
 | Virtual camera missing after an update | filter not registered | run `Install.cmd` again (administrator). |
+| Picture skewed, doubled several times, grey (OBS/Teams/Zoom) | camera stream and ring had different sizes — the filter is built for a fixed 1280×720 | **Install the update** (§11): from 1.1.7 the service scales the stream to the ring size. If the ring still does not match, the filter shows **black** instead of a shifted picture and `service.log` names both sizes ("WARNUNG: Ring liefert …") — export the logs (§13). |
 | Nothing is clear | — | **Export logs (ZIP)…** and §13. |
 
 ---

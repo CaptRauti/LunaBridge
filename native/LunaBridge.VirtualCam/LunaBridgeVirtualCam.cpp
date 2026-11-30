@@ -834,6 +834,7 @@ private:
     std::vector<unsigned char> m_rotated;  // Zielpuffer der 180-Grad-Drehung
     bool m_rotate180;
     bool m_loggedFirstFrame;
+    bool m_geometryMismatch;
     bool m_bRgb32;
     bool m_rgb32BottomUp;
     REFERENCE_TIME m_rtNext;
@@ -843,7 +844,7 @@ private:
 CLunaBridgeStream::CLunaBridgeStream(HRESULT* phr, CSource* pParent, LPCWSTR pPinName, CLbProcAmp* pProcAmp)
     : CSourceStream(L"LunaBridge", phr, pParent, pPinName),
       m_procAmp(pProcAmp), m_procAmpInterface(nullptr),
-      m_rotate180(false), m_loggedFirstFrame(false), m_bRgb32(false), m_rgb32BottomUp(true), m_rtNext(0), m_lastTick(0)
+      m_rotate180(false), m_loggedFirstFrame(false), m_geometryMismatch(false), m_bRgb32(false), m_rgb32BottomUp(true), m_rtNext(0), m_lastTick(0)
 {
     m_frame.resize(kNv12Bytes);
     m_rotated.resize(kNv12Bytes);
@@ -875,16 +876,45 @@ HRESULT CLunaBridgeStream::FillBuffer(IMediaSample* pSample)
 
     __int64 ts = 0;
     const bool haveFrame = m_ring.ReadFrame(m_frame, ts);
-    if (!haveFrame)
+
+    // Ring-Header ist die einzige Wahrheit ueber die Geometrie; kWidth/kHeight sagen nur, was
+    // dieser Filter ankuendigt. Weicht beides ab, wuerde unten ein falscher Ausschnitt entstehen
+    // (Stride-Versatz: diagonale Treppen, Geisterbilder, Chroma landet im Y-Bereich = Graustufen).
+    // Dann lieber schwarz als Muell — und den Grund laut ins Log.
+    const RingHeader* hdr = m_ring.Header();
+    const int rw = hdr ? hdr->width : 0;
+    const int rh = hdr ? hdr->height : 0;
+    const int rs = hdr ? hdr->stride : 0;
+    const bool mismatch = haveFrame && hdr &&
+                          (rw != kWidth || rh != kHeight || rs != kWidth);
+    if (mismatch != m_geometryMismatch)
     {
-        // no publisher yet: deliver black rather than stalling the graph
-        memset(m_frame.data(), 0x10, kNv12Bytes);
+        m_geometryMismatch = mismatch;
+        if (mismatch)
+            CamLog("WARNUNG: Ring liefert %dx%d (Stride %d), dieser Filter kuendigt %dx%d (Stride %d) an - "
+                   "deshalb kommt schwarz statt eines versetzten Bildes. Behebung: Dienst mit "
+                   "--width %d --height %d starten (oder neu starten, falls der Ring von einer "
+                   "alten Instanz stammt).",
+                rw, rh, rs, kWidth, kHeight, kWidth, kWidth, kHeight);
+        else
+            CamLog("Ring wieder %dx%d (Stride %d) - Bild kommt zurueck", rw, rh, rs);
     }
-    else if (!m_loggedFirstFrame)
+
+    if (haveFrame && !m_loggedFirstFrame)
     {
         m_loggedFirstFrame = true;
-        CamLog("Erstes Ring-Bild: %dx%d, Format %s, Zeitstempel %lld ms",
-            kWidth, kHeight, m_bRgb32 ? "RGB32" : "NV12", ts);
+        CamLog("Erstes Ring-Bild: %dx%d, Stride %d, Format %s, Zeitstempel %lld ms",
+            rw, rh, rs, m_bRgb32 ? "RGB32" : "NV12", ts);
+    }
+
+    // Invariante: die Puffer unten sind immer kNv12Bytes gross (ReadFrame waechst nur).
+    if (m_frame.size() < (size_t)kNv12Bytes) m_frame.resize(kNv12Bytes);
+    if (m_rotated.size() < (size_t)kNv12Bytes) m_rotated.resize(kNv12Bytes);
+
+    if (!haveFrame || m_geometryMismatch)
+    {
+        // no publisher yet / falsche Geometrie: schwarz liefern statt den Graphen zu blockieren
+        memset(m_frame.data(), 0x10, kNv12Bytes);
     }
 
     // Die Regler wirken auf unsere Kopie (m_frame/m_rotated), nie auf den

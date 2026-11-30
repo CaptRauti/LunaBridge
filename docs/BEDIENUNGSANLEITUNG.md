@@ -406,6 +406,7 @@ Für eine Support-Anfrage bitte **ein** Export-ZIP anhängen und darin nennen:
 | Internet weg, solange Kamera läuft | Kamera auf dem einzigen WLAN-Adapter | **zweiten Adapter** verwenden (§2). |
 | Zweite Kamera liefert kein Bild | gleicher Adapter, gleicher Ring | eigener Adapter + eigener Dienst (§6). |
 | Virtuelle Kamera fehlt nach Update | Filter nicht registriert | `Install.cmd` erneut (Administrator). |
+| Bild versetzt, mehrfach doppelt, grau (OBS/Teams/Zoom) | Kamera-Stream und Ring hatten verschiedene Größe — der Filter ist fest auf 1280×720 gebaut | **Update einspielen** (§11): ab 1.1.7 skaliert der Dienst den Stream auf die Ringgröße. Passt der Ring trotzdem nicht, zeigt der Filter **schwarz** statt eines versetzten Bildes und `service.log` nennt beide Größen („WARNUNG: Ring liefert …“) — Log exportieren (§13). |
 | Alles unklar | — | **Logs exportieren (ZIP)…** und §13. |
 
 ---

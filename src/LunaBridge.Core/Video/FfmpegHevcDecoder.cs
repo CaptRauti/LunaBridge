@@ -38,6 +38,12 @@ public sealed class FfmpegHevcDecoder : IDisposable
             "-hide_banner", "-loglevel", "error",
             "-fflags", "nobuffer", "-flags", "low_delay",
             "-f", "hevc", "-i", "pipe:0",
+            // Die Stream-Groesse bestimmt die Kamera (Aufloesungsfeld in cmd 1, Firmware, Ausrichtung).
+            // Ring und DirectShow-Filter sind aber fest auf Width x Height verdrahtet, und gelesen wird
+            // stur FrameBytes pro Bild: kommt der Stream anders, wird jedes Bild ein verschobener
+            // Ausschnitt (diagonale Treppen, Geisterbilder, Chroma im Y-Bereich = Graustufen).
+            // Deshalb hier hart auf die Zielgroesse skalieren, statt die Kamera-Groesse anzunehmen.
+            "-vf", $"scale={width}:{height}:flags=bilinear",
             "-pix_fmt", "nv12", "-f", "rawvideo", "pipe:1"
         }) psi.ArgumentList.Add(a);
 

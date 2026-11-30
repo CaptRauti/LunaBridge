@@ -144,6 +144,7 @@ LAN behält.
 | 8 | Zweite Kamera (eigener Dienst je Adapter), Log-Export (ZIP), Auto-Update, Deinstallation aus der GUI, Live-Regler | ✅ fertig (Paket 1.1.0) |
 | 9 | WLAN-Auto-Verbindung beim Dienststart, WLAN-Reconnect-Knopf, Hilfe in der App, Handbücher als PDF im Archiv | ✅ fertig (1.1.5) |
 | 10 | WLAN-Join im Betrieb jede Minute wiederholen, solange kein Bild ankommt (Kamera später einschaltbar) | ✅ fertig (1.1.6) |
+| 11 | Bildfehler aus der virtuellen Kamera: Dienst skaliert auf die Ringgröße, Filter prüft den Ring-Header und liefert schwarz statt eines versetzten Bildes | ✅ fertig (1.1.7) |
 
 Die Phasen 0–5 sind gegen eine echte Luna Ultra verifiziert: BLE-Bootstrap und
 WLAN-Beitritt an der echten Hardware, danach Live-HEVC-Demux, Media-Foundation-Decode
@@ -156,6 +157,34 @@ WLAN-Beitritt an der echten Hardware, danach Live-HEVC-Demux, Media-Foundation-D
 **Offen (Evaluierung):** die Luna als **Client in einem Infrastruktur-WLAN** betreiben
 (Station-Mode) — siehe
 [`docs/design/station-mode-multi-device.md`](docs/design/station-mode-multi-device.md).
+
+## Wenn das Bild versetzt oder farblos ankommt
+
+Diagonale Treppen, mehrfach versetzte Geisterbilder, Graustufen mit Farbstich: das ist kein
+OBS-Formatfehler, und in den Eigenschaften der Kamera lässt sich dafür auch nichts einstellen —
+der Filter bietet nur 1280×720 (NV12/RGB32) an. Ursache ist eine **Geometrie-Abweichung zwischen
+Ring und Filter**: der Filter kündigt fest 1280×720 (Stride 1280) an, und wenn der Kamerastream in
+einer anderen Größe ankommt (Firmware, Ausrichtung, anderes Modell), wird jedes Bild als falscher
+Ausschnitt gelesen.
+
+Seit dem Skalierungs-Fix:
+
+- ffmpeg skaliert den Stream hart auf die Ring-Größe (`-vf scale=W:H`) — das Bild bleibt korrekt,
+  auch wenn die Kamera anders liefert. Die Schärfe folgt der Stream-Größe; der Dienst schreibt beim
+  ersten Abweichen eine `WARNUNG` mit beiden Größen ins Log.
+- Der Filter liest jetzt den Ring-Header. Passt er nicht zu dem, was der Filter ankündigt, liefert
+  er **schwarz** und schreibt den Grund ins Kamera-Log, statt ein versetztes Bild zu zeigen.
+
+Prüfen beim Tester:
+
+```powershell
+Select-String -Path C:\ProgramData\LunaBridge\service.log -Pattern 'geometry=|WARNUNG' | Select-Object -Last 5
+Get-CimInstance Win32_Process -Filter "Name='lunabridge-service.exe'" | Select-Object ProcessId,SessionId,CommandLine
+```
+
+Zwei `lunabridge-service.exe`-Prozesse (einer in Session 0 als Dienst, einer in Session 1 von Hand
+gestartet) schreiben in denselben Ring und erzeugen zerrissene Frames mit Versatzbändern — das ist
+kein Geometrie-Problem, sondern Doppelbetrieb.
 
 ## Bauen & testen
 

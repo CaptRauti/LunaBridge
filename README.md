@@ -133,6 +133,7 @@ carries a `192.168.42.0/24` route, so the main adapter keeps internet/LAN.
 | 8 | Second camera (one service per adapter), log export (ZIP), auto-update, uninstall from the GUI, live slider | ✅ done (1.1.0 package) |
 | 9 | Wi-Fi auto-join at service start, Wi-Fi reconnect button, in-app help, manuals as PDF in the archive | ✅ done (1.1.5) |
 | 10 | Repeat the Wi-Fi join every minute while no picture arrives (camera can be switched on later) | ✅ done (1.1.6) |
+| 11 | Picture corruption from the virtual camera: the service scales to the ring size, the filter checks the ring header and returns black instead of a shifted picture | ✅ done (1.1.7) |
 
 Phases 0–5 are verified against a real Luna Ultra: BLE bootstrap and Wi-Fi join on
 the real hardware, then live HEVC demux, Media Foundation decode (720p30) into the
@@ -145,6 +146,33 @@ shared ring and an ffmpeg capture from the DirectShow virtual camera.
 **Open (evaluation):** run the Luna as a **client in an infrastructure WLAN**
 (station mode) — see
 [`docs/design/station-mode-multi-device.md`](docs/design/station-mode-multi-device.md).
+
+## When the picture arrives skewed or colourless
+
+Diagonal stair-steps, several times offset ghosts, greyscale with a colour cast: this is not an OBS
+format problem, and the camera properties dialog cannot fix it — the filter only offers 1280×720
+(NV12/RGB32). The cause is a **geometry mismatch between the ring and the filter**: the filter
+announces a fixed 1280×720 (stride 1280), and if the camera stream arrives in another size
+(firmware, orientation, another model), every frame is read as a wrong slice.
+
+Since the scaling fix:
+
+- ffmpeg scales the stream hard to the ring size (`-vf scale=W:H`), so the picture stays correct even
+  when the camera delivers something else. Sharpness follows the stream size; the service logs a
+  `WARNUNG` with both sizes the first time they differ.
+- The filter now reads the ring header. If it does not match what the filter announces, the filter
+  returns **black** and logs the reason, instead of showing a shifted image.
+
+Check on the tester's machine:
+
+```powershell
+Select-String -Path C:\ProgramData\LunaBridge\service.log -Pattern 'geometry=|WARNUNG' | Select-Object -Last 5
+Get-CimInstance Win32_Process -Filter "Name='lunabridge-service.exe'" | Select-Object ProcessId,SessionId,CommandLine
+```
+
+Two `lunabridge-service.exe` processes (one in session 0 as the service, one started by hand in
+session 1) write into the same ring and produce torn frames with displaced bands — that is not a
+geometry problem but double operation.
 
 ## Build & test
 
