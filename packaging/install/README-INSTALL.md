@@ -86,6 +86,10 @@ virtuelle Kamera.
    `mehrere Kamera-WLANs gespeichert (…) - nicht eindeutig`.
 3. **Reißen** die Verbindung später ab, im Client **`WLAN verbinden`** drücken — ohne die
    Windows-WLAN-Einstellungen. Das setzt weiterhin ein **einmal manuell gekoppeltes** Netz voraus.
+   Ohne Drücken ist das nicht nötig: **solange kein Bild ankommt, versucht der Dienst den Join jede
+   Minute erneut** (abschaltbar mit `--wlan-retry-sec 0`). Du kannst die Kamera also später
+   einschalten — der Dienst holt sie sich selbst und schreibt
+   `[wlan ] 'Luna Ultra …OSC' auf 'WLAN 4' verbunden (…, Profil '…').`
 4. Die Zeilen oben zeigen den Zustand: **Dienst**, **Steuerkanal**, **Bild** (Bilder/s, Frames),
    **Kopfwinkel**, **WLAN-Karte** (`WLAN 4 (ifIndex 46)`) und **Kamera**. Daneben die Knöpfe
    **Verbinden**, **Dienst starten/stoppen**, **Bild neu starten/stoppen**, die Kamera-Kopf-Regler

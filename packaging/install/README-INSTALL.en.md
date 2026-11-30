@@ -91,7 +91,11 @@ startup** with *Check now*, and **Uninstall** for the service and the virtual ca
    `[wlan ] WARNUNG: kein gespeichertes Windows-Profil '…'` or
    `mehrere Kamera-WLANs gespeichert (…) - nicht eindeutig` (service messages are German).
 3. If the link **drops later**, press **`Connect Wi-Fi`** in the client — without the Windows Wi-Fi
-   settings. This still requires a network that was **paired manually once**.
+   settings. This still requires a network that was **paired manually once**. You do not have to
+   press anything, though: **as long as no picture arrives, the service repeats the join every
+   minute** (switch it off with `--wlan-retry-sec 0`). So you can switch the camera on later — the
+   service fetches it by itself and logs
+   `[wlan ] 'Luna Ultra …OSC' auf 'WLAN 4' verbunden (…, Profil '…').`
 4. The rows at the top show the state: **Service**, **Control channel**, **Video** (fps, frames),
    **Head angle**, **Wi-Fi adapter** (`WLAN 4 (ifIndex 46)`) and **Camera**. Next to them the
    buttons **Connect**, **Start/Stop service**, **Restart/Stop video**, the camera-head sliders and

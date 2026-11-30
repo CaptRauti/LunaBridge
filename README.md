@@ -48,9 +48,11 @@ cameras, adapter/network facts and the service logs into one file for support re
 **Move the head live while the slider is held** makes the gimbal follow the slider directly —
 without it the head moves only when you let go.
 
-**Wi-Fi without hand work (1.1.5):** the service **joins the camera's saved Wi-Fi profile by
+**Wi-Fi without hand work (1.1.5/1.1.6):** the service **joins the camera's saved Wi-Fi profile by
 itself when it starts** and logs the result — if that fails you get a clear note in the log
-instead of a silent no-picture. **Connect Wi-Fi** in the client does the same on demand (for
+instead of a silent no-picture. **As long as no picture arrives, it repeats the join once a
+minute** (1.1.6), so the camera may be switched on later — the service fetches it by itself.
+**Connect Wi-Fi** in the client does the same on demand (for
 example after the camera was off), and the **Help** button opens a quick guide inside the app —
 six steps to a picture, Wi-Fi help, troubleshooting — with a shortcut to the full manual, so it
 works in the camera WLAN where there is no internet.
@@ -130,6 +132,7 @@ carries a `192.168.42.0/24` route, so the main adapter keeps internet/LAN.
 | 7 | GUI rework, auto-live on connect, gimbal sliders, installer | ✅ done (0.1.0 package released) |
 | 8 | Second camera (one service per adapter), log export (ZIP), auto-update, uninstall from the GUI, live slider | ✅ done (1.1.0 package) |
 | 9 | Wi-Fi auto-join at service start, Wi-Fi reconnect button, in-app help, manuals as PDF in the archive | ✅ done (1.1.5) |
+| 10 | Repeat the Wi-Fi join every minute while no picture arrives (camera can be switched on later) | ✅ done (1.1.6) |
 
 Phases 0–5 are verified against a real Luna Ultra: BLE bootstrap and Wi-Fi join on
 the real hardware, then live HEVC demux, Media Foundation decode (720p30) into the

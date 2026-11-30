@@ -40,6 +40,7 @@ internal static class LunaBridgeEngine
         string? wlanSsid = null;       // Kamera-AP; leer = aus den Windows-Profilen ableiten
         string? wlanProfile = null;    // Windows-Profilname, wenn er vom SSID abweicht
         int wlanTimeoutMs = 20000;     // wie lange auf die Assoziation gewartet wird
+        int wlanRetrySec = 60;         // Join im Betrieb wiederholen (0 = aus)
 
         for (int i = 0; i < args.Length; i++)
         {
@@ -66,6 +67,8 @@ internal static class LunaBridgeEngine
                 case "--wlan-profile": wlanProfile = args[++i]; break;
                 case "--no-wlan": wlanConnect = false; break;
                 case "--wlan-timeout-ms": wlanTimeoutMs = int.Parse(args[++i]); break;
+                case "--wlan-retry-sec": wlanRetrySec = int.Parse(args[++i]); break;
+                case "--no-wlan-retry": wlanRetrySec = 0; break;
                 case "--no-vcam": vcamOn = false; break;
                 case "--vcam-name": vcamName = args[++i]; break;
                 case "--vcam-clsid": vcamClsid = args[++i]; break;
@@ -85,13 +88,15 @@ internal static class LunaBridgeEngine
         Console.WriteLine($"lunabridge-service — {ip}:6666 -> {width}x{height} -> ring '{ringName}'");
 
         // Erst das Netz, dann der Ring: haengt die Kamera an einem WLAN-Adapter, den Windows
-        // gespeichert hat, aber gerade nicht verbunden hält, wuerde jeder TCP-Versuch ins Leere
-        // laufen. Der Join passiert hier einmal beim Start; scheitert er, steht der Grund im Log
-        // (und der Anwender kann die Verbindung in der Oberflaeche nachholen).
+        // gespeichert hat, aber gerade nicht verbunden haelt, wuerde jeder TCP-Versuch ins Leere
+        // laufen. Der erste Join passiert hier beim Start; scheitert er, steht der Grund im Log,
+        // und WlanAutoRetry versucht es im Betrieb weiter (siehe unten), solange kein Bild ankommt.
         if (wlanConnect)
         {
-            await EnsureCameraWlanAsync(ifIndex, wlanSsid, wlanProfile,
-                                        TimeSpan.FromMilliseconds(Math.Max(1000, wlanTimeoutMs)), cts.Token);
+            var first = await JoinCameraWlanAsync(ifIndex, wlanSsid, wlanProfile,
+                                                  TimeSpan.FromMilliseconds(Math.Max(1000, wlanTimeoutMs)),
+                                                  verbose: true, cts.Token);
+            if (first.Full.Length > 0) Console.WriteLine($"[wlan ] {first.Full}");
         }
         else
         {
@@ -308,6 +313,26 @@ internal static class LunaBridgeEngine
             Console.WriteLine("[ctl ] control pipe disabled (--no-control)");
         }
 
+        // WLAN-Wiederholung: der Start-Join oben lief einmal. Schaltet der Anwender die Kamera erst
+        // danach ein (oder faellt das WLAN spaeter weg), versucht es dieser Task alle wlanRetrySec
+        // Sekunden erneut — aber nur, solange der Steuerkanal nicht steht. Laeuft das Bild, wird
+        // nicht mal netsh gerufen.
+        if (wlanConnect && wlanRetrySec > 0)
+            Console.WriteLine($"[wlan ] Wiederholung: alle {wlanRetrySec} s, solange kein Bild ankommt");
+        else if (wlanConnect)
+            Console.WriteLine("[wlan ] WLAN-Wiederholung aus (--wlan-retry-sec 0)");
+
+        var wlanRetryTask = Task.Run(() => WlanAutoRetry.RunAsync(
+            TimeSpan.FromSeconds(Math.Max(0, wlanRetrySec)),
+            ct => JoinCameraWlanAsync(ifIndex, wlanSsid, wlanProfile,
+                                      TimeSpan.FromMilliseconds(Math.Max(1000, wlanTimeoutMs)),
+                                      verbose: false, ct),
+            () => link.IsConnected,
+            (attempt, outcome) => Console.WriteLine(attempt == 1
+                ? $"[wlan ] {outcome.Full}"
+                : $"[wlan ] Wiederholung #{attempt}: {outcome.Short}"),
+            cts.Token));
+
         // stats
         var statsTask = Task.Run(async () =>
         {
@@ -331,99 +356,85 @@ internal static class LunaBridgeEngine
         try { await link.RunAsync(cts.Token); }
         catch (OperationCanceledException) { }
         cts.Cancel();
-        try { await Task.WhenAll(decodeTask, statsTask, stallTask, injectTask, controlTask ?? Task.CompletedTask); } catch { }
+        try { await Task.WhenAll(decodeTask, statsTask, stallTask, injectTask, wlanRetryTask, controlTask ?? Task.CompletedTask); } catch { }
         vcam?.Dispose();
         Console.WriteLine($"stopped — {ring.PublishedSeq} frames written to '{ringName}'");
         return 0;
     }
 
     /// <summary>
-    /// Bringt den Adapter auf das Kamera-WLAN, bevor die erste TCP-Verbindung versucht wird.
+    /// Ein Join-Versuch auf das Kamera-WLAN (eine netsh-Runde): Adapter aufloesen, Passendes Profil
+    /// finden, verbinden. Liefert die Protokollzeile(n) zurueck, statt selbst zu schreiben — so
+    /// benutzt der Start denselben Code wie die Wiederholung im Betrieb.
     ///
     /// Ohne Ziel (--wlan-ssid) wird aus den gespeicherten Windows-Profilen abgeleitet. Zwei Kameras
     /// in Reichweite sehen dabei gleich aus — dann wird NICHT geraten, sondern gelistet, welche
-    /// Profile gefunden wurden. Jeder Fehlschlag ist nur ein Hinweis im Log: die Kamera kann
-    /// trotzdem schon verbunden sein (Windows hat selbst gejoint), und der Anwender kann es in der
-    /// Oberflaeche nachholen.
+    /// Profile gefunden wurden. Ein Fehlschlag ist nur ein Hinweis: die Kamera kann trotzdem schon
+    /// verbunden sein (Windows hat selbst gejoint), und der Anwender kann es in der Oberflaeche
+    /// nachholen.
     /// </summary>
-    private static async Task EnsureCameraWlanAsync(
-        int? ifIndex, string? ssid, string? profileName, TimeSpan timeout, CancellationToken token)
+    /// <param name="verbose">Beim Start true: dann steht die Fortschrittszeile "verbinde ..." im Log.</param>
+    private static async Task<WlanJoinOutcome> JoinCameraWlanAsync(
+        int? ifIndex, string? ssid, string? profileName, TimeSpan timeout, bool verbose, CancellationToken token)
     {
         string? adapter = ifIndex is int idx and > 0 ? NetworkAdapterService.NameOfIndex(idx) : null;
         if (ifIndex is int missing and > 0 && adapter is null)
         {
-            Console.WriteLine($"[wlan ] WARNUNG: kein Adapter mit ifIndex {missing} - WLAN-Verbindung uebersprungen.");
-            return;
+            return WlanJoinOutcome.Failed(
+                $"WARNUNG: kein Adapter mit ifIndex {missing} - WLAN-Verbindung uebersprungen.",
+                $"kein Adapter mit ifIndex {missing}");
         }
 
         if (string.IsNullOrWhiteSpace(ssid))
         {
+            IReadOnlyList<WlanConnector.WlanProfileEntry> profiles;
             try
             {
-                var profiles = WlanConnector.ParseProfiles(
+                profiles = WlanConnector.ParseProfiles(
                     await WlanConnector.RunNetshAsync("wlan show profiles", token));
-                var match = WlanConnector.MatchCameraProfile(profiles, adapter);
-                if (match is null)
-                {
-                    var cameras = profiles.Select(p => p.Name)
-                        .Where(n => n.Contains("Luna", StringComparison.OrdinalIgnoreCase) ||
-                                    n.EndsWith(".OSC", StringComparison.OrdinalIgnoreCase))
-                        .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-                    Console.WriteLine(cameras.Count == 0
-                        ? "[wlan ] kein gespeichertes Kamera-WLAN-Profil gefunden - die Kamera einmal in den " +
-                          "Windows-WLAN-Einstellungen verbinden, danach laeuft es hier automatisch."
-                        : $"[wlan ] mehrere Kamera-WLANs gespeichert ({string.Join(", ", cameras)}) - nicht eindeutig, " +
-                          "bitte dem Dienst die SSID mitgeben: --wlan-ssid \"<ssid>\".");
-                    return;
-                }
-
-                ssid = match;
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"[wlan ] WARNUNG: gespeicherte Profile nicht lesbar: {ex.Message}");
-                return;
+                return WlanJoinOutcome.Failed(
+                    $"WARNUNG: gespeicherte Profile nicht lesbar: {ex.Message}",
+                    $"Profile nicht lesbar: {ex.Message}");
             }
+
+            var match = WlanConnector.MatchCameraProfile(profiles, adapter);
+            if (match is null)
+            {
+                var cameras = profiles.Select(p => p.Name)
+                    .Where(n => n.Contains("Luna", StringComparison.OrdinalIgnoreCase) ||
+                                n.EndsWith(".OSC", StringComparison.OrdinalIgnoreCase))
+                    .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                return cameras.Count == 0
+                    ? WlanJoinOutcome.Failed(
+                        "kein gespeichertes Kamera-WLAN-Profil gefunden - die Kamera einmal in den " +
+                        "Windows-WLAN-Einstellungen verbinden, danach laeuft es hier automatisch.",
+                        "kein Kamera-WLAN-Profil gespeichert")
+                    : WlanJoinOutcome.Failed(
+                        $"mehrere Kamera-WLANs gespeichert ({string.Join(", ", cameras)}) - nicht eindeutig, " +
+                        "bitte dem Dienst die SSID mitgeben: --wlan-ssid \"<ssid>\".",
+                        $"mehrere Kamera-WLANs gespeichert ({string.Join(", ", cameras)})");
+            }
+
+            ssid = match;
         }
 
-        Console.WriteLine($"[wlan ] verbinde '{ssid}'{(adapter is null ? "" : $" auf '{adapter}'")} ...");
+        if (verbose)
+            Console.WriteLine($"[wlan ] verbinde '{ssid}'{(adapter is null ? "" : $" auf '{adapter}'")} ...");
+
         WlanConnector.WlanConnectResult result;
         try
         {
             result = await WlanConnector.EnsureConnectedAsync(adapter, ssid, profileName, timeout, token);
         }
+        catch (OperationCanceledException) { throw; }
         catch (Exception ex)
         {
-            Console.WriteLine($"[wlan ] WARNUNG: {ex.Message}");
-            return;
+            return WlanJoinOutcome.Failed($"WARNUNG: {ex.Message}", ex.Message);
         }
 
-        const string hint = "Hinweis: einmal manuell mit dem Kamera-WLAN verbinden (Windows-WLAN-Einstellungen) " +
-                            "oder in der Oberflaeche 'WLAN verbinden' druecken.";
-        switch (result.Reason)
-        {
-            case WlanConnector.WlanConnectReason.AlreadyConnected:
-                Console.WriteLine($"[wlan ] '{result.Ssid}' ist auf '{result.InterfaceName}' bereits verbunden.");
-                break;
-            case WlanConnector.WlanConnectReason.Connected:
-                Console.WriteLine($"[wlan ] '{result.Ssid}' auf '{result.InterfaceName}' verbunden " +
-                                  $"({result.Elapsed.TotalSeconds:0.0} s, Profil '{result.Profile}').");
-                break;
-            case WlanConnector.WlanConnectReason.NoProfile:
-                Console.WriteLine($"[wlan ] WARNUNG: kein gespeichertes Windows-Profil '{result.Profile}' " +
-                                  $"(Adapter '{result.InterfaceName}'). Gespeichert sind: {result.Detail}. {hint}");
-                break;
-            case WlanConnector.WlanConnectReason.NoInterface:
-                Console.WriteLine($"[wlan ] WARNUNG: keine WLAN-Schnittstelle fuer den Join " +
-                                  $"(gefunden: {result.Detail ?? "keine"}). {hint}");
-                break;
-            case WlanConnector.WlanConnectReason.Timeout:
-                Console.WriteLine($"[wlan ] WARNUNG: '{result.Ssid}' nach {result.Elapsed.TotalSeconds:0} s nicht " +
-                                  $"verbunden (Adapter '{result.InterfaceName}'). {hint}");
-                break;
-            default:
-                Console.WriteLine($"[wlan ] WARNUNG: Verbindung nicht moeglich ({result.Reason}) - {result.Detail}. {hint}");
-                break;
-        }
+        return WlanJoinOutcome.From(result);
     }
 }

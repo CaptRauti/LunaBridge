@@ -52,9 +52,11 @@ Kameras, Adapter-/Netzangaben und die Dienst-Protokolle in eine Datei für Suppo
 **Kopf live bewegen, während der Regler gehalten wird** lässt den Gimbal direkt mit dem Regler
 mitfahren — ohne sie fährt er erst beim Loslassen auf die Position.
 
-**WLAN ohne Handarbeit (1.1.5):** Der Dienst **verbindet sich beim Start selbst mit dem
+**WLAN ohne Handarbeit (1.1.5/1.1.6):** Der Dienst **verbindet sich beim Start selbst mit dem
 gespeicherten WLAN-Profil der Kamera** und protokolliert das Ergebnis — schlägt es fehl, steht
-ein klarer Hinweis im Protokoll statt eines stillen schwarzen Bildes. **WLAN verbinden** im
+ein klarer Hinweis im Protokoll statt eines stillen schwarzen Bildes. **Solange kein Bild ankommt,
+wiederholt er den Join jede Minute** (1.1.6): die Kamera darf also später eingeschaltet werden,
+der Dienst holt sie sich selbst. **WLAN verbinden** im
 Client macht dasselbe auf Knopfdruck (z. B. nachdem die Kamera aus war), und **Hilfe** öffnet
 eine Kurzanleitung direkt in der App — sechs Schritte zum Bild, WLAN-Hilfe, Fehlersuche — mit
 Knopf zur vollständigen PDF. Das funktioniert auch im Kamera-WLAN, wo es kein Internet gibt.
@@ -141,6 +143,7 @@ LAN behält.
 | 7 | GUI-Überarbeitung, Auto-Live beim Verbinden, Gimbal-Regler, Installer | ✅ fertig (Paket 0.1.0 veröffentlicht) |
 | 8 | Zweite Kamera (eigener Dienst je Adapter), Log-Export (ZIP), Auto-Update, Deinstallation aus der GUI, Live-Regler | ✅ fertig (Paket 1.1.0) |
 | 9 | WLAN-Auto-Verbindung beim Dienststart, WLAN-Reconnect-Knopf, Hilfe in der App, Handbücher als PDF im Archiv | ✅ fertig (1.1.5) |
+| 10 | WLAN-Join im Betrieb jede Minute wiederholen, solange kein Bild ankommt (Kamera später einschaltbar) | ✅ fertig (1.1.6) |
 
 Die Phasen 0–5 sind gegen eine echte Luna Ultra verifiziert: BLE-Bootstrap und
 WLAN-Beitritt an der echten Hardware, danach Live-HEVC-Demux, Media-Foundation-Decode

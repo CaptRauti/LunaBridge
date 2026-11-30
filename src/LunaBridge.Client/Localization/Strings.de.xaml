@@ -35,7 +35,7 @@
     <sys:String x:Key="Btn_Connect">Verbinden</sys:String>
     <sys:String x:Key="Tip_Connect">Verbindet dieses Fenster mit dem laufenden Dienst. Passiert beim Start automatisch.</sys:String>
     <sys:String x:Key="Btn_WlanConnect">WLAN verbinden</sys:String>
-    <sys:String x:Key="Tip_WlanConnect">Bringt den Adapter dieser Kamera auf das Kamera-WLAN (gespeichertes Windows-Profil) — ohne die Windows-WLAN-Einstellungen. Der Dienst versucht das schon beim Start.</sys:String>
+    <sys:String x:Key="Tip_WlanConnect">Bringt den Adapter dieser Kamera auf das Kamera-WLAN (gespeichertes Windows-Profil) — ohne die Windows-WLAN-Einstellungen. Der Dienst versucht das schon beim Start und danach jede Minute, solange kein Bild ankommt.</sys:String>
     <sys:String x:Key="Btn_ServiceStart">Dienst starten</sys:String>
     <sys:String x:Key="Tip_ServiceStart">Nur nötig, wenn der Windows-Dienst nicht läuft. Läuft er bereits, passiert nichts.</sys:String>
     <sys:String x:Key="Btn_ServiceStop">Dienst stoppen</sys:String>
@@ -249,7 +249,7 @@
     <sys:String x:Key="Help_StartHead">In sechs Schritten zum Bild</sys:String>
     <sys:String x:Key="Help_Start">1. Installieren: Install.cmd aus dem entpackten Archiv doppelklicken, UAC-Abfrage bestätigen.
 2. LunaBridge starten (Startmenü oder Desktop-Verknüpfung).
-3. Kamera einschalten und den Rechner mit ihrem WLAN verbinden — in den Windows-WLAN-Einstellungen oder hier über „WLAN verbinden“; beim Dienststart versucht LunaBridge es von selbst.
+3. Kamera einschalten und den Rechner mit ihrem WLAN verbinden — in den Windows-WLAN-Einstellungen oder hier über „WLAN verbinden“; beim Dienststart versucht LunaBridge es von selbst und danach jede Minute, solange kein Bild ankommt.
 4. Nur bei der Erstverbindung: in den Einstellungen koppeln (Bluetooth) und die Freigabe am Kamera-Display bestätigen.
 5. Das Bild erscheint von selbst; die Statuszeile wechselt auf „Bild“.
 6. In Teams, OBS, Zoom usw. als Kamera „LunaBridge …“ auswählen.</sys:String>

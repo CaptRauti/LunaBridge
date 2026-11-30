@@ -230,6 +230,25 @@ Der Dienst hält die Kameraverbindung — auch nach einem Neustart des PCs.
            nicht eindeutig, bitte dem Dienst die SSID mitgeben: --wlan-ssid "<ssid>".
    ```
 
+**Im Betrieb — die Automatik wiederholt sich:**
+
+Der Join beim Start ist nur der erste Versuch. **Solange kein Bild ankommt**, versucht es der
+Dienst **jede Minute erneut** (`--wlan-retry-sec`, Standard `60`, `--no-wlan-retry` schaltet es ab) —
+du kannst die Kamera also später einschalten, ohne etwas zu drücken. Läuft das Bild, fragt der
+Dienst nichts ab und schreibt auch nichts.
+
+```
+[wlan ] Wiederholung: alle 60 s, solange kein Bild ankommt
+[wlan ] WARNUNG: 'Luna Ultra 9SVKRS.OSC' nach 20 s nicht verbunden (Adapter 'WLAN 4'). Hinweis: …
+[wlan ] Wiederholung #2: 'Luna Ultra 9SVKRS.OSC' nach 20 s nicht verbunden (Adapter 'WLAN 4')
+[wlan ] Wiederholung #3: kein gespeichertes Windows-Profil 'Luna Ultra 9SVKRS.OSC' (Adapter 'WLAN 4')
+[wlan ] 'Luna Ultra 9SVKRS.OSC' auf 'WLAN 4' verbunden (1.2 s, Profil 'Luna Ultra 9SVKRS.OSC').
+```
+
+Den ausführlichen Hinweis trägt nur der **erste** Fehlschlag einer Serie; die Wiederholungen nennen
+nur noch den Grund (die Anleitung wiederholt sich nicht jede Minute). Klappt es, steht die
+Verbunden-Zeile im Log — dann kann das Bild kommen.
+
 **Reißt die Verbindung später ab**, verbindet der Knopf **WLAN verbinden** im Hauptfenster neu —
 ohne Windows-WLAN-Einstellungen. Dafür muss das Netz **einmal manuell verbunden gewesen** sein:
 Windows speichert das Profil beim ersten Koppeln, und nur solche Profile kann der Dienst joinen.
@@ -259,6 +278,9 @@ auftreten und **nicht** im Fenster erscheinen:
 ```
 
 Weitere Dienst-Zeilen: `[wlan ] verbinde '<ssid>' auf '<adapter>' …`,
+`[wlan ] Wiederholung: alle 60 s, solange kein Bild ankommt` (bei `--wlan-retry-sec 0` statt dessen
+`[wlan ] WLAN-Wiederholung aus (--wlan-retry-sec 0)`),
+`[wlan ] Wiederholung #<n>: <Grund>` (ab dem zweiten Fehlversuch in Folge),
 `[wlan ] WARNUNG: kein Adapter mit ifIndex <n> - WLAN-Verbindung uebersprungen.`,
 `[wlan ] automatische WLAN-Verbindung aus (--no-wlan)`.
 
@@ -290,6 +312,7 @@ Die wichtigsten Schalter:
 | `--if-index` | **WLAN-Adapter für diese Kamera** — ohne ihn ist bei zwei Kameras nicht klar, welche gemeint ist |
 | `--wlan-ssid` / `--wlan-profile` | Kamera-Netz(-profil) beim Start verbinden |
 | `--wlan-timeout-ms` (Standard 20000) / `--no-wlan` | Wartezeit des Joins / Automatik aus |
+| `--wlan-retry-sec` (Standard 60) / `--no-wlan-retry` | Join im Betrieb wiederholen / Wiederholung aus |
 | `--ffmpeg` | Pfad zu `ffmpeg.exe` (H.265) |
 | `--vcam-name`, `--vcam-clsid`, `--vcam-lifetime session|system`, `--vcam-access user|all` | virtuelle Kamera |
 | `--no-vcam` | nur Stream/Dekodierung, ohne virtuelle Kamera (Diagnose) |

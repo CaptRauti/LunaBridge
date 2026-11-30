@@ -226,6 +226,25 @@ The service owns the camera link — across PC reboots as well.
            nicht eindeutig, bitte dem Dienst die SSID mitgeben: --wlan-ssid "<ssid>".
    ```
 
+**While running — the automation repeats:**
+
+The join at startup is only the first attempt. **As long as no picture arrives**, the service tries
+again **once a minute** (`--wlan-retry-sec`, default `60`; `--no-wlan-retry` turns it off) — so you
+can switch the camera on later without pressing anything. While the picture is running, the service
+asks nothing and writes nothing.
+
+```
+[wlan ] Wiederholung: alle 60 s, solange kein Bild ankommt
+[wlan ] WARNUNG: 'Luna Ultra 9SVKRS.OSC' nach 20 s nicht verbunden (Adapter 'WLAN 4'). Hinweis: …
+[wlan ] Wiederholung #2: 'Luna Ultra 9SVKRS.OSC' nach 20 s nicht verbunden (Adapter 'WLAN 4')
+[wlan ] Wiederholung #3: kein gespeichertes Windows-Profil 'Luna Ultra 9SVKRS.OSC' (Adapter 'WLAN 4')
+[wlan ] 'Luna Ultra 9SVKRS.OSC' auf 'WLAN 4' verbunden (1.2 s, Profil 'Luna Ultra 9SVKRS.OSC').
+```
+
+Only the **first** failure of a run carries the full hint; the repetitions name the reason only
+(this manual does not repeat itself every minute). Once it works, the connected line appears in the
+log — the picture can come now.
+
 **If the link drops later**, the **Connect Wi-Fi** button in the main window reconnects it —
 without the Windows Wi-Fi settings. The network must have been **joined manually once**: Windows
 saves the profile on first pairing, and only such profiles can be joined by the service.
@@ -286,6 +305,7 @@ The main switches:
 | `--if-index` | **Wi-Fi adapter for this camera** — without it, two cameras cannot be told apart |
 | `--wlan-ssid` / `--wlan-profile` | join the camera network (profile) at startup |
 | `--wlan-timeout-ms` (default 20000) / `--no-wlan` | join wait time / turn the automation off |
+| `--wlan-retry-sec` (default 60) / `--no-wlan-retry` | repeat the join while running / no repetition |
 | `--ffmpeg` | path to `ffmpeg.exe` (H.265) |
 | `--vcam-name`, `--vcam-clsid`, `--vcam-lifetime session|system`, `--vcam-access user|all` | virtual camera |
 | `--no-vcam` | stream/decode only, no virtual camera (diagnostics) |
