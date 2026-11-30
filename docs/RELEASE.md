@@ -8,15 +8,15 @@
 ## 2. Bauen
 
 ```
-powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.1.5
+powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.1.6
 ```
 
 Ergebnis in `packaging\out\`:
 
 | Datei | Zweck |
 |---|---|
-| `LunaBridge-1.1.5-win-x64.zip` | das Installationsarchiv |
-| `LunaBridge-1.1.5-win-x64.zip.sha256` | Pruefsumme, **Pflicht** (siehe unten) |
+| `LunaBridge-1.1.6-win-x64.zip` | das Installationsarchiv |
+| `LunaBridge-1.1.6-win-x64.zip.sha256` | Pruefsumme, **Pflicht** (siehe unten) |
 
 Das Skript legt die `.sha256` seit 1.1.1 selbst an. Es stempelt ausserdem die Assembly-Version
 (`-p:Version`) und schreibt `VERSION` in die Nutzlast, in `app\` und in `client\`.
@@ -46,7 +46,7 @@ Release anlegen (Notes im Feld `body`; Token aus `hermes\.env` als `GITHUB_TOKEN
 
 ```
 curl -s -X POST -H "Authorization: token ***" -H "Content-Type: application/json" \
-  -d '{"tag_name":"v1.1.5","target_commitish":"<sha>","name":"LunaBridge 1.1.5","body":"...","draft":false,"prerelease":false}' \
+  -d '{"tag_name":"v1.1.6","target_commitish":"<sha>","name":"LunaBridge 1.1.6","body":"...","draft":false,"prerelease":false}' \
   https://api.github.com/repos/CaptRauti/LunaBridge/releases
 ```
 
@@ -56,20 +56,20 @@ Ein Release ohne Pruefsummen-Asset kann sich also nicht selbst aktualisieren.
 
 ```
 TOK=<GitHub-Token>
-TAG=v1.1.5
+TAG=v1.1.6
 REL=$(curl -s -H "Authorization: token ***" \
   https://api.github.com/repos/CaptRauti/LunaBridge/releases | python -c \
   "import sys,json;print([r['id'] for r in json.load(sys.stdin) if r['tag_name']=='$TAG'][0])")
 
 # Archiv (gross) - nativer Pfad, MSYS-Pfade schlagen hier still fehl
 curl -X POST -H "Authorization: token ***" -H "Content-Type: application/zip" \
-  --data-binary @packaging/out/LunaBridge-1.1.5-win-x64.zip \
-  "https://uploads.github.com/repos/CaptRauti/LunaBridge/releases/$REL/assets?name=LunaBridge-1.1.5-win-x64.zip"
+  --data-binary @packaging/out/LunaBridge-1.1.6-win-x64.zip \
+  "https://uploads.github.com/repos/CaptRauti/LunaBridge/releases/$REL/assets?name=LunaBridge-1.1.6-win-x64.zip"
 
 # Pruefsumme (klein, nicht vergessen!)
 curl -X POST -H "Authorization: token ***" -H "Content-Type: text/plain" \
-  --data-binary @packaging/out/LunaBridge-1.1.5-win-x64.zip.sha256 \
-  "https://uploads.github.com/repos/CaptRauti/LunaBridge/releases/$REL/assets?name=LunaBridge-1.1.5-win-x64.zip.sha256"
+  --data-binary @packaging/out/LunaBridge-1.1.6-win-x64.zip.sha256 \
+  "https://uploads.github.com/repos/CaptRauti/LunaBridge/releases/$REL/assets?name=LunaBridge-1.1.6-win-x64.zip.sha256"
 ```
 
 Die Upload-Antwort traegt `digest: sha256:…` — gegen das lokale `sha256sum` stellen. Das ist der
@@ -79,9 +79,9 @@ einzige Beleg, welches Paket oben liegt; die Groesse allein sagt nichts.
 
 ```
 curl -s https://api.github.com/repos/CaptRauti/LunaBridge/releases/latest
-curl -sL https://github.com/CaptRauti/LunaBridge/releases/download/v1.1.5/LunaBridge-1.1.5-win-x64.zip.sha256
+curl -sL https://github.com/CaptRauti/LunaBridge/releases/download/v1.1.6/LunaBridge-1.1.6-win-x64.zip.sha256
 curl -sL -o /dev/null -w '%{http_code} %{size_download}\n' -r 0-3 \
-  https://github.com/CaptRauti/LunaBridge/releases/download/v1.1.5/LunaBridge-1.1.5-win-x64.zip
+  https://github.com/CaptRauti/LunaBridge/releases/download/v1.1.6/LunaBridge-1.1.6-win-x64.zip
 ```
 
 `-L` ist beim Range-Request Pflicht: die Download-URL antwortet zuerst mit **302** auf den CDN, und
