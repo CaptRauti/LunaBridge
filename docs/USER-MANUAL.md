@@ -387,13 +387,16 @@ For a support request please attach **one** export ZIP and state:
 | File | Purpose |
 |---|---|
 | `Install.cmd` / `Uninstall.cmd` | install / uninstall (administrator) |
+| `Install-LunaBridge.ps1` | the installer that `Install.cmd` calls |
 | `Zweite-Kamera.cmd` | create the second service for the second camera |
+| `install-lunabridge2.ps1` | the script behind it (`-IfIndex`, `-WlanSsid`) |
 | `Diagnose.cmd` | status report of the PC |
+| `VERSION` | version of the package (the client shows it too) |
 | `Bedienungsanleitung.pdf` / `User-Manual.pdf` | this manual as PDF |
 | `README-INSTALL.md` / `.en.md` | short install guide |
 | `THIRD-PARTY.md` / `.en.md` | licences of the bundled third-party components |
-| `payload\` | programs, ffmpeg, virtual camera |
-| `checksums.sha256` | checksums of all package files |
+| `payload\` | programs, ffmpeg, virtual camera; `payload\client\help\` holds the PDFs the Help button opens |
+| `payload\checksums.sha256` | checksums of all package files (the installer verifies against it) |
 
 ---
 

@@ -392,13 +392,16 @@ Für eine Support-Anfrage bitte **ein** Export-ZIP anhängen und darin nennen:
 | Datei | Zweck |
 |---|---|
 | `Install.cmd` / `Uninstall.cmd` | Installation / Deinstallation (Administrator) |
+| `Install-LunaBridge.ps1` | der Installer, den `Install.cmd` aufruft |
 | `Zweite-Kamera.cmd` | zweiten Dienst für die zweite Kamera anlegen |
+| `install-lunabridge2.ps1` | das Skript dahinter (`-IfIndex`, `-WlanSsid`) |
 | `Diagnose.cmd` | Statusbericht des PCs |
+| `VERSION` | Fassung des Pakets (zeigt auch der Client an) |
 | `Bedienungsanleitung.pdf` / `User-Manual.pdf` | diese Anleitung als PDF |
 | `README-INSTALL.md` / `.en.md` | Installations-Kurzfassung |
 | `THIRD-PARTY.md` / `.en.md` | Lizenzen der mitgelieferten Fremdkomponenten |
-| `payload\` | Programme, ffmpeg, virtuelle Kamera |
-| `checksums.sha256` | Prüfsummen aller Paketdateien |
+| `payload\` | Programme, ffmpeg, virtuelle Kamera; `payload\client\help\` enthält die PDFs, die der Hilfe-Knopf öffnet |
+| `payload\checksums.sha256` | Prüfsummen aller Paketdateien (der Installer prüft dagegen) |
 
 ---
 

@@ -67,19 +67,29 @@ zum Koppeln benutzt, verliert darüber das Internet.
    (Windows virtuelle Kamera)` (Media Foundation). Im Client oben die Kamera wählen — die
    Zeile **WLAN-Adapter** zeigt dann das Netz *dieser* Kamera (`WLAN 4 (ifIndex 46)`).
 
-Im Client außerdem: **Logs exportieren (ZIP)** für Supportfälle (Protokoll, Einstellungen,
-Status beider Kameras, Adapter-/Netzangaben, Dienst-Logs), **Beim Start nach Updates suchen**
-mit *Jetzt prüfen* und **Deinstallieren** für Dienst und virtuelle Kamera.
+Im Client außerdem: **Hilfe** (Kurzanleitung in der App plus die PDFs aus dem Paket — funktioniert
+auch ohne Internet im Kamera-WLAN), **Logs exportieren (ZIP)** für Supportfälle (Protokoll,
+Einstellungen, Status beider Kameras, Adapter-/Netzangaben, Dienst-Logs),
+**Beim Start nach Updates suchen** mit *Jetzt prüfen* und **Deinstallieren** für Dienst und
+virtuelle Kamera.
 
 ## 3. Kamera verbinden
 
-1. Kamera einschalten (das OSC-WLAN sendet erst dann).
-2. Am PC mit dem WLAN `Luna Ultra … OSC` verbinden. Kommt keine Verbindung
-   zustande, meldet der Dienst `connect … timeout` — dann zuerst das WLAN
-   verbinden, der Dienst versucht es selbst weiter.
-3. **`LunaBridge-Client`** starten (Desktop-Verknüpfung). Oben steht der Zustand:
-   Kamera verbunden, Bilder/s, Latenz, Kamera-Akku. Dort auch „Kamera aufwecken“
-   (BLE) und die Einstellungen für Auflösung/Bildrate.
+1. Kamera einschalten (das OSC-WLAN sendet erst dann). Am PC **einmal von Hand** mit dem WLAN
+   `Luna Ultra … OSC` verbinden — Windows legt dabei das Profil an, und nur ein vorhandenes Profil
+   kann der Dienst später selbst nutzen.
+2. **`LunaBridge-Client`** starten (Desktop-Verknüpfung). Der Dienst **verbindet das gespeicherte
+   Kamera-WLAN beim Start selbst** und schreibt das Ergebnis ins Protokoll, z. B.
+   `[wlan ] 'Luna Ultra …OSC' auf 'WLAN 4' verbunden (0.8 s, Profil 'Luna Ultra …OSC').` Klappt es
+   nicht, steht dort eine Warnung mit Klartext-Hinweis, z. B.
+   `[wlan ] WARNUNG: kein gespeichertes Windows-Profil '…'` oder
+   `mehrere Kamera-WLANs gespeichert (…) - nicht eindeutig`.
+3. **Reißen** die Verbindung später ab, im Client **`WLAN verbinden`** drücken — ohne die
+   Windows-WLAN-Einstellungen. Das setzt weiterhin ein **einmal manuell gekoppeltes** Netz voraus.
+4. Die Zeilen oben zeigen den Zustand: **Dienst**, **Steuerkanal**, **Bild** (Bilder/s, Frames),
+   **Kopfwinkel**, **WLAN-Karte** (`WLAN 4 (ifIndex 46)`) und **Kamera**. Daneben die Knöpfe
+   **Verbinden**, **Dienst starten/stoppen**, **Bild neu starten/stoppen**, die Kamera-Kopf-Regler
+   und **Hilfe** (Kurzanleitung in der App, dazu die PDFs aus diesem Paket).
 
 ## 4. Kamera im Programm auswählen
 

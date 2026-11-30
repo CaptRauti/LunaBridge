@@ -74,19 +74,28 @@ PC's only Wi-Fi adapter loses that adapter's internet.
    (Windows virtuelle Kamera)` (Media Foundation). Pick the camera at the top of the client —
    the **Wi-Fi adapter** row then shows *that* camera's network (`WLAN 4 (ifIndex 46)`).
 
-Also in the client: **Export logs (ZIP)** for support cases (log, settings, status of both
-cameras, adapter/network facts, service logs), **Check for updates at startup** with *Check
-now*, and **Uninstall** for the service and the virtual camera.
+Also in the client: **Help** (quick guide inside the app plus the PDFs from the package — works
+without internet, i.e. also in the camera Wi-Fi), **Export logs (ZIP)** for support cases (log,
+settings, status of both cameras, adapter/network facts, service logs), **Check for updates at
+startup** with *Check now*, and **Uninstall** for the service and the virtual camera.
 
 ## 3. Connecting the camera
 
-1. Switch the camera on (its OSC Wi-Fi only starts then).
-2. Connect the PC to the Wi-Fi `Luna Ultra … OSC`. If no connection comes up the
-   service logs `connect … timeout` — connect the Wi-Fi first, the service keeps
-   retrying on its own.
-3. Start **`LunaBridge-Client`** (desktop shortcut). The top shows the state:
-   camera connected, frames/s, latency, camera battery. There you also find
-   "wake camera" (BLE) and the resolution / frame-rate settings.
+1. Switch the camera on (its OSC Wi-Fi only starts then). Connect the PC to the Wi-Fi
+   `Luna Ultra … OSC` **manually once** — that is when Windows creates the profile, and only an
+   existing profile can be used by the service later.
+2. Start **`LunaBridge-Client`** (desktop shortcut). **The service joins the saved camera Wi-Fi at
+   startup by itself** and writes the outcome to the log, e.g.
+   `[wlan ] 'Luna Ultra …OSC' auf 'WLAN 4' verbunden (0.8 s, Profil 'Luna Ultra …OSC').` If it
+   fails, the log carries a warning with a plain-language hint, e.g.
+   `[wlan ] WARNUNG: kein gespeichertes Windows-Profil '…'` or
+   `mehrere Kamera-WLANs gespeichert (…) - nicht eindeutig` (service messages are German).
+3. If the link **drops later**, press **`Connect Wi-Fi`** in the client — without the Windows Wi-Fi
+   settings. This still requires a network that was **paired manually once**.
+4. The rows at the top show the state: **Service**, **Control channel**, **Video** (fps, frames),
+   **Head angle**, **Wi-Fi adapter** (`WLAN 4 (ifIndex 46)`) and **Camera**. Next to them the
+   buttons **Connect**, **Start/Stop service**, **Restart/Stop video**, the camera-head sliders and
+   **Help** (quick guide inside the app, plus the PDFs from this package).
 
 ## 4. Selecting the camera in an application
 
