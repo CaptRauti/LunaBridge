@@ -169,6 +169,28 @@ Set-Content -Path (Join-Path $StagingRoot 'VERSION') -Value $Version -Encoding A
 Set-Content -Path (Join-Path $Payload 'app\VERSION') -Value $Version -Encoding ASCII
 Set-Content -Path (Join-Path $Payload 'client\VERSION') -Value $Version -Encoding ASCII
 
+Step 'Handbuch (PDF)'
+# Die Anleitung liegt ZWEIMAL im Paket: im Wurzelverzeichnis (damit man sie schon vor der
+# Installation lesen kann) und neben dem Client unter help\ — von dort oeffnet sie der
+# Hilfe-Knopf im Programm (HelpWindow sucht help\Bedienungsanleitung.pdf bzw. help\User-Manual.pdf).
+$manualDe = Join-Path $RepoRoot 'docs\Bedienungsanleitung.pdf'
+$manualEn = Join-Path $RepoRoot 'docs\User-Manual.pdf'
+# Erst bauen, damit nie eine veraltete Anleitung im ZIP landet. Fehlt das Werkzeug
+# (python+markdown, Edge/Chrome), gilt eine bereits vorhandene PDF; gibt es die auch nicht,
+# bricht der Bau ab — ein Release ohne Anleitung ist keines.
+$docsScript = Join-Path $PSScriptRoot 'build-docs.ps1'
+& $docsScript
+if (-not (Test-Path $manualDe) -or -not (Test-Path $manualEn)) {
+    Fail "Anleitung fehlt: $manualDe / $manualEn (build-docs.ps1 konnte sie nicht erzeugen)"
+}
+$helpDir = Join-Path $Payload 'client\help'
+New-Item -ItemType Directory -Force -Path $helpDir | Out-Null
+foreach ($pdf in @($manualDe, $manualEn)) {
+    Copy-Item $pdf $StagingRoot -Force
+    Copy-Item $pdf $helpDir -Force
+}
+Write-Host "  $((Split-Path $manualDe -Leaf)) + $((Split-Path $manualEn -Leaf)) -> Archivwurzel und payload\client\help"
+
 Step 'Pruefsummen'
 $sums = Get-ChildItem -Path $Payload -Recurse -File |
         Where-Object { $_.Name -ne 'checksums.sha256' } |

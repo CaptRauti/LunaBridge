@@ -30,7 +30,7 @@ Beide zeigen dasselbe Bild. Nimm das, was dein Programm anbietet.
 
 ## 2. Installation
 
-1. ZIP in einen **dauerhaften** Ordner entpacken, z. B. `C:\Temp\LunaBridge-0.1.0`
+1. ZIP in einen **dauerhaften** Ordner entpacken, z. B. `C:\Temp\LunaBridge-<Version>`
    (aus dem ZIP heraus installieren geht, aber dann liegen die Deinstallations-
    angaben im Temp-Ordner).
 2. **`Install.cmd`** doppelklicken → UAC-Abfrage bestätigen.

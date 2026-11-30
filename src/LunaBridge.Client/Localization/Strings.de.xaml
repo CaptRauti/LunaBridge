@@ -34,6 +34,8 @@
     <sys:String x:Key="Lb_CameraIp">Kamera-IP:</sys:String>
     <sys:String x:Key="Btn_Connect">Verbinden</sys:String>
     <sys:String x:Key="Tip_Connect">Verbindet dieses Fenster mit dem laufenden Dienst. Passiert beim Start automatisch.</sys:String>
+    <sys:String x:Key="Btn_WlanConnect">WLAN verbinden</sys:String>
+    <sys:String x:Key="Tip_WlanConnect">Bringt den Adapter dieser Kamera auf das Kamera-WLAN (gespeichertes Windows-Profil) — ohne die Windows-WLAN-Einstellungen. Der Dienst versucht das schon beim Start.</sys:String>
     <sys:String x:Key="Btn_ServiceStart">Dienst starten</sys:String>
     <sys:String x:Key="Tip_ServiceStart">Nur nötig, wenn der Windows-Dienst nicht läuft. Läuft er bereits, passiert nichts.</sys:String>
     <sys:String x:Key="Btn_ServiceStop">Dienst stoppen</sys:String>
@@ -66,6 +68,14 @@
     <sys:String x:Key="Log_TickError">Tick-Fehler: {0}</sys:String>
     <sys:String x:Key="Log_Started">LunaBridge — Steuerkanal '{0}'.</sys:String>
     <sys:String x:Key="Log_ServiceHint">Der Dienst laeuft im Hintergrund; das Bild startet automatisch nach dem Verbinden.</sys:String>
+    <sys:String x:Key="Log_WlanJoining">WLAN: verbinde '{0}' ueber {1} …</sys:String>
+    <sys:String x:Key="Log_WlanAlready">WLAN: '{0}' war auf {1} bereits verbunden.</sys:String>
+    <sys:String x:Key="Log_WlanConnected">WLAN: '{0}' verbunden auf {1} ({2:0.0} s).</sys:String>
+    <sys:String x:Key="Log_WlanNoProfile">WLAN nicht verbunden: kein gespeichertes Windows-Profil '{0}'. Vorhanden: {1} — die Kamera einmal manuell verbinden.</sys:String>
+    <sys:String x:Key="Log_WlanNoInterface">WLAN nicht verbunden: kein WLAN-Adapter gefunden (Schnittstellen: {0}).</sys:String>
+    <sys:String x:Key="Log_WlanTimeout">WLAN '{0}' nach {1:0} s nicht verbunden — ist die Kamera eingeschaltet und in Reichweite?</sys:String>
+    <sys:String x:Key="Log_WlanNoSsid">WLAN: keine Kamera-SSID eingestellt — bitte in den Einstellungen hinterlegen.</sys:String>
+    <sys:String x:Key="Log_WlanFailed">WLAN-Verbindung fehlgeschlagen: {0}</sys:String>
     <sys:String x:Key="Log_ControlGone">Steuerkanal weg — Dienst beendet?</sys:String>
     <sys:String x:Key="Val_Running">laeuft</sys:String>
     <sys:String x:Key="Val_Ring">Ring {0}×{1}</sys:String>
@@ -228,5 +238,47 @@
     <sys:String x:Key="Msg_UninstallNotInstalled">Diese Fassung ist nicht installiert (Entwicklerbuild) — es gibt nichts zu deinstallieren.</sys:String>
     <sys:String x:Key="Msg_UninstallConfirm">LunaBridge wird deinstalliert: Dienst und virtuelle Kamera werden entfernt, die Einstellungen in ProgramData bleiben erhalten. Fortfahren?</sys:String>
     <sys:String x:Key="Log_UninstallStarted">Deinstallation gestartet — LunaBridge wird beendet.</sys:String>
+
+    <!-- Hauptfenster: Hilfe-Knopf -->
+    <sys:String x:Key="Btn_Help">Hilfe</sys:String>
+    <sys:String x:Key="Tip_Help">Kurzanleitung, WLAN-Hilfe, Fehlersuche und der Weg zur ausführlichen PDF.</sys:String>
+
+    <!-- Hilfe-Fenster: Kurzanleitung direkt in der App (die ausführliche Fassung ist die mitgelieferte PDF) -->
+    <sys:String x:Key="Help_Title">Hilfe — LunaBridge</sys:String>
+    <sys:String x:Key="Help_Intro">Diese Kurzhilfe führt von der Installation bis zum Bild — und nennt die zwei Stellen, an denen es fast immer klemmt: WLAN und Kamera-Kopf. Die vollständige Anleitung mit allen Fenstern, Meldungen und der Fehlersuche liegt als PDF bei (Knöpfe unten).</sys:String>
+    <sys:String x:Key="Help_StartHead">In sechs Schritten zum Bild</sys:String>
+    <sys:String x:Key="Help_Start">1. Installieren: Install.cmd aus dem entpackten Archiv doppelklicken, UAC-Abfrage bestätigen.
+2. LunaBridge starten (Startmenü oder Desktop-Verknüpfung).
+3. Kamera einschalten und den Rechner mit ihrem WLAN verbinden — in den Windows-WLAN-Einstellungen oder hier über „WLAN verbinden“; beim Dienststart versucht LunaBridge es von selbst.
+4. Nur bei der Erstverbindung: in den Einstellungen koppeln (Bluetooth) und die Freigabe am Kamera-Display bestätigen.
+5. Das Bild erscheint von selbst; die Statuszeile wechselt auf „Bild“.
+6. In Teams, OBS, Zoom usw. als Kamera „LunaBridge …“ auswählen.</sys:String>
+    <sys:String x:Key="Help_WlanHead">Wenn kein Bild kommt</sys:String>
+    <sys:String x:Key="Help_Wlan">Die Reihenfolge, die fast immer hilft:
+• Steht die Kamera im Windows-Netzwerkprofil? Einmal manuell verbinden — Windows merkt sich das Netz.
+• Sitzt sie am richtigen Adapter? Die Zeile „WLAN-Karte“ im Hauptfenster nennt Name und ifIndex des Adapters, den der Dienst benutzt.
+• Erst dann „WLAN verbinden“ drücken; das Ergebnis steht sofort im Protokoll.
+Eine Kamera braucht einen eigenen WLAN-Adapter: ein Adapter kann nicht gleichzeitig im Hausnetz und im Kamera-Netz sein.</sys:String>
+    <sys:String x:Key="Help_HeadHead">Kamera-Kopf</sys:String>
+    <sys:String x:Key="Help_Head">Regler ziehen und loslassen — der Kopf fährt die Stellung an. „Winkel lesen“ holt die tatsächliche Stellung zurück, „Mitte“ setzt 0°/0°/0°. Schläft der Kopf, weckt ihn „Kopf wecken“.</sys:String>
+    <sys:String x:Key="Help_TroubleHead">Wenn etwas klemmt</sys:String>
+    <sys:String x:Key="Help_Trouble">• Kein Bild: „Neu verbinden“ (bzw. „Verbinden“) im Hauptfenster, dann „WLAN verbinden“.
+• Ein anderes Programm hält die Kamera: Windows lässt nur einen Zugriff zu — das andere Programm schließen.
+• Etwas anderes ist unklar: „Logs exportieren (ZIP)“ — darin stehen Oberflächen-Protokoll, Einstellungen, Kamera-Status, Adapter- und Netzdaten sowie die Dienst-Protokolle. Mitschicken, dann lässt sich fast jede Meldung zuordnen.</sys:String>
+    <sys:String x:Key="Help_FilesHead">Wo liegt was</sys:String>
+    <sys:String x:Key="Help_Files">Programm      C:\ProgramData\LunaBridge\client
+Dienst        C:\ProgramData\LunaBridge\app
+Einstellungen C:\ProgramData\LunaBridge\settings.json
+Dienst-Logs   C:\ProgramData\LunaBridge\logs
+Handbuch      help\ neben dem Programm</sys:String>
+    <sys:String x:Key="Help_PdfHead">Vollständige Anleitung</sys:String>
+    <sys:String x:Key="Help_PdfInfo">Ausführliche Fassung: Installation, alle Fenster, jede Meldung, Fehlersuche, Updates und Deinstallation. Sie liegt als PDF neben dem Programm:</sys:String>
+    <sys:String x:Key="Help_OpenPdf">Anleitung (PDF) öffnen</sys:String>
+    <sys:String x:Key="Tip_HelpOpenPdf">Öffnet das mitgelieferte Handbuch im Standard-PDF-Programm.</sys:String>
+    <sys:String x:Key="Help_ShowFolder">Ordner öffnen</sys:String>
+    <sys:String x:Key="Tip_HelpShowFolder">Zeigt den Ordner mit dem Handbuch im Explorer.</sys:String>
+    <sys:String x:Key="Help_Close">Schließen</sys:String>
+    <sys:String x:Key="Help_ExportLogs">Logs exportieren (ZIP)</sys:String>
+    <sys:String x:Key="Help_PdfMissing">Kein PDF neben dem Programm gefunden. Es liegt im entpackten Archiv (Bedienungsanleitung.pdf) — oder wurde dort gelöscht.</sys:String>
 
 </ResourceDictionary>

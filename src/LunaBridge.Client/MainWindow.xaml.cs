@@ -163,6 +163,21 @@ public partial class MainWindow : Window
         return Loc.T("Val_AdapterUnknown");
     }
 
+    /// <summary>
+    /// Der Adapter fuer einen WLAN-Join als Name, den netsh akzeptiert. Reihenfolge wie bei
+    /// <see cref="DescribeAdapter"/>: erst was der Dienst meldet (das ist die Wahrheit fuer diese
+    /// Kamera), dann die Einstellung - und die gilt nur fuer die erste Kamera.
+    /// </summary>
+    private string? ResolveWlanAdapter(CameraEntry cam)
+    {
+        if (cam.Status is { } s)
+        {
+            if (!string.IsNullOrWhiteSpace(s.AdapterName)) return s.AdapterName;
+            if (s.NetworkInterfaceIndex is int idx && idx > 0) return NetworkAdapterService.NameOfIndex(idx);
+        }
+        return cam.PipeName == LunaControlCommands.DefaultPipeName ? _settings.WifiAdapterName : null;
+    }
+
     // ---------------------------------------------------------------- status
 
     /// <summary>
@@ -555,6 +570,58 @@ public partial class MainWindow : Window
         await TryConnectAsync(silent: false);
     }
 
+    /// <summary>
+    /// "WLAN verbinden": den Adapter DIESER Kamera auf ihr WLAN bringen, ohne die Windows-Einstellungen.
+    /// Adapter kommt vom Dienst (er kennt sein <c>--if-index</c>), SSID aus den Einstellungen. Der
+    /// Dienst versucht dasselbe beim Start — der Knopf ist fuer den Fall, dass die Kamera spaeter
+    /// eingeschaltet oder umgesteckt wurde.
+    /// </summary>
+    private async void WlanConnect_Click(object sender, RoutedEventArgs e)
+    {
+        var cam = _cameras[_selected];
+        string? adapter = ResolveWlanAdapter(cam);
+        string ssid = _settings.CameraSsid;
+
+        if (string.IsNullOrWhiteSpace(ssid))
+        {
+            Log(Loc.T("Log_WlanNoSsid"));
+            return;
+        }
+
+        WlanBtn.IsEnabled = false;
+        Log(Loc.F("Log_WlanJoining", ssid, adapter ?? Loc.T("Val_AdapterUnknown")));
+        try
+        {
+            var result = await WlanConnector.EnsureConnectedAsync(adapter, ssid);
+            Log(result.Reason switch
+            {
+                WlanConnector.WlanConnectReason.AlreadyConnected =>
+                    Loc.F("Log_WlanAlready", result.Ssid ?? ssid, result.InterfaceName ?? "?"),
+                WlanConnector.WlanConnectReason.Connected =>
+                    Loc.F("Log_WlanConnected", result.Ssid ?? ssid, result.InterfaceName ?? "?",
+                          result.Elapsed.TotalSeconds),
+                WlanConnector.WlanConnectReason.NoProfile =>
+                    Loc.F("Log_WlanNoProfile", result.Profile ?? ssid, result.Detail ?? "-"),
+                WlanConnector.WlanConnectReason.NoInterface =>
+                    Loc.F("Log_WlanNoInterface", result.Detail ?? "-"),
+                WlanConnector.WlanConnectReason.Timeout =>
+                    Loc.F("Log_WlanTimeout", ssid, result.Elapsed.TotalSeconds),
+                _ => Loc.F("Log_WlanFailed", result.Detail ?? result.Reason.ToString()),
+            });
+        }
+        catch (Exception ex)
+        {
+            Log(Loc.F("Log_WlanFailed", ex.Message));
+        }
+        finally
+        {
+            WlanBtn.IsEnabled = true;
+        }
+
+        // Gleich hinterher den Kanal: nach dem WLAN ist der Dienst der naechste Schritt.
+        await TryConnectAsync(silent: true);
+    }
+
     private async void AcquireLive_Click(object sender, RoutedEventArgs e)
         => await RunAsync(Loc.T("Act_GetVideo"), () => Client.AcquireLiveAsync());
 
@@ -791,12 +858,24 @@ public partial class MainWindow : Window
 
     // ---------------------------------------------------------------- Diagnose, Update, Deinstallation
 
+    /// <summary>Öffnet die Kurzhilfe — derselbe Inhalt wie im Handbuch, aber direkt in der App
+    /// (im Kamera-WLAN gibt es kein Internet, ein Hilfetext muss also lokal funktionieren).</summary>
+    private void Help_Click(object sender, RoutedEventArgs e)
+    {
+        new HelpWindow { Owner = this }.ShowDialog();
+    }
+
     /// <summary>
     /// "Logs exportieren": ein ZIP mit allem, was ein Supportfall braucht (GUI-Protokoll,
     /// Einstellungen, Status beider Kameras, Adapter/Netz, Dienst-Protokolle). Der Anwender soll
     /// nichts zusammenkopieren muessen — er legt die Datei ab und haengt sie an die Mail.
     /// </summary>
-    private void ExportLogs_Click(object sender, RoutedEventArgs e)
+    private void ExportLogs_Click(object sender, RoutedEventArgs e) => ExportLogs();
+
+    /// <summary>Log-Export aus dem Hilfe-Fenster heraus (ein Weg, zwei Zugänge).</summary>
+    internal void ExportLogsFromHelp() => ExportLogs();
+
+    private void ExportLogs()
     {
         var dialog = new Microsoft.Win32.SaveFileDialog
         {

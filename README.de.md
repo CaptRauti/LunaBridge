@@ -27,7 +27,9 @@ seine Laufzeit mit.
    [neuesten Release](https://github.com/CaptRauti/LunaBridge/releases/latest) laden.
 2. In einen dauerhaften Ordner entpacken und **`Install.cmd`** starten (eine UAC-Abfrage).
 3. PC mit dem WLAN der Kamera verbinden (`Luna Ultra … OSC`) und den
-   **LunaBridge-Client** starten.
+   **LunaBridge-Client** starten — oder dort **WLAN verbinden** drücken. Ist die Kamera schon
+   ein gespeichertes WLAN-Profil, verbindet sich der Dienst beim Start von selbst und schreibt
+   das Ergebnis ins Protokoll.
 
 > **Wichtig: eine eigene WLAN-Verbindung pro Kamera.** LunaBridge bindet sich an **einen**
 > WLAN-Adapter (`--if-index`) und hält dessen Verbindung zum Kamera-Access-Point dauerhaft.
@@ -50,14 +52,24 @@ Kameras, Adapter-/Netzangaben und die Dienst-Protokolle in eine Datei für Suppo
 **Kopf live bewegen, während der Regler gehalten wird** lässt den Gimbal direkt mit dem Regler
 mitfahren — ohne sie fährt er erst beim Loslassen auf die Position.
 
+**WLAN ohne Handarbeit (1.1.5):** Der Dienst **verbindet sich beim Start selbst mit dem
+gespeicherten WLAN-Profil der Kamera** und protokolliert das Ergebnis — schlägt es fehl, steht
+ein klarer Hinweis im Protokoll statt eines stillen schwarzen Bildes. **WLAN verbinden** im
+Client macht dasselbe auf Knopfdruck (z. B. nachdem die Kamera aus war), und **Hilfe** öffnet
+eine Kurzanleitung direkt in der App — sechs Schritte zum Bild, WLAN-Hilfe, Fehlersuche — mit
+Knopf zur vollständigen PDF. Das funktioniert auch im Kamera-WLAN, wo es kein Internet gibt.
+
 Die Dateien sind nicht signiert, SmartScreen warnt deshalb einmal — das ist erwartet.
 Schritt-für-Schritt-Anleitung, Diagnose und Deinstallation:
 [Installationsanleitung](packaging/install/README-INSTALL.md) · [English](packaging/install/README-INSTALL.en.md).
+Vollständige Bedienungsanleitung (Installation bis Deinstallation, jedes Fenster, jede Meldung):
+[**Bedienungsanleitung (PDF)**](docs/Bedienungsanleitung.pdf) · [**User Manual (PDF, English)**](docs/User-Manual.pdf) —
+beide liegen auch im Release-Archiv und neben dem Client in `help\`.
 
 Das Release-Archiv selbst bauen:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 0.1.0
+powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.1.5
 ```
 
 ## Zwei Kameras, zwei Adapter
@@ -128,6 +140,7 @@ LAN behält.
 | 6 | Dienst-Paketierung, Konfiguration, Steuerkanal | ✅ installierter Windows-Dienst, Live 720p30 |
 | 7 | GUI-Überarbeitung, Auto-Live beim Verbinden, Gimbal-Regler, Installer | ✅ fertig (Paket 0.1.0 veröffentlicht) |
 | 8 | Zweite Kamera (eigener Dienst je Adapter), Log-Export (ZIP), Auto-Update, Deinstallation aus der GUI, Live-Regler | ✅ fertig (Paket 1.1.0) |
+| 9 | WLAN-Auto-Verbindung beim Dienststart, WLAN-Reconnect-Knopf, Hilfe in der App, Handbücher als PDF im Archiv | ✅ fertig (1.1.5) |
 
 Die Phasen 0–5 sind gegen eine echte Luna Ultra verifiziert: BLE-Bootstrap und
 WLAN-Beitritt an der echten Hardware, danach Live-HEVC-Demux, Media-Foundation-Decode
@@ -145,7 +158,7 @@ WLAN-Beitritt an der echten Hardware, danach Live-HEVC-Demux, Media-Foundation-D
 
 ```bash
 dotnet build
-dotnet test          # 74 Tests, inkl. echter HEVC-Roundtrip, mit ffprobe verifiziert
+dotnet test          # 88 Tests, inkl. echter HEVC-Roundtrip, mit ffprobe verifiziert
 ```
 
 ## Session-Hygiene (warum der Gimbal wach bleibt)

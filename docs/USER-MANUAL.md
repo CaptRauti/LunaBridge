@@ -1,0 +1,402 @@
+# LunaBridge — User Manual
+
+**English** | [Deutsch](BEDIENUNGSANLEITUNG.md)
+
+This manual covers the **whole path from installation to a running picture**: pairing the camera,
+joining its Wi-Fi, feeding the picture into OBS/Teams, moving the head, a second camera,
+auto-update, troubleshooting and uninstall. It applies to LunaBridge **1.1.5** and newer.
+
+* Printable copy: `User-Manual.pdf` (ships in the ZIP next to this file)
+* Short install guide: [`packaging/install/README-INSTALL.en.md`](../packaging/install/README-INSTALL.en.md)
+* Architecture and phase status: [`README.md`](../README.md)
+
+---
+
+## 1. What LunaBridge is
+
+The **Insta360 Luna Ultra** sends its live picture as an HEVC stream over its **own Wi-Fi**
+(`192.168.42.1`, TCP `6666`). LunaBridge receives that stream on a **second Wi-Fi adapter**,
+decodes it on the GPU and publishes it as a **virtual camera**.
+
+| Camera path | Name shown to applications | meant for |
+|---|---|---|
+| **Media Foundation** | `LunaBridge (Windows virtuelle Kamera)` | Teams, Windows Camera, Chrome/Edge, Windows Studio |
+| **DirectShow** | `LunaBridge Virtual Camera` | OBS, VLC, ffmpeg, older Win32 apps |
+
+Both paths show the same picture. Pick whichever device the application offers.
+
+Two programs are involved:
+
+* **Windows service** (`lunabridge-service.exe`) — owns the camera link permanently. Runs without a
+  logged-in user and starts automatically at boot.
+* **Control GUI** (`LunaBridge.Client`) — status, pairing, head sliders, logs, updates. You may close
+  the window at any time — **the picture stays**, because the service keeps running.
+
+---
+
+## 2. Requirements
+
+| | |
+|---|---|
+| OS | Windows 10 **2004 or newer** (build 19041) or Windows 11, 64-bit |
+| Disk | ~1 GB free on `C:` (program, ffmpeg, runtime) |
+| Rights | **Administrator for installation only** (service + virtual camera) |
+| Wi-Fi | **two** Wi-Fi adapters — see the note below |
+| .NET | **not required** — the applications ship their runtime |
+
+> **Important: one Wi-Fi adapter per camera.** LunaBridge binds to **one** adapter (`--if-index`)
+> and keeps its connection to the camera AP permanently. Use a **second** adapter (USB Wi-Fi stick)
+> and leave it to the camera alone. If you pair the camera over the PC's only Wi-Fi adapter, that
+> adapter loses its internet — Windows cannot be in the home/office network and the camera network
+> at the same time.
+
+---
+
+## 3. Installation
+
+1. Download `LunaBridge-<version>-win-x64.zip` from the
+   [release page](https://github.com/CaptRauti/LunaBridge/releases/latest).
+2. Unpack into a **permanent** folder, e.g. `C:\Tools\LunaBridge-1.1.5`
+   (not into `Temp` — the uninstall information points there).
+3. Double-click **`Install.cmd`** and confirm the **UAC** prompt.
+
+The installer verifies the package (SHA256), copies the files to `C:\ProgramData\LunaBridge`
+(subfolders `app`, `client`, `bin`; settings and logs live there too), registers the Windows service
+and the virtual camera, and creates Start-menu and desktop shortcuts. An **Apps & Features** entry
+appears as well. There is no second location: the program runs entirely out of
+`C:\ProgramData\LunaBridge`, and the shortcuts point there too.
+
+> **SmartScreen.** The binaries are unsigned (no code-signing certificate). Windows reports an
+> "unknown publisher" on first start → **More info → Run anyway**. This is expected.
+
+The installer is bilingual (German/English, following the Windows display language) and repeatable:
+**installing from the ZIP again is the update path** (see §11).
+
+---
+
+## 4. First run
+
+Order: **adapter → pairing → connect → picture**. The picture appears as soon as the link is up.
+
+### 4.1 Choose the Wi-Fi card for the camera
+
+1. Switch the camera on (battery, not charge-only).
+2. Start the **LunaBridge Client** (Start menu) → **Settings…**
+3. In the **"Wi-Fi adapter for the camera link"** block pick the **second** adapter.
+   "Show wireless adapters only" hides LAN/Bluetooth, "Reload" re-reads the list.
+4. **Save**. The main window's **Wi-Fi adapter** row now shows the chosen adapter including its
+   `ifIndex` — that is the "this camera sits on this adapter" mapping.
+
+At the bottom of the same window, **Language** switches the interface (German/English); the change
+takes effect after reopening the window.
+
+Without a chosen Wi-Fi card nothing is connected: the status row stays at
+"(no Wi-Fi adapter selected — open settings)".
+
+### 4.2 Pair the camera (Bluetooth LE)
+
+In **Settings**, block **"Camera & pairing (Bluetooth LE)"**:
+
+| Field/button | Meaning |
+|---|---|
+| **BLE name** | optional. The camera advertises only the end of its serial number, e.g. `9SVKRS`. Leave empty = the strongest device offering service `BE80` is taken and verified against its device info. |
+| **Camera SSID** | name of the camera Wi-Fi, e.g. `Luna Ultra 9SVKRS.OSC`. Set during pairing. |
+| **Start pairing** | finds the camera over BLE and reads **SSID and Wi-Fi password** out of it, storing both. |
+| **Cancel** | cancels a running pairing attempt. |
+| **Simulation (no camera)** | test run without radio — troubleshooting only. |
+
+**The camera asks for approval on its own display — confirm there.** The pairing log then shows e.g.
+`Paired: … · S/N … · Wi-Fi “Luna Ultra …OSC” (password read, 12 characters)`. The password is stored
+in the settings and is **not** written to the log.
+
+### 4.3 Connect
+
+1. In the main window press **Connect** (happens automatically at startup).
+2. If the camera Wi-Fi is not connected yet, **the service joins it itself at startup** (see §7) —
+   or you press **Connect Wi-Fi**.
+3. **Control channel: connected (pipe '…')** and **Video: running … fps** confirm operation.
+4. Select the virtual camera in OBS/Teams/Chrome (§1) — the picture is there.
+
+---
+
+## 5. The main window
+
+### Status
+
+| Row | Meaning |
+|---|---|
+| **Service** | service state: `Windows service running` / `Windows service stopped` / `starting Windows service …` / `stopping Windows service …` / `no Windows service (development build)` |
+| **Control channel** | this window's link to the service: `connected (pipe '…')` or `not connected — start the service, then click Connect` |
+| **Video** | ring size, frame rate and frames written of the active camera path (`Ring 3×720 · @ 30 fps · 1234 frames written`) |
+| **Head angle** | last read head position (`roll 0,0° · pitch 0,0° · yaw 0,0°`); before the first "Read angles" it reads `(not in status — query with "Read angles")` |
+| **Wi-Fi adapter** | the bound adapter + `ifIndex` — this is what tells two cameras apart; without a selection `(no Wi-Fi adapter selected — open settings)` |
+| **Camera** | paired camera (name/serial) or `(not paired)` |
+
+### Video
+
+* **Return display** — hands the camera display back; live view pauses.
+* **Get video back** — brings live view back after releasing the display.
+* Note in the window: camera display and live picture are mutually exclusive in the current
+  LunaBridge build. Whether **both at once** is possible is an **open check point** of this project
+  phase (the camera's Android app can do both; for LunaBridge it has not been measured yet). Details: §9.
+
+### Advanced (service, diagnostics)
+
+| Button/field | Effect |
+|---|---|
+| **Camera IP** | default `192.168.42.1` — change only if the camera answers on another address. |
+| **Connect** | connects this window to the running service (automatic at startup). |
+| **Connect Wi-Fi** | puts this camera's adapter back onto the camera Wi-Fi without opening the Windows Wi-Fi settings (uses the saved Windows profile). The service already tries this at startup — the button is for a link that dropped later. |
+| **Start service** / **Stop service** | starts/stops the Windows service (starting may need administrator rights). If it is already running, nothing happens. |
+| **Restart video** | emergency help when the picture stalls. |
+| **Stop video** | ends live transmission cleanly — the camera gets its display back. |
+
+**One instance per camera.** The service normally runs in the background automatically.
+
+### Camera head
+
+Drag a slider and let go — the head moves to that position. The sliders hold the **requested**
+values, the angle row above shows the **actual** position.
+
+| Element | Meaning |
+|---|---|
+| **Pan** | −180° … +180°. 0° is forward, ±180° backward. Between about −58° and −120° there is a **blocked sector** (end stop); values beyond it (up to −180°, rear left) are reachable by clicking directly. |
+| **Tilt** | −60° … +90°. Below −60° the head runs into its end stop, so the slider ends there. |
+| **Read angles** | reads the current position back from the camera. |
+| **Center (0°/0°/0°)** | moves to the centre position. |
+| **Wake head** | wakes a sleeping head. A sleeping head **ignores position commands** and reports nonsense — wake first, then read. |
+| **Move the head live while the slider is held** | the head follows while you drag (max. ~20 commands/s); without the tick it moves only when you let go. |
+
+Roll (rotation) has **no function** on this device.
+
+### Log
+
+Every action and every service reply, including the Wi-Fi automation. **Clear** clears the pane,
+**Auto-scroll** keeps the newest line visible.
+
+### Version, update, logs, uninstall, help
+
+| Element | Effect |
+|---|---|
+| **Version** | installed build (from the `VERSION` file next to the EXE). |
+| **Check for updates at startup** / **Check now** | looks for the newest build on GitHub and installs it on request (§11). |
+| **Help** | opens the quick guide inside the app: six steps to a picture, Wi-Fi help, troubleshooting — plus buttons for this manual as a PDF and for the folder it lives in. Works without internet, i.e. also in the camera WLAN. |
+| **Export logs (ZIP)…** | collects GUI log, settings, camera status, adapter/network facts and the service logs into **one ZIP file** — that is the attachment for a support request. |
+| **Uninstall…** | removes service and virtual camera; the settings in `C:\ProgramData\LunaBridge` are kept. |
+
+---
+
+## 6. A second camera (own adapter, own service)
+
+Each Luna Ultra gets **its own Wi-Fi adapter** and **its own service**; both cameras are
+`192.168.42.1`, only the adapter (`ifIndex`) tells them apart.
+
+1. Pair the second camera with the **second** adapter (settings, §4.1/§4.2).
+2. Run **`Zweite-Kamera.cmd`** from the ZIP **as administrator**.
+   It asks only for the **adapter index** (default `46` = `WLAN 4`) and the **SSID of the second
+   camera** (Enter = derive from the saved Windows profiles). This creates the service
+   **`LunaBridge 2`** with the virtual camera `LunaBridge 2 Virtual Camera`.
+3. In the client switch between cameras at the top (**Manage camera:**) — the **Wi-Fi adapter** row
+   shows which camera sits on which adapter.
+
+> Two cameras on **one** adapter do not work: Windows can only be in one network per adapter.
+> The link then drops or pairing goes nowhere.
+
+From the repository (development) this is
+[`scripts/install-lunabridge2.ps1`](../scripts/install-lunabridge2.ps1) with `-IfIndex` and `-WlanSsid`.
+
+---
+
+## 7. Wi-Fi automation and dropped links
+
+The service owns the camera link — across PC reboots as well.
+
+**At service startup:**
+
+1. Camera Wi-Fi is **already connected** → nothing to do, the log says so
+   ("… ist auf 'WLAN 3' bereits verbunden.").
+2. It is **not connected** and the SSID is known (`--wlan-ssid`, set by the installer from the
+   pairing) → the **saved Windows profile** is joined and the service waits for the link
+   (default up to 20 s, `--wlan-timeout-ms`).
+3. **No** SSID is set → the service derives it from the saved Windows profiles. If **two** camera
+   networks are saved it does **not guess** — the log lists both and names the switch:
+
+   ```
+   [wlan ] mehrere Kamera-WLANs gespeichert (Luna Ultra XXXXXX.OSC, Luna Ultra 9SVKRS.OSC) -
+           nicht eindeutig, bitte dem Dienst die SSID mitgeben: --wlan-ssid "<ssid>".
+   ```
+
+**If the link drops later**, the **Connect Wi-Fi** button in the main window reconnects it —
+without the Windows Wi-Fi settings. The network must have been **joined manually once**: Windows
+saves the profile on first pairing, and only such profiles can be joined by the service.
+
+**Messages in the log** (the important ones — exactly as shown in the window):
+
+| Message | Meaning / what to do |
+|---|---|
+| `WLAN: verbinde '<ssid>' ueber <Adresse> …` | join in progress. |
+| `WLAN: '<ssid>' war auf <Adresse> bereits verbunden.` | all good, no action needed. |
+| `WLAN: '<ssid>' verbunden auf <Adresse> (x,x s).` | join succeeded. |
+| `WLAN nicht verbunden: kein gespeichertes Windows-Profil '<ssid>'. Vorhanden: … — die Kamera einmal manuell verbinden.` | the camera was never joined manually on this adapter (or the SSID is misspelled). The listed networks must belong to the camera — otherwise the wrong Wi-Fi card is selected. |
+| `WLAN nicht verbunden: kein WLAN-Adapter gefunden (Schnittstellen: …).` | adapter missing/disabled or plugged into another PC. |
+| `WLAN '<ssid>' nach x s nicht verbunden — ist die Kamera eingeschaltet und in Reichweite?` | camera off, out of range, or its AP is not up yet. |
+| `WLAN: keine Kamera-SSID eingestellt — bitte in den Einstellungen hinterlegen.` | pair (§4.2) or enter the SSID. |
+| `WLAN-Verbindung fehlgeschlagen: <Grund>` | Windows refused the join (e.g. broken profile) — join the network manually once, then retry. |
+
+The **service** reports the same automation in its own log (`C:\ProgramData\LunaBridge\logs`,
+prefixed with `[wlan ]`). Two of those lines matter for setup, because they happen at startup and
+do **not** appear in the window:
+
+```
+[wlan ] kein gespeichertes Kamera-WLAN-Profil gefunden - die Kamera einmal in den
+        Windows-WLAN-Einstellungen verbinden, danach laeuft es hier automatisch.
+[wlan ] mehrere Kamera-WLANs gespeichert (Luna Ultra XXXXXX.OSC, Luna Ultra 9SVKRS.OSC) -
+        nicht eindeutig, bitte dem Dienst die SSID mitgeben: --wlan-ssid "<ssid>".
+```
+
+Further service lines: `[wlan ] verbinde '<ssid>' auf '<adapter>' …`,
+`[wlan ] WARNUNG: kein Adapter mit ifIndex <n> - WLAN-Verbindung uebersprungen.`,
+`[wlan ] automatische WLAN-Verbindung aus (--no-wlan)`.
+
+The automation is **no replacement for the Windows settings**: it uses existing profiles but does
+not create any. After the first pairing you no longer need the Windows Wi-Fi list.
+Turn it off with `--no-wlan`.
+
+---
+
+## 8. Running without the GUI (service by hand)
+
+The service is a regular Windows application and can be started directly:
+
+```powershell
+& "C:\ProgramData\LunaBridge\app\lunabridge-service.exe" `
+    --service --ip 192.168.42.1 --if-index 39 `
+    --wlan-ssid "Luna Ultra 9SVKRS.OSC" `
+    --ffmpeg "C:\ProgramData\LunaBridge\bin\ffmpeg.exe" `
+    --vcam-name "LunaBridge (Windows virtuelle Kamera)" `
+    --vcam-lifetime session --vcam-access all `
+    --log "C:\ProgramData\LunaBridge\logs\service.log"
+```
+
+The main switches:
+
+| Switch | Meaning |
+|---|---|
+| `--ip` | camera address, default `192.168.42.1` |
+| `--if-index` | **Wi-Fi adapter for this camera** — without it, two cameras cannot be told apart |
+| `--wlan-ssid` / `--wlan-profile` | join the camera network (profile) at startup |
+| `--wlan-timeout-ms` (default 20000) / `--no-wlan` | join wait time / turn the automation off |
+| `--ffmpeg` | path to `ffmpeg.exe` (H.265) |
+| `--vcam-name`, `--vcam-clsid`, `--vcam-lifetime session|system`, `--vcam-access user|all` | virtual camera |
+| `--no-vcam` | stream/decode only, no virtual camera (diagnostics) |
+| `--log <file>` | log file |
+| `--no-rewake` | disable the head re-wake automation (§10) |
+| `--seconds <n>` | exit after n seconds (0 = keep running) — for tests |
+
+Without `--service` the same EXE runs as a console process and stays controllable by the GUI.
+
+---
+
+## 9. Display and live picture
+
+* **Return display** releases the camera display, **Get video back** takes it back.
+* On start-live the service sends command **118 `{1:5}`** (unfold the head) and **never**
+  118 `{1:1}` (the app's "fold for album").
+* **If the head parks anyway** (standby, flat/grey picture) the service detects it from the decoded
+  frames itself (`ParkedFrameDetector`) and re-wakes the head — at most one attempt every 15 s.
+  Disable with `--no-rewake`.
+* The camera additionally parks on its own **Auto Power Off** timer when no session is running —
+  set that to *Never* on the device if the head must stay out.
+* **Open check point:** whether camera display and live picture are possible **at the same time**.
+  It is established that the camera's Android app can do both at once; for LunaBridge this has not
+  been measured. The client's note phrases it as a **device property** ("The camera's own display
+  and the live video exclude each other on the device — that is how the camera is built, and the
+  official app behaves the same way.") — only the **LunaBridge** finding is backed so
+  far; the statement about the device itself stays open until it is measured.
+
+---
+
+## 10. Living with the head
+
+* Sleeping head: press **Wake head** first, then **Read angles** — the **value read back** is the
+  proof, not the reply to the command.
+* After a longer idle period the camera parks itself; the service wakes it on the next picture (§9).
+* Positions are given in degrees; reachable are pan −180…+180° (blocked sector −58…−120°),
+  tilt −60…+90°, roll inoperative.
+
+---
+
+## 11. Update
+
+* **Automatic:** "Check for updates at startup" (default) checks the GitHub release page. If a
+  newer build exists it is downloaded, its **SHA256 checksum** verified, the archive unpacked and the
+  installer started with UAC. LunaBridge is stopped beforehand and restarted afterwards. Settings in
+  `C:\ProgramData\LunaBridge` are kept.
+* **Manual:** download the new ZIP, unpack, run `Install.cmd` — the installer recognises the existing
+  installation and keeps adapter binding (`--if-index`) and Wi-Fi target (`--wlan-ssid`).
+  Byte-identical files are not touched, which is why updating over a running installation works.
+* **Checksum mismatch** → **nothing** is installed (protection against broken downloads). Download the
+  ZIP from the release page again.
+
+---
+
+## 12. Uninstall
+
+* **Uninstall…** in the client (removes service and virtual camera) **or**
+* **`Uninstall.cmd`** from the unpacked ZIP **as administrator** **or**
+* **Apps & Features** → *LunaBridge*.
+
+Settings, logs and the stored camera pairing live in `C:\ProgramData\LunaBridge` and are kept on
+purpose — for a complete removal delete that folder manually.
+
+---
+
+## 13. Logs, diagnostics, support
+
+**`Diagnose.cmd`** (in the ZIP) collects a status report of the PC (Windows build, services,
+adapters, virtual camera) and writes it next to the script. **Export logs (ZIP)…** in the client
+additionally collects the GUI log, settings, camera status and service logs.
+
+For a support request please attach **one** export ZIP and state:
+
+1. which step fails (installation / pairing / Wi-Fi / picture / virtual camera),
+2. which camera build (serial number) and which adapter (the `Wi-Fi adapter` row),
+3. the log message **verbatim** — for Wi-Fi problems the line from §7 (the service logs in German).
+
+---
+
+## 14. Troubleshooting
+
+| Symptom | Likely cause | Remedy |
+|---|---|---|
+| `Control channel: not connected` | service not running | **Start service** (administrator), then **Connect**. |
+| No picture in OBS/Teams | wrong device selected, or service stopped | check the device list (§1), **Restart video**. |
+| Picture stays black, head folded | camera in standby | **Wake head**, set `Auto Power Off` to *Never*. |
+| Pairing finds nothing | camera off / BLE busy / wrong name | switch the camera on, clear the BLE name, **Start pairing** again. |
+| Pairing succeeds but no picture | camera network not connected | press **Connect Wi-Fi**, check the log lines in §7. |
+| Wi-Fi drops after standby | adapter power saving | Device Manager → **Power Management**: clear "Allow the computer to turn off this device". |
+| Internet gone while the camera runs | camera on the only Wi-Fi adapter | use a **second adapter** (§2). |
+| Second camera delivers no picture | same adapter, same ring | own adapter + own service (§6). |
+| Virtual camera missing after an update | filter not registered | run `Install.cmd` again (administrator). |
+| Nothing is clear | — | **Export logs (ZIP)…** and §13. |
+
+---
+
+## 15. Files in the package
+
+| File | Purpose |
+|---|---|
+| `Install.cmd` / `Uninstall.cmd` | install / uninstall (administrator) |
+| `Zweite-Kamera.cmd` | create the second service for the second camera |
+| `Diagnose.cmd` | status report of the PC |
+| `Bedienungsanleitung.pdf` / `User-Manual.pdf` | this manual as PDF |
+| `README-INSTALL.md` / `.en.md` | short install guide |
+| `THIRD-PARTY.md` / `.en.md` | licences of the bundled third-party components |
+| `payload\` | programs, ffmpeg, virtual camera |
+| `checksums.sha256` | checksums of all package files |
+
+---
+
+LunaBridge is an independent project, not affiliated with Insta360 (Arashi Vision Inc.).
+"Insta360" and "Luna" are trademarks of Arashi Vision Inc., used here for identification only.
+Licence: Apache-2.0.

@@ -51,6 +51,7 @@
   powershell -ExecutionPolicy Bypass -File .\Install-LunaBridge.ps1          # install
   powershell -ExecutionPolicy Bypass -File .\Install-LunaBridge.ps1 -DryRun  # check only
   powershell -ExecutionPolicy Bypass -File .\Install-LunaBridge.ps1 -Ip 192.168.42.2
+  powershell -ExecutionPolicy Bypass -File .\Install-LunaBridge.ps1 -WlanSsid 'Luna Ultra 9SVKRS.OSC'
   powershell -ExecutionPolicy Bypass -File .\Install-LunaBridge.ps1 -Uninstall
   powershell -ExecutionPolicy Bypass -File .\Install-LunaBridge.ps1 -Language de
 #>
@@ -60,6 +61,7 @@ param(
     [string]$Ip         = '192.168.42.1',
     [string]$VcamName   = 'LunaBridge',
     [int]$IfIndex       = 0,
+    [string]$WlanSsid   = '',
     [switch]$Uninstall,
     [switch]$Purge,
     [switch]$DryRun,
@@ -128,6 +130,8 @@ $script:Msg = @{
     'svc.oldRemoved'      = @('  alte Dienstregistrierung entfernt', '  old service registration removed')
     'svc.ifIndexKept'     = @('  Adapterbindung uebernommen: --if-index {0} (aus der vorhandenen Installation)',
                               '  kept adapter binding: --if-index {0} (from the existing installation)')
+    'svc.wlanSsidKept'    = @('  WLAN-Ziel uebernommen: --wlan-ssid "{0}" (aus der vorhandenen Installation)',
+                              '  kept Wi-Fi target: --wlan-ssid "{0}" (from the existing installation)')
     'svc.created'         = @('  Dienst angelegt: {0}', '  service created: {0}')
     'svc.startRight'      = @('  Start-Recht fuer angemeldete Benutzer gesetzt (RP): die Oberflaeche kann den Dienst ohne Admin-Klick starten',
                               '  start right granted to interactive users (RP): the UI can start the service without an admin click')
@@ -595,6 +599,19 @@ function Resolve-IfIndex {
     return 0
 }
 
+function Resolve-WlanSsid {
+    # WLAN-Ziel des Dienstes. Ohne -WlanSsid uebernimmt ein Update das Ziel der vorhandenen
+    # Installation; fehlt es ganz, leitet der Dienst es beim Start aus den gespeicherten
+    # Windows-Profilen ab (und sagt im Log, wenn das nicht eindeutig ist).
+    if ($WlanSsid) { return $WlanSsid }
+    $oldBin = (Get-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Services\$ServiceName" -Name ImagePath -ErrorAction SilentlyContinue).ImagePath
+    if ($oldBin -match '--wlan-ssid\s+"([^"]+)"') {
+        Write-Log (Tr 'svc.wlanSsidKept' @($Matches[1]))
+        return $Matches[1]
+    }
+    return ''
+}
+
 function Register-Service {
     Write-Log (Tr 'svc.header')
 
@@ -602,6 +619,7 @@ function Register-Service {
     if (-not (Test-Path $exe)) { throw (Tr 'svc.exeMissing' @($exe)) }
 
     $IfIndex = Resolve-IfIndex
+    $WlanTarget = Resolve-WlanSsid
 
     $existing = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
     if ($existing) {
@@ -614,10 +632,13 @@ function Register-Service {
     # --vcam-access all: die Kamera muss in der Benutzersitzung sichtbar sein, nicht in
     # der LocalSystem-Sitzung. --vcam-lifetime session: die Kamera lebt, solange der
     # Dienst laeuft (er laeuft dauerhaft).
+    # WLAN-Ziel: mit SSID kennt der Dienst sein Netz auch dann, wenn zwei Kameras gespeichert
+    # sind. Ohne --wlan-ssid leitet er es beim Start aus den Windows-Profilen ab.
     $ffmpeg = Join-Path $BinDir 'ffmpeg.exe'
     $ifArg = if ($IfIndex -gt 0) { ' --if-index {0}' -f $IfIndex } else { '' }
+    $wlanArg = if ($WlanTarget) { ' --wlan-ssid "{0}"' -f $WlanTarget } else { '' }
     $binPath = '"{0}" --service --ip {1}{2} --ffmpeg "{3}" --vcam-name {4} --vcam-lifetime session --vcam-access all' `
-               -f $exe, $Ip, $ifArg, $ffmpeg, $VcamName
+               -f $exe, $Ip, ($ifArg + $wlanArg), $ffmpeg, $VcamName
 
     & sc.exe create $ServiceName binPath= $binPath start= auto obj= LocalSystem DisplayName= $DisplayName | Out-Null
     if ($LASTEXITCODE -ne 0) { throw (Tr 'svc.createFail' @($LASTEXITCODE)) }
@@ -835,8 +856,10 @@ if ($DryRun) {
     Write-Log (Tr 'dry.target' @($InstallDir))
     $ifIdx = Resolve-IfIndex
     $ifArg = if ($ifIdx -gt 0) { ' --if-index {0}' -f $ifIdx } else { '' }
+    $wlanDry = Resolve-WlanSsid
+    $wlanArg = if ($wlanDry) { ' --wlan-ssid "{0}"' -f $wlanDry } else { '' }
     Write-Log (Tr 'dry.service' @($ServiceName, (Join-Path $AppDir 'lunabridge-service.exe'), $Ip,
-        (Join-Path $BinDir 'ffmpeg.exe'), $VcamName, $ifArg))
+        (Join-Path $BinDir 'ffmpeg.exe'), $VcamName, ($ifArg + $wlanArg)))
     Write-Log (Tr 'dry.reg' @($FilterClsid, $MediaSourceClsid))
     Write-Log (Tr 'dry.problems' @($script:Problems))
     if ($script:Problems -gt 0) { exit 1 }

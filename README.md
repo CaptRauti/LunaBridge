@@ -23,7 +23,9 @@ carries its own runtime.
 1. Download `LunaBridge-<version>-win-x64.zip` from the
    [latest release](https://github.com/CaptRauti/LunaBridge/releases/latest).
 2. Unpack it into a permanent folder and run **`Install.cmd`** (one UAC prompt).
-3. Join the camera's Wi-Fi AP (`Luna Ultra … OSC`) and start **LunaBridge Client**.
+3. Join the camera's Wi-Fi AP (`Luna Ultra … OSC`) and start **LunaBridge Client** — or press
+   **Connect Wi-Fi** in the client. If the camera is already a saved Wi-Fi profile, the service
+   joins it by itself as soon as it starts and writes the result to the log.
 
 > **Important: one Wi-Fi connection per camera.** LunaBridge binds to **one** Wi-Fi adapter
 > (`--if-index`) and keeps its link to the camera's access point up permanently. Use a
@@ -46,13 +48,23 @@ cameras, adapter/network facts and the service logs into one file for support re
 **Move the head live while the slider is held** makes the gimbal follow the slider directly —
 without it the head moves only when you let go.
 
+**Wi-Fi without hand work (1.1.5):** the service **joins the camera's saved Wi-Fi profile by
+itself when it starts** and logs the result — if that fails you get a clear note in the log
+instead of a silent no-picture. **Connect Wi-Fi** in the client does the same on demand (for
+example after the camera was off), and the **Help** button opens a quick guide inside the app —
+six steps to a picture, Wi-Fi help, troubleshooting — with a shortcut to the full manual, so it
+works in the camera WLAN where there is no internet.
+
 The binaries are unsigned, so SmartScreen will warn once — expected.
 Step-by-step instructions, diagnostics and uninstall: [install guide (English)](packaging/install/README-INSTALL.en.md) · [Deutsch](packaging/install/README-INSTALL.md).
+Full operating manual (installation to uninstall, every window and message):
+[**User Manual (PDF)**](docs/User-Manual.pdf) · [**Bedienungsanleitung (PDF, Deutsch)**](docs/Bedienungsanleitung.pdf) —
+both ship in the release archive and next to the client in `help\`.
 
 Rebuilding the release archive yourself:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 0.1.0
+powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.1.5
 ```
 
 ## Two cameras, two adapters
@@ -117,6 +129,7 @@ carries a `192.168.42.0/24` route, so the main adapter keeps internet/LAN.
 | 6 | Service packaging, config, control channel | ✅ installed Windows service, live 720p30 |
 | 7 | GUI rework, auto-live on connect, gimbal sliders, installer | ✅ done (0.1.0 package released) |
 | 8 | Second camera (one service per adapter), log export (ZIP), auto-update, uninstall from the GUI, live slider | ✅ done (1.1.0 package) |
+| 9 | Wi-Fi auto-join at service start, Wi-Fi reconnect button, in-app help, manuals as PDF in the archive | ✅ done (1.1.5) |
 
 Phases 0–5 are verified against a real Luna Ultra: BLE bootstrap and Wi-Fi join on
 the real hardware, then live HEVC demux, Media Foundation decode (720p30) into the
@@ -134,7 +147,7 @@ shared ring and an ffmpeg capture from the DirectShow virtual camera.
 
 ```bash
 dotnet build
-dotnet test          # 74 tests, incl. a real HEVC round trip verified with ffprobe
+dotnet test          # 88 tests, incl. a real HEVC round trip verified with ffprobe
 ```
 
 ## Session hygiene (why the gimbal stays awake)

@@ -28,14 +28,21 @@
 .PARAMETER IfIndex
   Adapter-Index der zweiten Kamera (Default 46 = WLAN 4).
 
+.PARAMETER WlanSsid
+  SSID des Kamera-WLANs (z. B. "Luna Ultra XXXXXX.OSC"). Der Dienst versucht sie beim Start zu
+  verbinden. Leer gelassen: der Dienst leitet sie aus den gespeicherten Windows-Profilen ab -
+  sind zwei Kameras gespeichert, sagt er im Log, dass er nicht raten will.
+
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File scripts\install-lunabridge2.ps1
+  powershell -ExecutionPolicy Bypass -File scripts\install-lunabridge2.ps1 -WlanSsid 'Luna Ultra XXXXXX.OSC'
 #>
 [CmdletBinding()]
 param(
     [switch]$Uninstall,
     [int]$IfIndex = 46,
     [string]$AdapterLabel = 'WLAN 4',
+    [string]$WlanSsid = '',
     [string]$RepoRoot = ''
 )
 
@@ -140,8 +147,9 @@ foreach ($c in @($VcamClsid, '{9d4e7a21-3c58-4f6b-b17a-2e648d05c39f}')) {
 Stop-OwnInstance
 Remove-Service2
 
-$binPath = '"{0}" --service --ip 192.168.42.1 --if-index {1} --ffmpeg "{2}" --ring {3} --control-pipe {4} --vcam-name "{5}" --vcam-clsid {6} --vcam-lifetime session --vcam-access all --log "{7}"' `
-           -f $exe, $IfIndex, $ffmpeg, $Ring, $ControlPipe, $VcamFriendly, $VcamClsid, $ServiceLog
+$wlanArg = if ($WlanSsid) { ' --wlan-ssid "{0}"' -f $WlanSsid } else { '' }
+$binPath = '"{0}" --service --ip 192.168.42.1 --if-index {1}{2} --ffmpeg "{3}" --ring {4} --control-pipe {5} --vcam-name "{6}" --vcam-clsid {7} --vcam-lifetime session --vcam-access all --log "{8}"' `
+           -f $exe, $IfIndex, $wlanArg, $ffmpeg, $Ring, $ControlPipe, $VcamFriendly, $VcamClsid, $ServiceLog
 
 # sc.exe kann diesen binPath nicht anlegen: er enthaelt den Anzeigenamen der zweiten MF-Kamera
 # in Anfuehrungszeichen (`--vcam-name "LunaBridge 2"`), und die von PowerShell erzeugte Quotierung

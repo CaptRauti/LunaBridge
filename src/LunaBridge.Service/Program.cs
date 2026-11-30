@@ -26,6 +26,13 @@ using LunaBridge.Service;
 //                      [--vcam-name "LunaBridge (Luna A)"] [--vcam-clsid {GUID}]
 //                      [--no-vcam] [--vcam-lifetime session|system] [--vcam-access user|all]
 //
+// WLAN beim Start (Phase 9): ist das Kamera-AP nicht verbunden, wird das gespeicherte
+// Windows-Profil gejoint, damit die erste TCP-Verbindung nicht ins Leere laeuft.
+//                      [--wlan-ssid "<ssid>"] [--wlan-profile "<profilname>"]
+//                      [--wlan-timeout-ms 20000] [--no-wlan]
+// Ohne --wlan-ssid wird aus den gespeicherten Profilen abgeleitet; sind zwei Kameras
+// gespeichert, wird nicht geraten, sondern der Fund im Log gelistet.
+//
 // Ohne --service laeuft die EXE als Konsolenprozess (wie bisher, GUI-kompatibel).
 // MIT --service uebernimmt der Dienst-Wirt (install-service.bat registriert sie).
 

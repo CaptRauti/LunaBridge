@@ -113,6 +113,9 @@
                             <Button x:Name="ConnectBtn" Content="{DynamicResource Btn_Connect}" Padding="10,4" Margin="0,0,6,6"
                                     ToolTip="{DynamicResource Tip_Connect}"
                                     Click="Connect_Click"/>
+                            <Button x:Name="WlanBtn" Content="{DynamicResource Btn_WlanConnect}" Padding="10,4" Margin="0,0,6,6"
+                                    ToolTip="{DynamicResource Tip_WlanConnect}"
+                                    Click="WlanConnect_Click"/>
                             <Button x:Name="ServiceStartBtn" Content="{DynamicResource Btn_ServiceStart}" Padding="10,4" Margin="0,0,6,6"
                                     ToolTip="{DynamicResource Tip_ServiceStart}"
                                     Click="ServiceStart_Click"/>
@@ -210,6 +213,8 @@
                     <CheckBox x:Name="AutoScrollBox" Content="{DynamicResource Chk_AutoScroll}" IsChecked="True"
                               VerticalAlignment="Center" Margin="0,0,12,0"/>
                     <Button Content="{DynamicResource Btn_Clear}" Padding="10,3" Margin="0,0,6,0" Click="ClearLog_Click"/>
+                    <Button Content="{DynamicResource Btn_Help}" Padding="10,3" Margin="0,0,6,0"
+                            ToolTip="{DynamicResource Tip_Help}" Click="Help_Click"/>
                     <Button Content="{DynamicResource Btn_ExportLogs}" Padding="10,3"
                             ToolTip="{DynamicResource Tip_ExportLogs}" Click="ExportLogs_Click"/>
                 </StackPanel>

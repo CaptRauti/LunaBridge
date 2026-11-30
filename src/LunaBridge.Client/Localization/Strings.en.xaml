@@ -33,6 +33,8 @@
     <sys:String x:Key="Lb_CameraIp">Camera IP:</sys:String>
     <sys:String x:Key="Btn_Connect">Connect</sys:String>
     <sys:String x:Key="Tip_Connect">Connects this window to the running service. Happens automatically on start.</sys:String>
+    <sys:String x:Key="Btn_WlanConnect">Connect Wi-Fi</sys:String>
+    <sys:String x:Key="Tip_WlanConnect">Joins this camera's adapter to the camera Wi-Fi (saved Windows profile) — without the Windows WLAN settings. The service already tries this on start.</sys:String>
     <sys:String x:Key="Btn_ServiceStart">Start service</sys:String>
     <sys:String x:Key="Tip_ServiceStart">Only needed if the Windows service is not running. If it is, nothing happens.</sys:String>
     <sys:String x:Key="Btn_ServiceStop">Stop service</sys:String>
@@ -65,6 +67,14 @@
     <sys:String x:Key="Log_TickError">Tick error: {0}</sys:String>
     <sys:String x:Key="Log_Started">LunaBridge — control channel '{0}'.</sys:String>
     <sys:String x:Key="Log_ServiceHint">The service runs in the background; the video starts automatically once connected.</sys:String>
+    <sys:String x:Key="Log_WlanJoining">WLAN: joining '{0}' via {1} …</sys:String>
+    <sys:String x:Key="Log_WlanAlready">WLAN: '{0}' was already connected on {1}.</sys:String>
+    <sys:String x:Key="Log_WlanConnected">WLAN: '{0}' connected on {1} ({2:0.0} s).</sys:String>
+    <sys:String x:Key="Log_WlanNoProfile">WLAN not connected: no saved Windows profile '{0}'. Available: {1} — connect the camera manually once.</sys:String>
+    <sys:String x:Key="Log_WlanNoInterface">WLAN not connected: no wireless adapter found (interfaces: {0}).</sys:String>
+    <sys:String x:Key="Log_WlanTimeout">WLAN '{0}' did not connect within {1:0} s — is the camera switched on and in range?</sys:String>
+    <sys:String x:Key="Log_WlanNoSsid">WLAN: no camera SSID configured — please set it in the settings.</sys:String>
+    <sys:String x:Key="Log_WlanFailed">WLAN connection failed: {0}</sys:String>
     <sys:String x:Key="Log_ControlGone">Control channel gone — service stopped?</sys:String>
     <sys:String x:Key="Val_Running">running</sys:String>
     <sys:String x:Key="Val_Ring">Ring {0}×{1}</sys:String>
@@ -227,6 +237,48 @@
     <sys:String x:Key="Msg_UninstallNotInstalled">This build is not installed (developer build) — there is nothing to uninstall.</sys:String>
     <sys:String x:Key="Msg_UninstallConfirm">LunaBridge will be uninstalled: the service and the virtual camera are removed, the settings in ProgramData are kept. Continue?</sys:String>
     <sys:String x:Key="Log_UninstallStarted">Uninstall started — LunaBridge is closing.</sys:String>
+
+    <!-- Main window: help button -->
+    <sys:String x:Key="Btn_Help">Help</sys:String>
+    <sys:String x:Key="Tip_Help">Quick guide, Wi-Fi help, troubleshooting and the way to the full PDF.</sys:String>
+
+    <!-- Help window: quick guide inside the app (the full version is the shipped PDF) -->
+    <sys:String x:Key="Help_Title">Help — LunaBridge</sys:String>
+    <sys:String x:Key="Help_Intro">This quick guide takes you from installation to a live picture — and names the two places where it almost always sticks: Wi-Fi and the camera head. The full manual with every window, message and troubleshooting step is shipped as a PDF (buttons below).</sys:String>
+    <sys:String x:Key="Help_StartHead">Six steps to a picture</sys:String>
+    <sys:String x:Key="Help_Start">1. Install: double-click Install.cmd from the unpacked archive, confirm the UAC prompt.
+2. Start LunaBridge (Start menu or desktop shortcut).
+3. Switch the camera on and connect the PC to its Wi-Fi — in the Windows Wi-Fi settings or right here via "Connect Wi-Fi"; the service already tries on start.
+4. First connection only: pair in the settings (Bluetooth) and confirm the release on the camera display.
+5. The picture appears by itself; the status line switches to "Picture".
+6. Select "LunaBridge …" as the camera in Teams, OBS, Zoom etc.</sys:String>
+    <sys:String x:Key="Help_WlanHead">When no picture appears</sys:String>
+    <sys:String x:Key="Help_Wlan">The order that almost always helps:
+• Is the camera in the Windows network profile? Connect once manually — Windows remembers the network.
+• Is it on the right adapter? The "Wi-Fi card" line in the main window names the adapter and ifIndex the service uses.
+• Only then press "Connect Wi-Fi"; the result appears in the log immediately.
+Each camera needs its own Wi-Fi adapter: one adapter cannot be in the home network and the camera network at the same time.</sys:String>
+    <sys:String x:Key="Help_HeadHead">Camera head</sys:String>
+    <sys:String x:Key="Help_Head">Drag a slider and release — the head moves to that position. "Read angles" fetches the actual position back, "Center" sets 0°/0°/0°. If the head is asleep, "Wake head" wakes it first.</sys:String>
+    <sys:String x:Key="Help_TroubleHead">When something sticks</sys:String>
+    <sys:String x:Key="Help_Trouble">• No picture: "Reconnect" (or "Connect") in the main window, then "Connect Wi-Fi".
+• Another program holds the camera: Windows allows only one access — close the other program.
+• Anything else unclear: "Export logs (ZIP)" — it contains the UI log, settings, camera status, adapter and network data plus the service logs. Send it along and almost every message can be traced.</sys:String>
+    <sys:String x:Key="Help_FilesHead">Where things live</sys:String>
+    <sys:String x:Key="Help_Files">Program      C:\ProgramData\LunaBridge\client
+Service      C:\ProgramData\LunaBridge\app
+Settings     C:\ProgramData\LunaBridge\settings.json
+Service logs C:\ProgramData\LunaBridge\logs
+Manual       help\ next to the program</sys:String>
+    <sys:String x:Key="Help_PdfHead">Full manual</sys:String>
+    <sys:String x:Key="Help_PdfInfo">The full version: installation, every window, every message, troubleshooting, updates and uninstall. It ships as a PDF next to the program:</sys:String>
+    <sys:String x:Key="Help_OpenPdf">Open manual (PDF)</sys:String>
+    <sys:String x:Key="Tip_HelpOpenPdf">Opens the shipped manual in your default PDF viewer.</sys:String>
+    <sys:String x:Key="Help_ShowFolder">Open folder</sys:String>
+    <sys:String x:Key="Tip_HelpShowFolder">Shows the folder with the manual in Explorer.</sys:String>
+    <sys:String x:Key="Help_Close">Close</sys:String>
+    <sys:String x:Key="Help_ExportLogs">Export logs (ZIP)</sys:String>
+    <sys:String x:Key="Help_PdfMissing">No PDF found next to the program. It ships inside the unpacked archive (User-Manual.pdf) — or it was deleted there.</sys:String>
 
     <!--
       Checklist for a new language:

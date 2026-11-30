@@ -28,7 +28,16 @@ set "IFIDX="
 set /p "IFIDX=Adapter-Index / adapter index (Enter = 46): "
 if not defined IFIDX set "IFIDX=46"
 
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%PS1%" -IfIndex %IFIDX%
+rem SSID der zweiten Kamera: damit der Dienst sie beim Start selbst verbindet. Leer = ableiten.
+set "WSSID="
+if /i "%LC%"=="de" set /p "WSSID=SSID der zweiten Kamera (Enter = automatisch aus den gespeicherten Profilen): "
+if /i not "%LC%"=="de" set /p "WSSID=Second camera SSID (Enter = derive from saved profiles): "
+
+if defined WSSID (
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%PS1%" -IfIndex %IFIDX% -WlanSsid "%WSSID%"
+) else (
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%PS1%" -IfIndex %IFIDX%
+)
 set "RC=%errorlevel%"
 echo.
 if /i "%LC%"=="de" echo Fertig. Die zweite Kamera erscheint als "LunaBridge 2 Virtual Camera".

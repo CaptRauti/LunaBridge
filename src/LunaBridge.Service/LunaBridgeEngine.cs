@@ -36,6 +36,10 @@ internal static class LunaBridgeEngine
         int vcamLifetime = 0;   // 0 = Session (stirbt mit diesem Prozess), 1 = System
         int vcamAccess = 1;     // 0 = CurrentUser, 1 = AllUsers (braucht Admin - der Dienst hat es)
         string controlPipe = LunaControlCommands.DefaultPipeName;  // pro Instanz eigener Kanal (Mehr-Kamera)
+        bool wlanConnect = true;       // gespeichertes Kamera-WLAN beim Start verbinden
+        string? wlanSsid = null;       // Kamera-AP; leer = aus den Windows-Profilen ableiten
+        string? wlanProfile = null;    // Windows-Profilname, wenn er vom SSID abweicht
+        int wlanTimeoutMs = 20000;     // wie lange auf die Assoziation gewartet wird
 
         for (int i = 0; i < args.Length; i++)
         {
@@ -58,6 +62,10 @@ internal static class LunaBridgeEngine
                 case "--keepalive-ms": keepAliveMs = int.Parse(args[++i]); break;
                 case "--if-index": ifIndex = int.Parse(args[++i]); break;
                 case "--local-ip": localAddress = args[++i]; break;
+                case "--wlan-ssid": wlanSsid = args[++i]; break;
+                case "--wlan-profile": wlanProfile = args[++i]; break;
+                case "--no-wlan": wlanConnect = false; break;
+                case "--wlan-timeout-ms": wlanTimeoutMs = int.Parse(args[++i]); break;
                 case "--no-vcam": vcamOn = false; break;
                 case "--vcam-name": vcamName = args[++i]; break;
                 case "--vcam-clsid": vcamClsid = args[++i]; break;
@@ -75,6 +83,20 @@ internal static class LunaBridgeEngine
         Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
 
         Console.WriteLine($"lunabridge-service — {ip}:6666 -> {width}x{height} -> ring '{ringName}'");
+
+        // Erst das Netz, dann der Ring: haengt die Kamera an einem WLAN-Adapter, den Windows
+        // gespeichert hat, aber gerade nicht verbunden hält, wuerde jeder TCP-Versuch ins Leere
+        // laufen. Der Join passiert hier einmal beim Start; scheitert er, steht der Grund im Log
+        // (und der Anwender kann die Verbindung in der Oberflaeche nachholen).
+        if (wlanConnect)
+        {
+            await EnsureCameraWlanAsync(ifIndex, wlanSsid, wlanProfile,
+                                        TimeSpan.FromMilliseconds(Math.Max(1000, wlanTimeoutMs)), cts.Token);
+        }
+        else
+        {
+            Console.WriteLine("[wlan ] automatische WLAN-Verbindung aus (--no-wlan)");
+        }
 
         using var ring = FrameRing.Create(ringName, width, height, width);
         Console.WriteLine($"ring ready: {FrameRing.RequiredSize(width, height) / 1024} KiB, {ring.Slots} slots, {ring.FrameBytes} bytes/frame");
@@ -313,5 +335,95 @@ internal static class LunaBridgeEngine
         vcam?.Dispose();
         Console.WriteLine($"stopped — {ring.PublishedSeq} frames written to '{ringName}'");
         return 0;
+    }
+
+    /// <summary>
+    /// Bringt den Adapter auf das Kamera-WLAN, bevor die erste TCP-Verbindung versucht wird.
+    ///
+    /// Ohne Ziel (--wlan-ssid) wird aus den gespeicherten Windows-Profilen abgeleitet. Zwei Kameras
+    /// in Reichweite sehen dabei gleich aus — dann wird NICHT geraten, sondern gelistet, welche
+    /// Profile gefunden wurden. Jeder Fehlschlag ist nur ein Hinweis im Log: die Kamera kann
+    /// trotzdem schon verbunden sein (Windows hat selbst gejoint), und der Anwender kann es in der
+    /// Oberflaeche nachholen.
+    /// </summary>
+    private static async Task EnsureCameraWlanAsync(
+        int? ifIndex, string? ssid, string? profileName, TimeSpan timeout, CancellationToken token)
+    {
+        string? adapter = ifIndex is int idx and > 0 ? NetworkAdapterService.NameOfIndex(idx) : null;
+        if (ifIndex is int missing and > 0 && adapter is null)
+        {
+            Console.WriteLine($"[wlan ] WARNUNG: kein Adapter mit ifIndex {missing} - WLAN-Verbindung uebersprungen.");
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(ssid))
+        {
+            try
+            {
+                var profiles = WlanConnector.ParseProfiles(
+                    await WlanConnector.RunNetshAsync("wlan show profiles", token));
+                var match = WlanConnector.MatchCameraProfile(profiles, adapter);
+                if (match is null)
+                {
+                    var cameras = profiles.Select(p => p.Name)
+                        .Where(n => n.Contains("Luna", StringComparison.OrdinalIgnoreCase) ||
+                                    n.EndsWith(".OSC", StringComparison.OrdinalIgnoreCase))
+                        .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                    Console.WriteLine(cameras.Count == 0
+                        ? "[wlan ] kein gespeichertes Kamera-WLAN-Profil gefunden - die Kamera einmal in den " +
+                          "Windows-WLAN-Einstellungen verbinden, danach laeuft es hier automatisch."
+                        : $"[wlan ] mehrere Kamera-WLANs gespeichert ({string.Join(", ", cameras)}) - nicht eindeutig, " +
+                          "bitte dem Dienst die SSID mitgeben: --wlan-ssid \"<ssid>\".");
+                    return;
+                }
+
+                ssid = match;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[wlan ] WARNUNG: gespeicherte Profile nicht lesbar: {ex.Message}");
+                return;
+            }
+        }
+
+        Console.WriteLine($"[wlan ] verbinde '{ssid}'{(adapter is null ? "" : $" auf '{adapter}'")} ...");
+        WlanConnector.WlanConnectResult result;
+        try
+        {
+            result = await WlanConnector.EnsureConnectedAsync(adapter, ssid, profileName, timeout, token);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[wlan ] WARNUNG: {ex.Message}");
+            return;
+        }
+
+        const string hint = "Hinweis: einmal manuell mit dem Kamera-WLAN verbinden (Windows-WLAN-Einstellungen) " +
+                            "oder in der Oberflaeche 'WLAN verbinden' druecken.";
+        switch (result.Reason)
+        {
+            case WlanConnector.WlanConnectReason.AlreadyConnected:
+                Console.WriteLine($"[wlan ] '{result.Ssid}' ist auf '{result.InterfaceName}' bereits verbunden.");
+                break;
+            case WlanConnector.WlanConnectReason.Connected:
+                Console.WriteLine($"[wlan ] '{result.Ssid}' auf '{result.InterfaceName}' verbunden " +
+                                  $"({result.Elapsed.TotalSeconds:0.0} s, Profil '{result.Profile}').");
+                break;
+            case WlanConnector.WlanConnectReason.NoProfile:
+                Console.WriteLine($"[wlan ] WARNUNG: kein gespeichertes Windows-Profil '{result.Profile}' " +
+                                  $"(Adapter '{result.InterfaceName}'). Gespeichert sind: {result.Detail}. {hint}");
+                break;
+            case WlanConnector.WlanConnectReason.NoInterface:
+                Console.WriteLine($"[wlan ] WARNUNG: keine WLAN-Schnittstelle fuer den Join " +
+                                  $"(gefunden: {result.Detail ?? "keine"}). {hint}");
+                break;
+            case WlanConnector.WlanConnectReason.Timeout:
+                Console.WriteLine($"[wlan ] WARNUNG: '{result.Ssid}' nach {result.Elapsed.TotalSeconds:0} s nicht " +
+                                  $"verbunden (Adapter '{result.InterfaceName}'). {hint}");
+                break;
+            default:
+                Console.WriteLine($"[wlan ] WARNUNG: Verbindung nicht moeglich ({result.Reason}) - {result.Detail}. {hint}");
+                break;
+        }
     }
 }

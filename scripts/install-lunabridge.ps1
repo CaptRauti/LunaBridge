@@ -36,6 +36,7 @@
 param(
     [switch]$SkipBuild,
     [switch]$Uninstall,
+    [string]$WlanSsid = '',
     [string]$RepoRoot = (Split-Path -Parent $PSScriptRoot)
 )
 
@@ -386,8 +387,10 @@ function Register-Service {
     # der LocalSystem-Sitzung des Dienstes. --vcam-lifetime session: die Kamera lebt,
     # solange der Dienst laeuft (er laeuft dauerhaft).
     $ffmpeg = Join-Path $BinDir 'ffmpeg.exe'
-    $binPath = '"{0}" --service --ip 192.168.42.1 --ffmpeg "{1}" --vcam-name {2} --vcam-lifetime session --vcam-access all' `
-                -f $exe, $ffmpeg, $VcamFriendly
+    # WLAN-Ziel: der Dienst verbindet dieses Netz beim Start selbst (Details: docs\BEDIENUNGSANLEITUNG.md).
+    $wlanArg = if ($WlanSsid) { ' --wlan-ssid "{0}"' -f $WlanSsid } else { '' }
+    $binPath = '"{0}" --service --ip 192.168.42.1 --ffmpeg "{1}" --vcam-name {2} --vcam-lifetime session --vcam-access all{3}' `
+                -f $exe, $ffmpeg, $VcamFriendly, $wlanArg
 
     & sc.exe create $ServiceName binPath= $binPath start= auto obj= LocalSystem `
         DisplayName= 'LunaBridge (Insta360 Luna Ultra)' | Out-Null

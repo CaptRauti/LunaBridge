@@ -30,7 +30,7 @@ Both show the same picture. Pick the one your application offers.
 
 ## 2. Installation
 
-1. Unpack the ZIP into a **permanent** folder, e.g. `C:\Temp\LunaBridge-0.1.0`
+1. Unpack the ZIP into a **permanent** folder, e.g. `C:\Temp\LunaBridge-<Version>`
    (installing straight out of the ZIP works, but then the uninstall information
    points into the temp folder).
 2. Double-click **`Install.cmd`** → confirm the UAC prompt.
