@@ -640,8 +640,14 @@ function Register-Service {
     $binPath = '"{0}" --service --ip {1}{2} --ffmpeg "{3}" --vcam-name {4} --vcam-lifetime session --vcam-access all' `
                -f $exe, $Ip, ($ifArg + $wlanArg), $ffmpeg, $VcamName
 
-    & sc.exe create $ServiceName binPath= $binPath start= auto obj= LocalSystem DisplayName= $DisplayName | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw (Tr 'svc.createFail' @($LASTEXITCODE)) }
+    # sc.exe legt einen binPath mit eigenen Anfuehrungszeichen nicht an: die von PowerShell erzeugte
+    # Quotierung laesst sc.exe mit Exit 1639 abbrechen (gemessen 2026-12-01, sobald --wlan-ssid ein
+    # Ziel mit Leerzeichen traegt - der Dienst stand danach NIE im SCM, obwohl das Skript bis zur
+    # Registrierung kam). New-Service schreibt den Pfad ohne Parser dazwischen; gleiche Begruendung
+    # wie in install-lunabridge2.ps1 (dort fuer den Anzeigenamen der zweiten Kamera).
+    New-Service -Name $ServiceName -BinaryPathName $binPath -DisplayName $DisplayName -StartupType Automatic -ErrorAction Stop
+    Start-Sleep -Seconds 1
+    if (-not (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue)) { throw (Tr 'svc.createFail' @('-')) }
     & sc.exe description $ServiceName (Tr 'svc.description') | Out-Null
     & sc.exe failure $ServiceName reset= 86400 actions= restart/5000/restart/15000/restart/60000 | Out-Null
 

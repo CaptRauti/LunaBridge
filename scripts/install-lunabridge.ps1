@@ -392,8 +392,14 @@ function Register-Service {
     $binPath = '"{0}" --service --ip 192.168.42.1 --ffmpeg "{1}" --vcam-name {2} --vcam-lifetime session --vcam-access all{3}' `
                 -f $exe, $ffmpeg, $VcamFriendly, $wlanArg
 
-    & sc.exe create $ServiceName binPath= $binPath start= auto obj= LocalSystem `
-        DisplayName= 'LunaBridge (Insta360 Luna Ultra)' | Out-Null
+    # sc.exe legt einen binPath mit eigenen Anfuehrungszeichen nicht an: die von PowerShell erzeugte
+    # Quotierung laesst sc.exe mit Exit 1639 abbrechen, sobald --wlan-ssid ein Ziel mit Leerzeichen
+    # traegt - der Dienst stand danach NIE im SCM, waehrend das Skript "Dienst registriert" loggte.
+    # New-Service schreibt den Pfad ohne Parser dazwischen (wie in install-lunabridge2.ps1).
+    New-Service -Name $ServiceName -BinaryPathName $binPath `
+                -DisplayName 'LunaBridge (Insta360 Luna Ultra)' -StartupType Automatic -ErrorAction Stop
+    Start-Sleep -Seconds 1
+    if (-not (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue)) { throw 'sc create fehlgeschlagen' }
     & sc.exe description $ServiceName 'Liest den Luna-Ultra-Livestream (TCP 6666), dekodiert nach NV12 und veroeffentlicht den Ring Global\LunaBridgeFrames fuer den DirectShow-Filter und die Media-Foundation-Kamera.' | Out-Null
     & sc.exe failure $ServiceName reset= 86400 actions= restart/5000/restart/15000/restart/60000 | Out-Null
     Write-Log "Dienst registriert: $binPath"
