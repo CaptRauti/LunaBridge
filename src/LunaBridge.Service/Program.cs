@@ -14,7 +14,7 @@ using LunaBridge.Service;
 //
 //   lunabridge-service [--ip 192.168.42.1] [--width 1280] [--height 720]
 //                      [--ring LunaBridgeFrames] [--seconds 0] [--no-rewake]
-//                      [--no-stall-wake] [--no-stall] [--inject <control-file>]
+//                      [--no-stall-wake] [--no-stall] [--stall-rebuild <n>] [--inject <control-file>]
 //                      [--no-control] [--control-pipe lunabridge-control]
 //                      [--start-seq 39,1] [--step-ms 400] [--keepalive-ms 10000]
 //                      [--ffmpeg <path>] [--service] [--log <file>]

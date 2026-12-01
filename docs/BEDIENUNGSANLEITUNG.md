@@ -318,6 +318,8 @@ Die wichtigsten Schalter:
 | `--no-vcam` | nur Stream/Dekodierung, ohne virtuelle Kamera (Diagnose) |
 | `--log <Datei>` | Logdatei |
 | `--no-rewake` | Kopf-Aufwachautomatik aus (§10) |
+| `--no-stall` / `--no-stall-wake` | Stillstands-Watchdog aus / nur ohne Wake-Leiter (§9) |
+| `--stall-rebuild <n>` | nach n erfolglosen Versuchen die TCP-Sitzung neu aufbauen (Standard 6 ≈ 30 s, `0` = aus) |
 | `--seconds <n>` | nach n Sekunden beenden (0 = laufen bleiben) — für Tests |
 
 Ohne `--service` läuft dieselbe EXE als Konsolenprozess und ist für die GUI weiter bedienbar.
@@ -332,6 +334,15 @@ Ohne `--service` läuft dieselbe EXE als Konsolenprozess und ist für die GUI we
 * **Parkt der Kopf trotzdem** (Standby, flaches/graues Bild), erkennt der Dienst das an den
   dekodierten Bildern selbst (`ParkedFrameDetector`) und weckt den Kopf neu — höchstens ein
   Versuch pro 15 s. Mit `--no-rewake` abschaltbar.
+* **Bleibt das Bild stehen, obwohl der Steuerkanal weiter antwortet** (der `frames=`-Zähler in
+  `service.log` steigt nicht mehr, `connected=True`, und die Kamera bestätigt jeden Befehl), dann
+  hängt der Live-Pfad **in der Kamera** — nicht der Ring, nicht die virtuelle Kamera, nicht das
+  WLAN. Der Dienst eskaliert in diesem Fall selbst, eine Stufe alle 5 s: `cmd 1`, ab dem dritten
+  Versuch zusätzlich die Wake-Leiter (226/248/118), und ab `--stall-rebuild` (Standard: sechster
+  Versuch, also nach rund 30 s) wird die **TCP-Sitzung verworfen und neu aufgebaut**. Nur eine neue
+  Sitzung baut den Live-Pfad der Kamera wieder auf (gemessen am 01.12.2026: ein Stillstand von
+  sechs Minuten endete, sobald eine frische Sitzung stand). Jede Stufe steht als `[stall]`-Zeile
+  im Log (§13), abschaltbar mit `--no-stall` / `--no-stall-wake` / `--stall-rebuild 0`.
 * Die Kamera parkt zusätzlich über ihren eigenen **Auto Power Off**-Timer, wenn keine Sitzung
   läuft — auf dem Gerät auf *Never* stellen, wenn der Kopf draußen bleiben soll.
 * **Offener Prüfpunkt:** ob Kamera-Display und Live-Bild **gleichzeitig** möglich sind. Belegt
@@ -407,6 +418,7 @@ Für eine Support-Anfrage bitte **ein** Export-ZIP anhängen und darin nennen:
 | Zweite Kamera liefert kein Bild | gleicher Adapter, gleicher Ring | eigener Adapter + eigener Dienst (§6). |
 | Virtuelle Kamera fehlt nach Update | Filter nicht registriert | `Install.cmd` erneut (Administrator). |
 | Bild versetzt, mehrfach doppelt, grau (OBS/Teams/Zoom) | Kamera-Stream und Ring hatten verschiedene Größe — der Filter ist fest auf 1280×720 gebaut | **Update einspielen** (§11): ab 1.1.7 skaliert der Dienst den Stream auf die Ringgröße. Passt der Ring trotzdem nicht, zeigt der Filter **schwarz** statt eines versetzten Bildes und `service.log` nennt beide Größen („WARNUNG: Ring liefert …“) — Log exportieren (§13). |
+| Bild steht, Steuerkanal antwortet, `frames=` in `service.log` steigt nicht | Kamera liefert auf dieser Sitzung kein Video — Live-Pfad in der Kamera hängt (kein WLAN-, Ring- oder Filterproblem) | Ab **1.1.8** wartet der Dienst rund 30 s und baut die TCP-Sitzung selbst neu auf (§9); vorher **Bild neu starten** oder Dienst neu starten. Prüfspur: `[stall]`-Zeilen im Log (§13). |
 | Alles unklar | — | **Logs exportieren (ZIP)…** und §13. |
 
 ---

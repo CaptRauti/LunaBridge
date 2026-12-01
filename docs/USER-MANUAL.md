@@ -311,6 +311,8 @@ The main switches:
 | `--no-vcam` | stream/decode only, no virtual camera (diagnostics) |
 | `--log <file>` | log file |
 | `--no-rewake` | disable the head re-wake automation (§10) |
+| `--no-stall` / `--no-stall-wake` | stall watchdog off / without the wake ladder (§9) |
+| `--stall-rebuild <n>` | after n failed attempts, rebuild the TCP session (default 6 ≈ 30 s, `0` = off) |
 | `--seconds <n>` | exit after n seconds (0 = keep running) — for tests |
 
 Without `--service` the same EXE runs as a console process and stays controllable by the GUI.
@@ -325,6 +327,15 @@ Without `--service` the same EXE runs as a console process and stays controllabl
 * **If the head parks anyway** (standby, flat/grey picture) the service detects it from the decoded
   frames itself (`ParkedFrameDetector`) and re-wakes the head — at most one attempt every 15 s.
   Disable with `--no-rewake`.
+* **If the picture stalls while the control channel keeps answering** (the `frames=` counter in
+  `service.log` stops growing, `connected=True`, and the camera ACKs every command), the live path
+  is stuck **inside the camera** — not the ring, not the virtual camera, not Wi-Fi. The service
+  escalates on its own, one step every 5 s: `cmd 1`, from the third attempt also the wake ladder
+  (226/248/118), and from `--stall-rebuild` (default: the sixth attempt, i.e. after about 30 s) the
+  **TCP session is dropped and rebuilt**. Only a new session rebuilds the camera's live path
+  (measured 2026-12-01: a six-minute stall ended as soon as a fresh session was up). Every step is
+  logged as a `[stall]` line (§13); disable with `--no-stall` / `--no-stall-wake` /
+  `--stall-rebuild 0`.
 * The camera additionally parks on its own **Auto Power Off** timer when no session is running —
   set that to *Never* on the device if the head must stay out.
 * **Open check point:** whether camera display and live picture are possible **at the same time**.
@@ -399,6 +410,7 @@ For a support request please attach **one** export ZIP and state:
 | Second camera delivers no picture | same adapter, same ring | own adapter + own service (§6). |
 | Virtual camera missing after an update | filter not registered | run `Install.cmd` again (administrator). |
 | Picture skewed, doubled several times, grey (OBS/Teams/Zoom) | camera stream and ring had different sizes — the filter is built for a fixed 1280×720 | **Install the update** (§11): from 1.1.7 the service scales the stream to the ring size. If the ring still does not match, the filter shows **black** instead of a shifted picture and `service.log` names both sizes ("WARNUNG: Ring liefert …") — export the logs (§13). |
+| Picture stalls, control channel answers, `frames=` in `service.log` stops growing | camera delivers no video on this session — its live path is stuck (not a Wi-Fi, ring or filter problem) | From **1.1.8** the service waits about 30 s and rebuilds the TCP session itself (§9); before that **Restart video** or restart the service. Trace: `[stall]` lines in the log (§13). |
 | Nothing is clear | — | **Export logs (ZIP)…** and §13. |
 
 ---

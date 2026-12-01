@@ -30,8 +30,10 @@
 
 .PARAMETER WlanSsid
   SSID des Kamera-WLANs (z. B. "Luna Ultra XXXXXX.OSC"). Der Dienst versucht sie beim Start zu
-  verbinden. Leer gelassen: der Dienst leitet sie aus den gespeicherten Windows-Profilen ab -
-  sind zwei Kameras gespeichert, sagt er im Log, dass er nicht raten will.
+  verbinden. Leer gelassen (Standard): das Skript leitet sie aus den gespeicherten Windows-Profilen
+  ab - es nimmt das Luna-Profil, das NICHT das des ersten Dienstes ist. Bleibt dann mehr oder
+  weniger als eines uebrig, wird nur gewarnt und der Dienst ohne den Schalter registriert (er kann
+  sein WLAN dann nicht selbst nachziehen).
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File scripts\install-lunabridge2.ps1
@@ -119,6 +121,48 @@ function Set-LunaProfilePriority {
     }
 }
 
+function Resolve-WlanSsid {
+    # Die zweite Kamera hat eine ANDERE SSID als die erste. Ohne --wlan-ssid kann der Dienst sein
+    # WLAN nicht selbst nachziehen: er meldet dann nur "zwei Kamera-Profile gespeichert, bitte
+    # --wlan-ssid angeben" und laesst den Adapter stehen (gemessen 2026-12-01 - die Dienste
+    # LunaBridge und LunaBridge2 liefen BEIDE ohne den Schalter, das WLAN hing nur an der
+    # Handverbindung von damals).
+    # Beim Installieren ist die Zuordnung eindeutig: die SSID, die auf DIESEM Adapter ($AdapterLabel)
+    # gerade verbunden ist. Nur wenn das nicht geht, wird ausgeschlossen (Profil minus die Netze der
+    # anderen verbundenen Adapter); bleibt dann nicht genau eines uebrig, wird nur gewarnt.
+    if ($WlanSsid) { return $WlanSsid }
+
+    $status = @{}
+    $current = ''
+    foreach ($line in (& netsh wlan show interfaces)) {
+        if ($line -match '^\s*Name\s*:\s*(.+)$')   { $current = $Matches[1].Trim(); continue }
+        if (-not $current)                         { continue }
+        if ($line -match '^\s*Status\s*:\s*(.+)$') { $status["$current|status"] = $Matches[1].Trim(); continue }
+        if ($line -match '^\s*SSID\s*:\s*(.+)$')   { $status["$current|ssid"]   = $Matches[1].Trim(); continue }
+    }
+
+    $here = $status["$AdapterLabel|ssid"]
+    $hereStatus = $status["$AdapterLabel|status"]
+    if ($here -and $here -like 'Luna*' -and $hereStatus -match 'Verbunden|Connected') {
+        Write-Log "SSID auf '$AdapterLabel' erkannt: '$here'"
+        return $here
+    }
+
+    $profiles = & netsh wlan show profiles interface="$AdapterLabel" 2>$null
+    $luna = @($profiles | Select-String -Pattern 'Luna' |
+              ForEach-Object { ($_ -split ':', 2)[1].Trim() } | Where-Object { $_ })
+    $otherNets = @($status.Keys | Where-Object { $_ -like '*|ssid' } |
+                   ForEach-Object { $status[$_] } | Where-Object { $_ })
+    $others = @($luna | Where-Object { $otherNets -notcontains $_ } | Select-Object -Unique)
+    if ($others.Count -eq 1) {
+        Write-Log "'$AdapterLabel' ist nicht verbunden - SSID aus den Profilen abgeleitet: '$($others[0])'"
+        return $others[0]
+    }
+
+    Write-Log ("SSID nicht eindeutig ableitbar ('$AdapterLabel' SSID '$here', Status '$hereStatus', gespeicherte Luna-Profile: $($luna -join ', ')) - bitte -WlanSsid angeben") 'WARN'
+    return ''
+}
+
 Assert-Admin
 Write-Log ('=== install-lunabridge2.ps1 gestartet (ifIndex {0}, Repo {1}) ===' -f $IfIndex, $RepoRoot)
 
@@ -147,6 +191,7 @@ foreach ($c in @($VcamClsid, '{9d4e7a21-3c58-4f6b-b17a-2e648d05c39f}')) {
 Stop-OwnInstance
 Remove-Service2
 
+$WlanSsid = Resolve-WlanSsid
 $wlanArg = if ($WlanSsid) { ' --wlan-ssid "{0}"' -f $WlanSsid } else { '' }
 $binPath = '"{0}" --service --ip 192.168.42.1 --if-index {1}{2} --ffmpeg "{3}" --ring {4} --control-pipe {5} --vcam-name "{6}" --vcam-clsid {7} --vcam-lifetime session --vcam-access all --log "{8}"' `
            -f $exe, $IfIndex, $wlanArg, $ffmpeg, $Ring, $ControlPipe, $VcamFriendly, $VcamClsid, $ServiceLog

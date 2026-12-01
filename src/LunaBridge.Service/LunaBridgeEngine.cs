@@ -23,6 +23,7 @@ internal static class LunaBridgeEngine
         bool rewake = true;
         bool stallWake = true;
         bool stallOn = true;
+        int stallRebuild = 6;   // nach n erfolglosen Re-Requests die TCP-Sitzung neu aufbauen (0 = aus)
         bool controlOn = true;
         string injectPath = "";
         string startSeq = "";
@@ -55,6 +56,7 @@ internal static class LunaBridgeEngine
                 case "--no-rewake": rewake = false; break;
                 case "--no-stall-wake": stallWake = false; break;
                 case "--no-stall": stallOn = false; break;
+                case "--stall-rebuild": stallRebuild = int.Parse(args[++i]); break;
                 case "--no-control": controlOn = false; break;
                 case "--control-pipe": controlPipe = args[++i]; break;
                 case "--inject": injectPath = args[++i]; break;
@@ -189,9 +191,18 @@ internal static class LunaBridgeEngine
         // parked-frame recovery above can never fire in that case - no frames arrive at all. Re-request
         // the live stream with cmd 1 (no display impact); only escalate to the gimbal wake (cmd 118) as
         // a last resort, because that is what blocks the camera's own display.
+        // Escalation ladder per stall (5 s per step): cmd 1, cmd 1, then the wake ladder, then the wake
+        // ladder again, and after STALL_REBUILD_MAX steps a fresh TCP session. The last step is the one
+        // that was missing until 2026-12-01: the camera can ACK every command on a session whose live
+        // pipeline is dead, and only a NEW session revives it (6 min of ACKed cmd 1, cleared ~45 s after
+        // a second session from the same adapter). See CameraLink.RebuildSession.
+        const int STALL_WAKE_AFTER = 3;   // ab hier die Wake-Leiter statt cmd 1 (die wirkt langsam)
         var stallTask = Task.Run(async () =>
         {
             if (!stallOn) { Console.WriteLine("[stall] watchdog disabled (--no-stall)"); return; }
+            Console.WriteLine(stallRebuild > 0
+                ? $"[stall] watchdog active - re-request at 5s, wake ladder at {STALL_WAKE_AFTER * 5}s, session rebuild at {stallRebuild * 5}s"
+                : "[stall] watchdog active - session rebuild disabled (--stall-rebuild 0)");
             long lastSeen = Interlocked.Read(ref ausFed);
             var idle = System.Diagnostics.Stopwatch.StartNew();
             int attempts = 0;
@@ -204,12 +215,21 @@ internal static class LunaBridgeEngine
 
                 attempts++;
                 string how;
-                if (stallWake && attempts >= 4)
+                if (stallRebuild > 0 && attempts >= stallRebuild)
+                {
+                    // Every command on this session was ACKed and still not one video AU: the camera's
+                    // live pipeline is dead on this connection. Only a new session rebuilds it - measured
+                    // 2026-12-01, where exactly this step was missing and the stall lasted six minutes.
+                    how = link.RebuildSession($"no video for {idle.Elapsed.TotalSeconds:0}s")
+                        ? "session rebuild - socket dropped, fresh session"
+                        : "session rebuild skipped (not connected)";
+                    attempts = 0; // fresh session -> go back to the gentle path
+                }
+                else if (stallWake && attempts >= STALL_WAKE_AFTER)
                 {
                     how = await link.RestartLiveAsync()
                         ? "cmd 226 {2:2} + cmd 1 (gimbal start pose)"
                         : "re-home failed";
-                    attempts = 0; // stream flowing again -> go back to the gentle path
                 }
                 else
                 {

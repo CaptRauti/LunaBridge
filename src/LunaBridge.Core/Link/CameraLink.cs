@@ -436,6 +436,24 @@ public sealed class CameraLink : IAsyncDisposable
     }
 
     /// <summary>
+    /// Drop the current TCP session so <see cref="RunAsync"/> dials a fresh one. Recovery of last
+    /// resort for a camera that keeps ACKing commands on a session that no longer carries video:
+    /// only a NEW session rebuilds its live pipeline. Measured 2026-12-01 (Luna 2, WLAN 4): a
+    /// six-minute stall in which 41x cmd 1 plus four wake ladders were ACKed (`live acquired again`)
+    /// and the camera even reported `8302` field 5 = 0 (awake, so not a parked head) ended within
+    /// ~45 s of a second, fresh session from the same adapter. Returns false when there is nothing
+    /// to drop (not connected).
+    /// </summary>
+    public bool RebuildSession(string reason)
+    {
+        if (_client is null && _stream is null) return false;
+        Log?.Invoke($"session rebuild ({reason}) - dropping the socket, dialing a fresh one");
+        DisposeClient();          // aborts the pending read -> RunAsync's loop reconnects
+        IsConnected = false;
+        return true;
+    }
+
+    /// <summary>
     /// cmd 226 <see cref="GimbalAction.SetAngle"/> - absolute roll/pitch/yaw in degrees, handle-relative.
     /// Moves an AWAKE head only (a sleeping head ignores it - measured 2026-11-27), and the proof is a
     /// <see cref="GetGimbalAngleAsync"/> read-back, never the <c>code=200</c>.
