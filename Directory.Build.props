@@ -15,7 +15,7 @@
     -Version von build-release.ps1.
   -->
   <PropertyGroup>
-    <Version>1.1.10</Version>
+    <Version>1.1.11</Version>
     <Product>LunaBridge</Product>
   </PropertyGroup>
 

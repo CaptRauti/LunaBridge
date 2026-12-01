@@ -85,7 +85,11 @@ public partial class SettingsWindow : Window
                 // Pairing-Verlauf, die im Protokoll wiedererkennbar bleiben sollen. Nur die
                 // sichtbaren Endzustaende sind uebersetzt.
                 Log($"[{progress.State}] {progress.Message}");
-                PairStatusText.Text = progress.State.ToString();
+                // Achtung: Der Zustand kommt aus der Async-Iteration des Dienstes. Sobald der
+                // BLE-Transport eine Benachrichtigung (OnValueChanged aus einem Threadpool-
+                // Thread) durchreicht, laeuft dieser Block nicht mehr auf dem UI-Thread —
+                // jeder Steuerelement-Zugriff muss deshalb ueber den Dispatcher.
+                Ui(() => PairStatusText.Text = progress.State.ToString());
                 if (progress.State == PairingState.Paired)
                 {
                     if (pairing.PairedCamera is { } cam)
@@ -95,7 +99,7 @@ public partial class SettingsWindow : Window
                         if (!string.IsNullOrWhiteSpace(cam.WifiSsid))
                         {
                             Settings.CameraSsid = cam.WifiSsid;
-                            SsidBox.Text = cam.WifiSsid;
+                            Ui(() => SsidBox.Text = cam.WifiSsid);
                         }
                     }
                     if (pairing is BleLunaPairingService { Credentials: { } credentials })
@@ -103,24 +107,27 @@ public partial class SettingsWindow : Window
                         Settings.CameraWifiPassword = credentials.Password;
                         Log(Loc.T("Set_LogPassword"));
                     }
-                    PairStatusText.Text = Loc.T("Set_StatusPaired");
+                    Ui(() => PairStatusText.Text = Loc.T("Set_StatusPaired"));
                 }
             }
         }
         catch (OperationCanceledException)
         {
             Log(Loc.T("Set_LogPairCancelled"));
-            PairStatusText.Text = Loc.T("Set_StatusCancelled");
+            Ui(() => PairStatusText.Text = Loc.T("Set_StatusCancelled"));
         }
         catch (Exception ex)
         {
             Log(Loc.F("Set_LogError", ex.Message));
-            PairStatusText.Text = Loc.T("Set_StatusError");
+            Ui(() => PairStatusText.Text = Loc.T("Set_StatusError"));
         }
         finally
         {
-            PairButton.IsEnabled = true;
-            CancelPairButton.IsEnabled = false;
+            Ui(() =>
+            {
+                PairButton.IsEnabled = true;
+                CancelPairButton.IsEnabled = false;
+            });
             _pairCts?.Dispose();
             _pairCts = null;
         }
@@ -155,9 +162,25 @@ public partial class SettingsWindow : Window
         DialogResult = false;
     }
 
-    private void Log(string message)
+    // Pairing laeuft asynchron; Trace-Callbacks des BLE-Transports (GATT-Benachrichtigungen)
+    // kommen aus Threadpool-Threads. Jeder Zugriff auf das Fenster muss deshalb ueber den
+    // Dispatcher laufen — sonst bricht die Kopplung mit „Der aufrufende Thread kann nicht auf
+    // dieses Objekt zugreifen, da sich das Objekt im Besitz eines anderen Threads befindet“ ab.
+    private void Ui(Action action)
+    {
+        if (Dispatcher.CheckAccess())
+        {
+            action();
+        }
+        else
+        {
+            Dispatcher.BeginInvoke(action);
+        }
+    }
+
+    private void Log(string message) => Ui(() =>
     {
         LogBox.AppendText($"{DateTime.Now:HH:mm:ss}  {message}\n");
         LogBox.ScrollToEnd();
-    }
+    });
 }
