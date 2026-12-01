@@ -110,14 +110,38 @@ function Remove-Service2 {
 function Set-LunaProfilePriority {
     # Ohne Prioritaet roamt Windows auf ein anderes gespeichertes Netz, wenn das Kamera-AP
     # (noch) fehlt - der Dienst verbindet dann in die falsche Wolke (gemessen 2026-11-29).
+    # ACHTUNG: hier stand bis 01.12.2026 "Select-Object -First 1" - das nahm einfach das ZUERST
+    # gelistete Luna-Profil und setzte es auf BEIDEN Adaptern auf Prioritaet 1. Bei zwei Kameras
+    # landete so das Netz der ERSTEN Kamera (9SVKRS) auf dem Adapter der zweiten (WLAN 4) und
+    # umgekehrt - der zweite Dienst waere in die Wolke der ersten Kamera geraten, sobald beide
+    # Kameras an sind. Richtig ist: dieses Geraet bekommt seine eigene SSID ($WlanSsid), das
+    # andere Luna-Profil auf dem restlichen Adapter ist die weitere Kamera.
     foreach ($iface in @($AdapterLabel, 'WLAN 3')) {
         $profiles = & netsh wlan show profiles interface="$iface" 2>$null
         if (-not $profiles) { Write-Log "keine WLAN-Profile auf '$iface' sichtbar" 'WARN'; continue }
-        $luna = ($profiles | Select-String -Pattern 'Luna' | ForEach-Object { ($_ -split ':', 2)[1].Trim() } |
-                 Where-Object { $_ -and $_ -notmatch '^$' }) | Select-Object -First 1
+        $luna = @($profiles | Select-String -Pattern 'Luna' | ForEach-Object { ($_ -split ':', 2)[1].Trim() } |
+                 Where-Object { $_ -and $_ -notmatch '^$' })
         if (-not $luna) { Write-Log "kein Luna-Profil auf '$iface' - nach dem Paaren erneut ausfuehren" 'WARN'; continue }
-        & netsh wlan set profileorder name="$luna" interface="$iface" priority=1 | Out-Null
-        Write-Log "Prioritaet 1 fuer '$luna' auf '$iface'"
+
+        if ($iface -eq $AdapterLabel -and $WlanSsid -and ($luna -contains $WlanSsid)) {
+            $target = $WlanSsid
+        }
+        else {
+            $rest = @($luna | Where-Object { $_ -ne $WlanSsid } | Select-Object -Unique)
+            if ($rest.Count -ne 1) {
+                Write-Log ("Prioritaet auf '$iface' unveraendert - Profil nicht eindeutig (Netz dieser Kamera: '$WlanSsid', sichtbar: $($luna -join ', '))") 'WARN'
+                continue
+            }
+            $target = $rest[0]
+        }
+
+        $out = & netsh wlan set profileorder name="$target" interface="$iface" priority=1 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            Write-Log ("Prioritaet auf '$iface' NICHT gesetzt: $($out -join ' ') - Installer als Administrator ausfuehren") 'WARN'
+        }
+        else {
+            Write-Log "Prioritaet 1 fuer '$target' auf '$iface' (Netz dieser Kamera: '$WlanSsid')"
+        }
     }
 }
 
