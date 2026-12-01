@@ -42,8 +42,10 @@ public sealed class FfmpegHevcDecoder : IDisposable
             // Ring und DirectShow-Filter sind aber fest auf Width x Height verdrahtet, und gelesen wird
             // stur FrameBytes pro Bild: kommt der Stream anders, wird jedes Bild ein verschobener
             // Ausschnitt (diagonale Treppen, Geisterbilder, Chroma im Y-Bereich = Graustufen).
-            // Deshalb hier hart auf die Zielgroesse skalieren, statt die Kamera-Groesse anzunehmen.
-            "-vf", $"scale={width}:{height}:flags=bilinear",
+            // Deshalb hier auf die Zielgroesse skalieren - aber seitenverhaeltnis-treu (ScaleFilter):
+            // ein blosses scale=W:H streckt jeden Stream, der nicht zufaellig 16:9 ist (verzerrtes
+            // Bild im Filter/virtuellen Kamera, gemeldet 1.12.2026).
+            "-vf", ScaleFilter(width, height),
             "-pix_fmt", "nv12", "-f", "rawvideo", "pipe:1"
         }) psi.ArgumentList.Add(a);
 
@@ -52,6 +54,17 @@ public sealed class FfmpegHevcDecoder : IDisposable
         _stdout = _proc.StandardOutput.BaseStream;
         _ = Task.Run(async () => { try { await _proc.StandardError.ReadToEndAsync(); } catch { } });
     }
+
+    /// <summary>
+    /// ffmpeg-Filterkette fuer die feste Ring-/Filter-Groesse: erst seitenverhaeltnis-treu verkleinern
+    /// (force_original_aspect_ratio=decrease), dann auf <paramref name="width"/> x <paramref name="height"/>
+    /// mit Schwarz auffuellen. Ergebnis ist immer genau ein NV12-Bild der Zielgroesse (FrameBytes stimmen),
+    /// ohne das Bild zu strecken. Quelle und Ziel haben fast nie dasselbe Seitenverhaeltnis (die Kamera
+    /// streamt z. B. 4:3 oder hochkant), ein blosses scale=W:H waere dort eine Verzerrung.
+    /// </summary>
+    public static string ScaleFilter(int width, int height) =>
+        $"scale={width}:{height}:force_original_aspect_ratio=decrease:flags=bilinear," +
+        $"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=black";
 
     /// <summary>Feed one Annex-B access unit (VPS/SPS/PPS + slice).</summary>
     public void Feed(ReadOnlySpan<byte> annexB)

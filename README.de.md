@@ -169,9 +169,12 @@ Ausschnitt gelesen.
 
 Seit dem Skalierungs-Fix:
 
-- ffmpeg skaliert den Stream hart auf die Ring-Größe (`-vf scale=W:H`) — das Bild bleibt korrekt,
-  auch wenn die Kamera anders liefert. Die Schärfe folgt der Stream-Größe; der Dienst schreibt beim
-  ersten Abweichen eine `WARNUNG` mit beiden Größen ins Log.
+- ffmpeg skaliert den Stream **seitenverhältnis-treu** auf die Ring-Größe
+  (`-vf scale=W:H:force_original_aspect_ratio=decrease,pad=W:H:(ow-iw)/2:(oh-ih)/2`) — das Bild bleibt
+  korrekt, auch wenn die Kamera anders liefert. Ein Stream, der nicht 16:9 ist, bekommt **schwarze
+  Balken** aufgefüllt; bis 1.1.8 wurde er stattdessen gestreckt (verzogenes Bild, gemeldet 1.12.2026).
+  Die Schärfe folgt der Stream-Größe; der Dienst schreibt beim ersten Abweichen einen `Hinweis` mit
+  beiden Größen und der Balkenrichtung ins Log.
 - Der Filter liest jetzt den Ring-Header. Passt er nicht zu dem, was der Filter ankündigt, liefert
   er **schwarz** und schreibt den Grund ins Kamera-Log, statt ein versetztes Bild zu zeigen.
 

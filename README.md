@@ -157,9 +157,12 @@ announces a fixed 1280×720 (stride 1280), and if the camera stream arrives in a
 
 Since the scaling fix:
 
-- ffmpeg scales the stream hard to the ring size (`-vf scale=W:H`), so the picture stays correct even
-  when the camera delivers something else. Sharpness follows the stream size; the service logs a
-  `WARNUNG` with both sizes the first time they differ.
+- ffmpeg scales the stream **aspect-ratio preserving** to the ring size
+  (`-vf scale=W:H:force_original_aspect_ratio=decrease,pad=W:H:(ow-iw)/2:(oh-ih)/2`), so the picture stays
+  correct even when the camera delivers something else. A stream that is not 16:9 gets **black bars**
+  padded in; up to 1.1.8 it was stretched instead (distorted picture, reported 1 Dec 2026). Sharpness
+  follows the stream size; the service logs a `Hinweis` with both sizes and the bar direction the first
+  time they differ.
 - The filter now reads the ring header. If it does not match what the filter announces, the filter
   returns **black** and logs the reason, instead of showing a shifted image.
 

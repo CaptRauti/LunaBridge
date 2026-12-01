@@ -372,15 +372,22 @@ internal static class LunaBridgeEngine
                 Console.WriteLine($"[stat ] decoded {fps:0.0} fps | wire {auRate:0.0} AU/s | frames={seq} | " +
                                   $"geometry={link.StreamWidth}x{link.StreamHeight}@{link.StreamFps} | connected={link.IsConnected}");
                 // Die Kamera bestimmt ihre Stream-Groesse selbst; ffmpeg skaliert sie auf die Ring-Groesse
-                // (siehe FfmpegHevcDecoder). Einmal laut sagen, wenn beides abweicht — sonst sucht man bei
-                // Bildfehlern an der falschen Stelle.
+                // (siehe FfmpegHevcDecoder.ScaleFilter) — seitenverhaeltnis-treu, der Rest wird schwarz
+                // aufgefuellt. Einmal laut sagen, wenn beides abweicht — sonst sucht man bei Bildfehlern
+                // (Verzerrung, schwarze Balken) an der falschen Stelle.
                 if (!geometryWarned && link.StreamWidth > 0 &&
                     (link.StreamWidth != width || link.StreamHeight != height))
                 {
                     geometryWarned = true;
-                    Console.WriteLine($"[stat ] WARNUNG: Kamera streamt {link.StreamWidth}x{link.StreamHeight}, " +
-                                      $"Ring/Filter sind {width}x{height} — ffmpeg skaliert, das Bild bleibt korrekt, " +
-                                      $"die Schaerfe folgt aber der Stream-Groesse.");
+                    double srcAr = (double)link.StreamWidth / Math.Max(1, link.StreamHeight);
+                    double dstAr = (double)width / Math.Max(1, height);
+                    string bars = Math.Abs(srcAr - dstAr) < 0.01
+                        ? "ohne Balken (gleiches Seitenverhaeltnis)"
+                        : srcAr < dstAr ? "mit schwarzen Saeulen links/rechts"
+                                        : "mit schwarzen Balken oben/unten";
+                    Console.WriteLine($"[stat ] Hinweis: Kamera streamt {link.StreamWidth}x{link.StreamHeight}, " +
+                                      $"Ring/Filter sind {width}x{height} — ffmpeg skaliert seitenverhaeltnis-treu " +
+                                      $"{bars}, die Schaerfe folgt der Stream-Groesse.");
                 }
                 lastSeq = seq; lastAus = aus; lastT = t;
             }
