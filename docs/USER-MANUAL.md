@@ -169,8 +169,9 @@ values, the angle row above shows the **actual** position.
 |---|---|
 | **Pan** | −180° … +180°. 0° is forward, ±180° backward. Between about −58° and −120° there is a **blocked sector** (end stop); values beyond it (up to −180°, rear left) are reachable by clicking directly. |
 | **Tilt** | −60° … +90°. Below −60° the head runs into its end stop, so the slider ends there. |
-| **Zoom** | 1× … 15× (measured on the device). The camera has fixed step points (1× / 2× / 3× / 6× / 12× / 15×); in between the range is **continuous**. The same command as the app's zoom bar (cmd 9). The lens ramps instead of jumping — the line below shows the value **read back from the camera**, read until it settles. Values outside 1–15× are **ignored** by the camera, not clamped. |
-| **Zoom 1×** | back to wide — the value the camera itself falls back to on a mode change. |
+| **Lens** | **Wide** or **Tele lens** — which one is fitted. The tele lens shifts the **whole** zoom window: 4.5× … 22.5× instead of 1× … 15×. The slider's range and step points follow this. The readout stays in the lens's own scale; the service converts it for the camera (tele 4.5× / 9× / 13.5× / 18× / 22.5× → 3× / 6× / 9× / 12× / 15×), otherwise the camera does not accept the value. |
+| **Zoom** | 1× … 15× on the wide lens, 4.5× … 22.5× with the tele lens. The camera has fixed step points (wide 1× / 2× / 3× / 6× / 12× / 15×, tele 4.5× / 9× / 13.5× / 18× / 22.5×); in between the range is **continuous**. The same command as the app's zoom bar (cmd 9). The lens ramps instead of jumping — the line below shows the value **read back from the camera**, read until it settles. Values outside the window are **ignored** by the camera, not clamped — which is why the slider ends there. |
+| **Zoom 1×** (**Zoom 4.5×** with the tele lens) | back to the start of the zoom window — the value the camera itself falls back to on a mode change. |
 | **Read angles** | reads the current position back from the camera. |
 | **Center (0°/0°/0°)** | moves to the centre position. |
 | **Wake head** | wakes a sleeping head. A sleeping head **ignores position commands** and reports nonsense — wake first, then read. |

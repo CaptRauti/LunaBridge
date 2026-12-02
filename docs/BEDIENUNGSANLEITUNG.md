@@ -172,8 +172,9 @@ die Winkel-Zeile oben zeigt die **tatsächliche** Stellung.
 |---|---|
 | **Schwenk** | −180° … +180°. 0° ist nach vorne, ±180° nach hinten. Zwischen ca. −58° und −120° liegt ein **Sperrsektor** (Anschlag); Werte dahinter (bis −180°, linke Rückseite) sind per Klick direkt erreichbar. |
 | **Neigung** | −60° … +90°. Unter −60° läuft der Kopf gegen den Anschlag, deshalb endet der Regler dort. |
-| **Zoom** | 1× … 15× (am Gerät gemessen). Die Kamera hat feste Sprungpunkte (1× / 2× / 3× / 6× / 12× / 15×), dazwischen ist der Bereich **stufenlos**. Derselbe Befehl wie die Zoom-Leiste der App (cmd 9). Das Objektiv fährt weich an (Rampe) — die Zeile darunter zeigt den **von der Kamera zurückgelesenen** Wert, gelesen bis er steht. Werte außerhalb 1–15× werden von der Kamera **ignoriert**, nicht begrenzt. |
-| **Zoom 1×** | zurück auf Weitwinkel — der Wert, auf den die Kamera bei einem Moduswechsel selbst fällt. |
+| **Objektiv** | **Weitwinkel** oder **Telelinse** — was aufgesetzt ist. Die Telelinse verschiebt das **ganze** Zoom-Fenster: 4,5× … 22,5× statt 1× … 15×. Reglerbereich und Sprungpunkte richten sich danach. Die Anzeige bleibt in der Skala des Objektivs; der Dienst rechnet sie auf die Kamera um (Tele 4,5× / 9× / 13,5× / 18× / 22,5× → 3× / 6× / 9× / 12× / 15×), sonst nimmt die Kamera den Wert nicht an. |
+| **Zoom** | 1× … 15× am Weitwinkel, 4,5× … 22,5× mit der Telelinse. Die Kamera hat feste Sprungpunkte (Weitwinkel 1× / 2× / 3× / 6× / 12× / 15×, Tele 4,5× / 9× / 13,5× / 18× / 22,5×), dazwischen ist der Bereich **stufenlos**. Derselbe Befehl wie die Zoom-Leiste der App (cmd 9). Das Objektiv fährt weich an (Rampe) — die Zeile darunter zeigt den **von der Kamera zurückgelesenen** Wert, gelesen bis er steht. Werte außerhalb des Fensters werden von der Kamera **ignoriert**, nicht begrenzt — deshalb endet der Regler dort. |
+| **Zoom 1×** (mit Telelinse **Zoom 4,5×**) | zurück auf den Anfang des Zoom-Fensters — der Wert, auf den die Kamera bei einem Moduswechsel selbst fällt. |
 | **Winkel lesen** | liest die aktuelle Stellung von der Kamera zurück. |
 | **Mitte (0°/0°/0°)** | Mittelstellung anfahren. |
 | **Kopf wecken** | weckt einen schlafenden Kopf. Ein schlafender Kopf **ignoriert Positionsbefehle** und meldet Fantasiewerte — erst wecken, dann lesen. |
