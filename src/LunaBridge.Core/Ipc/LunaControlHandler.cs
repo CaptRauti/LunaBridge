@@ -176,7 +176,14 @@ public sealed class LunaControlHandler
         string detail = read is null || live
             ? $"Bild: {image.ExposureSummary()}"
             : $"Bild gesetzt, Kamera meldet: {read.ExposureSummary()}";
-        return new LunaResponse(true, Image: read ?? image, Detail: detail);
+
+        // Beim Live-SET (Reglerziehen) darf die Antwort NICHT den zuletzt gelesenen Stand
+        // zurueckgeben: der ist aelter als die Geste, und die Oberflaeche schreibt ihn sofort in
+        // die Regler zurueck - der Wert springt mitten im Ziehen auf den letzten bestaetigten
+        // Stand (gemessen 02.12.2026: EV +2.3/+2.7/+3.7 gesendet, Rueckmeldung jeweils +1.7, beim
+        // Loslassen wurde +1.7 uebernommen). Beim Live-SET gehoert der Regler dem Bediener, also
+        // keine Bildseite mitliefern; die naechste Nicht-Live-Ruecklesung setzt den Stand.
+        return new LunaResponse(true, Image: live ? null : read ?? image, Detail: detail);
     }
 
     /// <summary>Read the image settings page from the camera (cmd 10) - what the UI shows in the panel.</summary>

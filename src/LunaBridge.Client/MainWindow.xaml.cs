@@ -90,6 +90,7 @@ public partial class MainWindow : Window
     private ImageSettings? _imagePage;
     private bool _imageBusy;               // ein set-image gleichzeitig
     private bool _imagePending;            // waehrend des Sendens weitergeklickt: danach noch einmal
+    private bool _imagePendingReadBack;    // der wartende Aufruf will ein Ruecklesen (nicht live)
     private bool _imageEvDragging;
     private bool _imageUiUpdating;         // wir schreiben die Regler, nicht der Bediener
     // XAML feuert "Checked" schon beim Aufbau des Fensters - zu dem Zeitpunkt sind die spaeter
@@ -1217,7 +1218,7 @@ public partial class MainWindow : Window
     /// </summary>
     private async Task SendImageAsync(bool live)
     {
-        if (_imageBusy) { _imagePending = true; return; }
+        if (_imageBusy) { _imagePending = true; _imagePendingReadBack |= !live; return; }
 
         _imageBusy = true;
         try
@@ -1225,6 +1226,14 @@ public partial class MainWindow : Window
             do
             {
                 _imagePending = false;
+
+                // Ein Nicht-Live-Aufruf (Loslassen, Rad, Tastatur, Zuruecksetzen) traf waehrend eines
+                // Live-SETs ein: die laufende Schleife behaelt sonst ihr live=true und schickt die
+                // Geste ohne Ruecklesen - die Oberflaeche erfuehre nie, was die Kamera daraus gemacht
+                // hat. Der letzte Aufruf entscheidet, also hier auf Nicht-Live hochstufen.
+                bool liveNow = live && !_imagePendingReadBack;
+                _imagePendingReadBack = false;
+
                 var page = CurrentPage();
 
                 if (!LunaImageOptions.Validate(page, out string problem))
@@ -1234,10 +1243,10 @@ public partial class MainWindow : Window
                     return;
                 }
 
-                if (live && _sentImage == page) break;
+                if (liveNow && _sentImage == page) break;
 
                 await RunAsync(Loc.F("Act_SetImage", ImageSummary(page)),
-                    () => Client.SetImageAsync(page, live),
+                    () => Client.SetImageAsync(page, liveNow),
                     r => { if (r.Image is { } img) ApplyImage(img); });
 
                 _sentImage = page;
@@ -1265,7 +1274,18 @@ public partial class MainWindow : Window
     /// </summary>
     private void ApplyImage(ImageSettings s)
     {
+        // Waehrend einer Geste gehoert der EV-Regler dem Bediener. Ein Status- oder Ruecklesebild,
+        // das jetzt eintrifft, ist aelter als die Bewegung und wuerde den Regler mitten im Ziehen
+        // zuruecksetzen (gemessen 02.12.2026: EV sprang auf den letzten bestaetigten Stand zurueck,
+        // der naechste Schritt ging von dort weiter). Den Stand merken, aber die Regler in Ruhe
+        // lassen - DragCompleted/MouseUp senden danach selbst und uebernehmen die Kamera.
         _imagePage = s;
+        if (_imageEvDragging)
+        {
+            UpdateImageLabels();
+            return;
+        }
+
         _imageUiUpdating = true;
         try
         {

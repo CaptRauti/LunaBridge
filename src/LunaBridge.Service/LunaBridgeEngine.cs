@@ -4,6 +4,7 @@ using LunaBridge.Core.Networking;
 using LunaBridge.Core.Protocol;
 using LunaBridge.Core.Update;
 using LunaBridge.Core.Video;
+using System.Text;
 
 namespace LunaBridge.Service;
 
@@ -15,6 +16,12 @@ internal static class LunaBridgeEngine
 {
     public static async Task<int> RunAsync(string[] args, CancellationToken token = default)
     {
+        // Zeitstempel vor jede Zeile. Ohne ihn laesst sich das Protokoll nicht mit dem abgleichen, was
+        // der Bediener getan hat - die EV-Ruecklesungen vom 02.12.2026 liessen sich keiner Bewegung
+        // zuordnen. Ein Ort, alle Ausgaben (auch die der Unterklassen), weil der Dienst Console in die
+        // Logdatei umleitet.
+        Console.SetOut(new TimestampTextWriter(Console.Out));
+
         string ip = "192.168.42.1";
         int width = 1280, height = 720;
         string ringName = FrameRing.DefaultName;
@@ -529,4 +536,18 @@ internal static class LunaBridgeEngine
 
         return WlanJoinOutcome.From(result);
     }
+}
+
+/// <summary>
+/// Schreibt vor jede Zeile die Uhrzeit (HH:mm:ss.fff). Der Dienst leitet <see cref="Console"/> in die
+/// Logdatei um, deshalb genuegt diese eine Stelle - auch die Ausgaben anderer Klassen laufen darueber.
+/// </summary>
+internal sealed class TimestampTextWriter(TextWriter inner) : TextWriter
+{
+    public override Encoding Encoding => inner.Encoding;
+    public override void Write(char value) => inner.Write(value);
+    public override void Write(string? value) => inner.Write(value);
+    public override void WriteLine() => inner.WriteLine();
+    public override void WriteLine(string? value)
+        => inner.WriteLine(value is null ? "" : $"{DateTime.Now:HH:mm:ss.fff} {value}");
 }
