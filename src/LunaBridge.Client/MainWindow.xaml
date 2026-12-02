@@ -253,6 +253,176 @@
 
                     <TextBlock Foreground="#777" TextWrapping="Wrap" Margin="0,4,0,0"
                                Text="{DynamicResource Txt_AngleNote}"/>
+
+                    <!-- Bildeinstellungen: cmd 9 (Feld 2 = SET_PHOTOGRAPHY_OPTIONS) und cmd 10
+                         (GET_PHOTOGRAPHY_OPTIONS). Die Kamera nimmt die Seite als GANZES - jede
+                         Aenderung hier schickt sie komplett zurueck. Auto ist der Zustand, in dem
+                         die Kamera alles selbst regelt; "Pro" gibt Belichtung (Programm, ISO,
+                         Verschluss, EV), Weissabgleich, Filter und Bildstil frei. Die Auswahllisten
+                         fuellt der Konstruktor aus LunaImageOptions - die Werte dort sind am Geraet
+                         gemessen, und die Kamera speichert unbekannte Zahlen stillschweigend, statt
+                         sie abzulehnen. -->
+                    <Separator Margin="0,12,0,8"/>
+
+                    <TextBlock Text="{DynamicResource Lb_ImageSection}" FontWeight="SemiBold"
+                               Margin="0,0,0,6"/>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                        <TextBlock Text="{DynamicResource Lb_ImageMode}" VerticalAlignment="Center"
+                                   Margin="0,0,8,0"/>
+                        <RadioButton x:Name="ImageAuto" GroupName="ImageMode"
+                                     Content="{DynamicResource Rb_ImageAuto}" IsChecked="True"
+                                     VerticalAlignment="Center" Margin="0,0,14,0"
+                                     ToolTip="{DynamicResource Tip_ImageAuto}"
+                                     Checked="ImageMode_Changed"/>
+                        <RadioButton x:Name="ImagePro" GroupName="ImageMode"
+                                     Content="{DynamicResource Rb_ImagePro}" VerticalAlignment="Center"
+                                     ToolTip="{DynamicResource Tip_ImagePro}"
+                                     Checked="ImageMode_Changed"/>
+                    </StackPanel>
+
+                    <!-- Was die KAMERA sagt - nicht, was eingestellt wurde. Nach jedem Setzen wird
+                         die Seite zurueckgelesen, und eine 8334-Meldung der Kamera (Drehrad am
+                         Geraet) loest ebenfalls ein Nachlesen aus. -->
+                    <TextBlock x:Name="ImageReport" TextWrapping="Wrap" Foreground="#777"
+                               Margin="0,0,0,6" Text="{DynamicResource Val_ImageUnknown}"/>
+
+                    <StackPanel x:Name="ImageProPanel" Visibility="Collapsed">
+                        <Grid Margin="0,0,0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="96"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="{DynamicResource Lb_ImageProgram}" VerticalAlignment="Center"/>
+                            <ComboBox Grid.Column="1" x:Name="ImageProgramBox"
+                                      ToolTip="{DynamicResource Tip_ImageProgram}"
+                                      SelectionChanged="ImageControl_Changed"/>
+                        </Grid>
+
+                        <Grid Margin="0,0,0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="96"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="58"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="{DynamicResource Lb_ImageIso}" VerticalAlignment="Center"/>
+                            <ComboBox Grid.Column="1" x:Name="ImageIsoBox" ToolTip="{DynamicResource Tip_ImageIso}"
+                                      SelectionChanged="ImageControl_Changed"/>
+                            <TextBlock Grid.Column="2" x:Name="ImageIsoNote" Foreground="#777"
+                                       HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        </Grid>
+
+                        <Grid Margin="0,0,0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="96"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="58"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="{DynamicResource Lb_ImageShutter}" VerticalAlignment="Center"/>
+                            <ComboBox Grid.Column="1" x:Name="ImageShutterBox"
+                                      ToolTip="{DynamicResource Tip_ImageShutter}"
+                                      SelectionChanged="ImageControl_Changed"/>
+                            <TextBlock Grid.Column="2" x:Name="ImageShutterNote" Foreground="#777"
+                                       HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        </Grid>
+
+                        <!-- EV in Zehntelstufen als Ganzzahl gefuehrt (-20..+20 = -2,0..+2,0 EV):
+                             die Kamera kennt nur Drittelstufen, und als Ganzzahl gibt es keine
+                             Rundungsfehler, die die Kamera stillschweigend wegschluckt. -->
+                        <Grid Margin="0,0,0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="96"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="58"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="{DynamicResource Lb_ImageEv}" VerticalAlignment="Center"/>
+                            <Slider Grid.Column="1" x:Name="ImageEvSlider" Minimum="-20" Maximum="20" Value="0"
+                                    ToolTip="{DynamicResource Tip_ImageEv}"
+                                    SmallChange="1" LargeChange="3"
+                                    IsMoveToPointEnabled="True" IsSnapToTickEnabled="True" TickFrequency="1"
+                                    ValueChanged="ImageEv_ValueChanged"
+                                    Thumb.DragStarted="ImageEv_DragStarted"
+                                    Thumb.DragCompleted="ImageEv_DragCompleted"
+                                    PreviewKeyUp="ImageEv_KeyUp" PreviewMouseWheel="ImageEv_MouseWheel"
+                                    PreviewMouseLeftButtonUp="ImageEv_MouseUp"/>
+                            <TextBlock Grid.Column="2" x:Name="ImageEvNote"
+                                       HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        </Grid>
+
+                        <Grid Margin="0,0,0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="96"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="{DynamicResource Lb_ImageWb}" VerticalAlignment="Center"/>
+                            <ComboBox Grid.Column="1" x:Name="ImageWbBox" ToolTip="{DynamicResource Tip_ImageWb}"
+                                      SelectionChanged="ImageControl_Changed"/>
+                        </Grid>
+
+                        <Grid Margin="0,0,0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="96"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="{DynamicResource Lb_ImageFilter}" VerticalAlignment="Center"/>
+                            <ComboBox Grid.Column="1" x:Name="ImageFilterBox"
+                                      ToolTip="{DynamicResource Tip_ImageFilter}"
+                                      SelectionChanged="ImageControl_Changed"/>
+                        </Grid>
+
+                        <Grid Margin="0,0,0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="96"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="{DynamicResource Lb_ImageStyle}" VerticalAlignment="Center"/>
+                            <ComboBox Grid.Column="1" x:Name="ImageColorBox" Margin="0,0,6,0"
+                                      ToolTip="{DynamicResource Tip_ImageColor}"
+                                      SelectionChanged="ImageControl_Changed"/>
+                            <ComboBox Grid.Column="2" x:Name="ImageSharpnessBox"
+                                      ToolTip="{DynamicResource Tip_ImageSharpness}"
+                                      SelectionChanged="ImageControl_Changed"/>
+                        </Grid>
+
+                        <Grid Margin="0,0,0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="96"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="{DynamicResource Lb_ImageAf}" VerticalAlignment="Center"/>
+                            <ComboBox Grid.Column="1" x:Name="ImageAfBox" Margin="0,0,6,0"
+                                      ToolTip="{DynamicResource Tip_ImageAf}"
+                                      SelectionChanged="ImageControl_Changed"/>
+                            <ComboBox Grid.Column="2" x:Name="ImageMeteringBox"
+                                      ToolTip="{DynamicResource Tip_ImageMetering}"
+                                      SelectionChanged="ImageControl_Changed"/>
+                        </Grid>
+
+                        <Grid Margin="0,0,0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="96"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="{DynamicResource Lb_ImageIsoMax}" VerticalAlignment="Center"/>
+                            <ComboBox Grid.Column="1" x:Name="ImageIsoMaxBox"
+                                      ToolTip="{DynamicResource Tip_ImageIsoMax}"
+                                      SelectionChanged="ImageControl_Changed"/>
+                        </Grid>
+
+                        <WrapPanel Margin="0,6,0,0">
+                            <Button x:Name="ImageReadBtn" Content="{DynamicResource Btn_ImageRead}"
+                                    Padding="12,5" Margin="0,0,6,0" ToolTip="{DynamicResource Tip_ImageRead}"
+                                    Click="ImageRead_Click"/>
+                            <Button x:Name="ImageResetBtn" Content="{DynamicResource Btn_ImageReset}"
+                                    Padding="12,5" ToolTip="{DynamicResource Tip_ImageReset}"
+                                    Click="ImageReset_Click"/>
+                        </WrapPanel>
+                    </StackPanel>
+
+                    <TextBlock Foreground="#777" TextWrapping="Wrap" Margin="0,6,0,0"
+                               Text="{DynamicResource Txt_ImageNote}"/>
                 </StackPanel>
                 </ScrollViewer>
             </GroupBox>

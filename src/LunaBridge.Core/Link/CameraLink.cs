@@ -132,6 +132,11 @@ public sealed class CameraLink : IAsyncDisposable
 
     /// <summary>Last zoom the camera reported - see <see cref="LastZoom"/>.</summary>
     private double _lastZoom = double.NaN;
+    /// <summary>Last image settings page the camera reported - see <see cref="LastImageSettings"/>.</summary>
+    private ImageSettings? _lastImageSettings;
+    /// <summary>1 when the camera changed an image option on its own and the page must be read back
+    /// before it is shown - see <see cref="ImageSettingsStale"/>.</summary>
+    private int _imageSettingsStale;
     private uint _nextId = 100; // handshake uses 1..3, control sends start above
     private int _liveStopped;   // cmd 2 is sent at most once per session
     private int _liveHold;      // 1 = leave live off so the camera keeps its own preview
@@ -625,6 +630,134 @@ public sealed class CameraLink : IAsyncDisposable
     }
 
     /// <summary>
+    /// SET the image settings page (cmd 9) - exposure program, ISO, shutter, EV, white balance, filter,
+    /// colour, sharpness, AF, metering - and, unless <paramref name="readBack"/> is false, read it back
+    /// so the caller and the UI show what the camera stored rather than what was asked for.
+    /// </summary>
+    /// <remarks>
+    /// The acceptance test is the answer's <c>success_types</c> list: the camera names only what it
+    /// actually applied, so an empty list - or one naming none of our types - is a refusal, not a
+    /// success. See <see cref="LunaImageOptions"/> for the measured page layout and its traps (a manual
+    /// ISO together with an ISO ceiling is one: the page is then ignored).
+    /// </remarks>
+    /// <param name="settings">The whole page. <c>new ImageSettings()</c> means "back to Auto".</param>
+    /// <param name="readBack">True for a committed change, false while a slider is being dragged (the
+    /// extra round trip is latency the operator feels).</param>
+    public async Task<bool> SetImageSettingsAsync(ImageSettings settings, bool readBack = true, TimeSpan? timeout = null)
+    {
+        var t = timeout ?? _opt.ExitTimeout;
+        if (!IsConnected || _stream is null) return false;
+
+        var body = LunaImageOptions.SetBody(settings);
+        var sent = LunaImageOptions.TypesFor(settings);
+        uint id = Interlocked.Increment(ref _nextId);
+        var tcs = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _pending[id] = tcs;
+        try
+        {
+            using (var sendCts = new CancellationTokenSource(t))
+            {
+                await SendAsync(LunaCommands.SetPhotographyOptions, id, body, sendCts.Token);
+            }
+
+            using var waitCts = new CancellationTokenSource(t);
+            var payload = await tcs.Task.WaitAsync(waitCts.Token);
+            var accepted = LunaPhotography.ParseAcceptedTypes(payload);
+            if (accepted.Count == 0 || !accepted.Exists(sent.Contains))
+            {
+                Log?.Invoke($"BILD {settings.ExposureSummary()}: Kamera hat nichts davon bestaetigt " +
+                            $"(Body {Convert.ToHexString(payload.AsSpan(0, Math.Min(payload.Length, 32)))})");
+                return false;
+            }
+
+            if (!readBack)
+            {
+                Log?.Invoke($"BILD gesetzt: {settings.ExposureSummary()} (bestaetigt [{string.Join(",", accepted)}])");
+                return true;
+            }
+
+            if (await GetImageSettingsAsync(t).ConfigureAwait(false) is { } settled)
+            {
+                Log?.Invoke($"BILD gesetzt und zurueckgelesen: {settled.ExposureSummary()}");
+            }
+            else
+            {
+                Log?.Invoke($"BILD gesetzt ({settings.ExposureSummary()}), Ruecklesen lieferte nichts");
+            }
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            Log?.Invoke($"BILD: keine Antwort innerhalb {t.TotalSeconds:0.#}s");
+            return false;
+        }
+        catch (Exception ex)
+        {
+            Log?.Invoke($"BILD fehlgeschlagen: {ex.Message}");
+            return false;
+        }
+        finally { _pending.TryRemove(id, out _); }
+    }
+
+    /// <summary>
+    /// cmd 10 <c>GET_PHOTOGRAPHY_OPTIONS</c> for the whole image settings page. Null when the camera did
+    /// not answer in time or the body did not parse - never a made-up default.
+    /// </summary>
+    public async Task<ImageSettings?> GetImageSettingsAsync(TimeSpan? timeout = null)
+    {
+        var t = timeout ?? _opt.ExitTimeout;
+        if (!IsConnected || _stream is null) return null;
+
+        uint id = Interlocked.Increment(ref _nextId);
+        var tcs = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _pending[id] = tcs;
+        try
+        {
+            using (var sendCts = new CancellationTokenSource(t))
+            {
+                await SendAsync(LunaCommands.GetPhotographyOptions, id, LunaImageOptions.GetBody(), sendCts.Token);
+            }
+            using var waitCts = new CancellationTokenSource(t);
+            var payload = await tcs.Task.WaitAsync(waitCts.Token);
+            if (LunaImageOptions.TryParse(payload, out var s))
+            {
+                Volatile.Write(ref _lastImageSettings, s);
+                Volatile.Write(ref _imageSettingsStale, 0);
+                return s;
+            }
+            Log?.Invoke("GET_IMAGE: Body nicht lesbar " +
+                        $"(Body {Convert.ToHexString(payload.AsSpan(0, Math.Min(payload.Length, 32)))})");
+            return null;
+        }
+        catch (OperationCanceledException)
+        {
+            Log?.Invoke($"GET_IMAGE: keine Antwort innerhalb {t.TotalSeconds:0.#}s");
+            return null;
+        }
+        catch (Exception ex)
+        {
+            Log?.Invoke($"GET_IMAGE fehlgeschlagen: {ex.Message}");
+            return null;
+        }
+        finally { _pending.TryRemove(id, out _); }
+    }
+
+    /// <summary>
+    /// The image settings page as the camera last reported it: the read-back after a SET, or the camera's
+    /// own <c>8334</c> notification (the operator turned the mode dial, or the phone app changed
+    /// something). Null until the first read - the UI shows "unbekannt" rather than a guess.
+    /// </summary>
+    public ImageSettings? LastImageSettings => Volatile.Read(ref _lastImageSettings);
+
+    /// <summary>
+    /// True while a read-back of the image page is in flight after the camera changed an option by
+    /// itself (notification 8334). The notification body can name a single option, so it is never shown
+    /// as the page: <see cref="GetImageSettingsAsync"/> runs and its result replaces the page. Also the
+    /// latch that keeps a burst of notifications from starting one read each.
+    /// </summary>
+    public bool ImageSettingsStale => Volatile.Read(ref _imageSettingsStale) != 0;
+
+    /// <summary>
     /// The wake ladder measured on 2026-11-27: cmd 248 <c>{1:1}</c> (REQUEST_WAKEUP) then cmd 118
     /// <c>{1:5}</c>, after which the camera's own <c>8302</c> flips field 5 (sleep) <c>1 -&gt; 0</c> and
     /// <c>SET_ANGLE</c> is honoured. The wake is slow - allow ~10-20 s before judging the picture, and
@@ -658,12 +791,31 @@ public sealed class CameraLink : IAsyncDisposable
         {
             // The camera changed an option on its own (mode change -> zoom back to 1.0). Only react
             // when the body really carries zoom_scale: 8334 also fires for resolution and the like.
+            bool seen = false;
             if (LunaPhotography.TryParseZoomScale(m.Payload, out var zoom))
             {
                 Volatile.Write(ref _lastZoom, zoom);
                 Log?.Invoke($"Kamera meldet Zoom {zoom:0.##}x (Option geaendert)");
+                seen = true;
             }
-            else
+            if (LunaImageOptions.TryParse(m.Payload, out var image))
+            {
+                // The notification can name a single option, so its body is NOT the full page. Read the
+                // page back instead of showing a fragment's defaults as the camera's values. The flag is
+                // the "one read in flight" latch: the camera can send several of these in a burst.
+                seen = true;
+                if (Interlocked.Exchange(ref _imageSettingsStale, 1) == 0)
+                {
+                    Log?.Invoke($"Kamera meldet Bildoption {image.ExposureSummary()} - Seite wird nachgelesen");
+                    _ = Task.Run(async () =>
+                    {
+                        try { await GetImageSettingsAsync().ConfigureAwait(false); }
+                        catch (Exception ex) { Log?.Invoke($"Bildseite nachlesen fehlgeschlagen: {ex.Message}"); }
+                        finally { Volatile.Write(ref _imageSettingsStale, 0); }
+                    });
+                }
+            }
+            if (!seen)
             {
                 Log?.Invoke($"<- Option geaendert, Body {Convert.ToHexString(m.Payload.AsSpan(0, Math.Min(m.Payload.Length, 32)))}");
             }

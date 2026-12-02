@@ -342,6 +342,10 @@ internal static class LunaBridgeEngine
                 Zoom: double.IsNaN(link.LastZoom)
                     ? null
                     : $"{LunaPhotography.ToDisplayZoom(link.LastZoom, handler?.LensId):0.0#}x",
+                // The camera's image settings page as last read (the read-back after a set, or after the
+                // camera changed something itself). Null until the first read - the UI shows "unbekannt"
+                // rather than inventing a page.
+                Image: link.LastImageSettings,
                 Version: LunaVersion.Current));
             var server = new LunaControlServer(controlPipe, handler.HandleAsync);
             Console.WriteLine($"[ctl ] control pipe '{server.PipeName}' bereit " +

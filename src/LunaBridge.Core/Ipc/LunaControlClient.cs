@@ -1,5 +1,6 @@
 using System.IO.Pipes;
 using System.Text.Json;
+using LunaBridge.Core.Protocol;
 
 namespace LunaBridge.Core.Ipc;
 
@@ -94,6 +95,18 @@ public sealed class LunaControlClient : IAsyncDisposable
         => SendAsync(new LunaRequest(LunaControlCommands.SetZoom, Zoom: zoom, Live: live, Lens: lens), ct);
 
     public Task<LunaResponse?> BackCenterAsync(CancellationToken ct = default) => SendAsync(new LunaRequest(LunaControlCommands.BackCenter), ct);
+
+    /// <summary>
+    /// Send the whole image settings page. <paramref name="live"/> = true skips the service-side
+    /// read-back while a control is being dragged; every other call verifies and returns the camera's
+    /// own page in <see cref="LunaResponse.Image"/>.
+    /// </summary>
+    public Task<LunaResponse?> SetImageAsync(ImageSettings image, bool live = false, CancellationToken ct = default)
+        => SendAsync(new LunaRequest(LunaControlCommands.SetImage, Image: image, Live: live), ct);
+
+    /// <summary>Read the image settings page from the camera (cmd 10) - the panel's source of truth.</summary>
+    public Task<LunaResponse?> GetImageAsync(CancellationToken ct = default)
+        => SendAsync(new LunaRequest(LunaControlCommands.GetImage), ct);
 
     public Task<LunaResponse?> WakeHeadAsync(CancellationToken ct = default) => SendAsync(new LunaRequest(LunaControlCommands.WakeHead), ct);
 

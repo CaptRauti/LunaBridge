@@ -42,6 +42,41 @@ public static class ProtoVarint
         return true;
     }
 
+    /// <summary>
+    /// Field with a <b>signed</b> 32-bit value in protobuf's <c>sint32</c> form (wire type 0, zigzag):
+    /// <c>PhotographyOptions.exposure_bias</c> (type 7) carries the EV in tenths of a stop and is
+    /// captured as <c>+0.3 -&gt; 3 -&gt; zigzag 6</c>. Writing it as a plain varint would send 3 and mean
+    /// -2; writing the negative of a value as a two's-complement varint would need 10 bytes.
+    /// </summary>
+    public static void WriteSignedField(List<byte> output, int field, int value)
+    {
+        WriteTag(output, field);
+        WriteValue(output, ZigZag32(value));
+    }
+
+    /// <summary>zigzag32: 0,-1,1,-2,2 -&gt; 0,1,2,3,4 (protobuf <c>sint32</c>).</summary>
+    public static ulong ZigZag32(int value) => (ulong)(uint)((value << 1) ^ (value >> 31));
+
+    /// <summary>Undo <see cref="ZigZag32"/>.</summary>
+    public static int UnZigZag32(ulong value) => (int)((uint)value >> 1) ^ -(int)(value & 1);
+
+    /// <summary>Read a <c>sint32</c> (zigzag) value and advance past it.</summary>
+    public static bool TryReadSignedAt(ReadOnlySpan<byte> data, ref int pos, out int value)
+    {
+        value = 0;
+        if (!TryReadValue(data, ref pos, out var raw)) return false;
+        value = UnZigZag32(raw);
+        return true;
+    }
+
+    /// <summary>Field with a length-delimited payload (wire type 2) - a nested message or a packed list.</summary>
+    public static void WriteBytesField(List<byte> output, int field, ReadOnlySpan<byte> payload)
+    {
+        WriteTag(output, field, 2);
+        WriteValue(output, (ulong)payload.Length);
+        output.AddRange(payload);
+    }
+
     public static bool TryReadFloatAt(ReadOnlySpan<byte> data, ref int pos, out float value)
     {
         value = 0;

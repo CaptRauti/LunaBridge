@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.ServiceProcess;
 using System.Text;
@@ -82,6 +83,23 @@ public partial class MainWindow : Window
     private double _sentZoom = double.NaN;
     private DateTime _lastZoomSend = DateTime.MinValue;   // Live-Zoom: hoechstens ~10 Nachrichten/s
 
+    // --- Bildeinstellungen (cmd 9 SET / cmd 10 GET) -----------------------------------------------
+
+    /// <summary>Die Seite, die die Kamera zuletzt gemeldet hat. Sie ist die Grundlage jeder
+    /// Aenderung: die Regler bestimmen nur die Felder, die sie auch anzeigen.</summary>
+    private ImageSettings? _imagePage;
+    private bool _imageBusy;               // ein set-image gleichzeitig
+    private bool _imagePending;            // waehrend des Sendens weitergeklickt: danach noch einmal
+    private bool _imageEvDragging;
+    private bool _imageUiUpdating;         // wir schreiben die Regler, nicht der Bediener
+    // XAML feuert "Checked" schon beim Aufbau des Fensters - zu dem Zeitpunkt sind die spaeter
+    // deklarierten Felder (ImagePro, ImageProPanel) noch null. Ohne dieses Tor stirbt der Prozess
+    // beim Start an einer NullReferenceException (gemessen 2026-12-02).
+    private bool _imageUiReady;
+    private ImageSettings? _sentImage;
+    private DateTime _lastImageSend = DateTime.MinValue;  // EV-Live: hoechstens ~10 Nachrichten/s
+    private double[] _shutterValues = Array.Empty<double>();  // Index -> Sekunden (0 = Auto)
+
     public MainWindow()
     {
         InitializeComponent();
@@ -105,6 +123,9 @@ public partial class MainWindow : Window
         UninstallBtn.IsEnabled = InstalledUninstallerPath() is not null;
         UpdateCameraValue();
         UpdateZoomLabel();   // Startwert der Zoom-Anzeige (siehe UpdateZoomLabel)
+        FillImagePickers();  // Auswahllisten der Bildeinstellungen (Werte = die der Kamera)
+        UpdateImageLabels();
+        _imageUiReady = true;   // ab hier darf ein Ereignis als Bedienung gelten
 
         // Auto-Update: still im Hintergrund. Kein Netz oder kein GitHub ist kein Fehlerfall -
         // so etwas landet im Log, nicht in einem Dialog beim Start.
@@ -290,6 +311,12 @@ public partial class MainWindow : Window
         // genau wie beim Winkel. Kommt kein Wert, bleibt der letzte bekannte stehen.
         if (status.Zoom is { } zoom)
             ZoomReport.Text = Loc.F("Val_ZoomRead", zoom);
+
+        // Dasselbe fuer die Bildeinstellungen: nur was die Kamera wirklich meldet. Solange sie
+        // schweigt, bleiben die Regler die Vorgabe des Bedieners stehen. Waehrend eines eigenen
+        // Sendevorgangs ist der Status aelter als das, was gerade rausgeht - dann nicht folgen.
+        if (!_imageBusy && status.Image is { } image && image != _imagePage)
+            ApplyImage(image);
     }
 
     /// <summary>
@@ -898,6 +925,323 @@ public partial class MainWindow : Window
         SnapZoomToStep();
         await SendZoomAsync(live: false);
     }
+
+    // ===============================================================================================
+    //  Bildeinstellungen: Auto/Pro, Belichtung, Weissabgleich, Filter, Bildstil (cmd 9 / cmd 10)
+    // ===============================================================================================
+
+    /// <summary>
+    /// Die Auswahllisten mit den am Geraet gemessenen Werten fuellen. "Auto" ist in jeder Liste der
+    /// Wert 0 - so deutet die Kamera "entscheide selbst" (gemessen: Programm 0, ISO 0, Verschluss 0,
+    /// Kelvin 0). Was die Kamera nicht anbietet, steht hier auch nicht.
+    /// </summary>
+    private void FillImagePickers()
+    {
+        ImageProgramBox.ItemsSource = LunaImageOptions.Programs.ToArray();
+
+        var iso = new List<ImageChoice> { new(0, Loc.T("Val_Auto")) };
+        iso.AddRange(LunaImageOptions.IsoSteps.Select(v => new ImageChoice(v, v.ToString(CultureInfo.InvariantCulture))));
+        ImageIsoBox.ItemsSource = iso.ToArray();
+
+        // Die Verschlusszeit ist auf der Leitung eine Fliesskommazahl; ImageChoice traegt eine
+        // Ganzzahl. Deshalb traegt hier der INDEX den Wert, und _shutterValues uebersetzt ihn -
+        // ueber Mikrosekunden zu gehen wuerde 1/60 s (16666,7 us) beim Rueckweg verfaelschen.
+        _shutterValues = new double[LunaImageOptions.ShutterSteps.Length + 1];
+        _shutterValues[0] = 0;
+        Array.Copy(LunaImageOptions.ShutterSteps, 0, _shutterValues, 1, LunaImageOptions.ShutterSteps.Length);
+        ImageShutterBox.ItemsSource = _shutterValues
+            .Select((v, i) => new ImageChoice(i, ShutterLabel(v)))
+            .ToArray();
+
+        ImageEvSlider.Minimum = LunaImageOptions.EvTenthsSteps[0];
+        ImageEvSlider.Maximum = LunaImageOptions.EvTenthsSteps[^1];
+        // Die Rastmarken sind die Drittelstufen der Kamera. Der Regler laeuft stufenlos (ein Raster
+        // auf 3,33 Zehntel waere ungenau); gesendet wird der naechstgelegene echte Wert
+        // (SnapImageEv), alles andere wiese Validate zurueck.
+        ImageEvSlider.Ticks = new DoubleCollection(LunaImageOptions.EvTenthsSteps.Select(v => (double)v));
+
+        ImageWbBox.ItemsSource = WithAuto(LunaImageOptions.KelvinSteps.Where(k => k > 0)
+            .Select(k => new ImageChoice(k, $"{k} K")).ToArray());
+        ImageFilterBox.ItemsSource = LunaImageOptions.Filters.ToArray();
+        ImageColorBox.ItemsSource = LunaImageOptions.ColorModes.ToArray();
+        ImageSharpnessBox.ItemsSource = LunaImageOptions.SharpnessLevels.ToArray();
+        ImageAfBox.ItemsSource = LunaImageOptions.AfModes.ToArray();
+        ImageMeteringBox.ItemsSource = LunaImageOptions.Meterings.ToArray();
+        ImageIsoMaxBox.ItemsSource = WithAuto(LunaImageOptions.IsoCeilings.Where(c => c > 0)
+            .Select(c => new ImageChoice(c, c.ToString(CultureInfo.InvariantCulture))).ToArray());
+    }
+
+    private static ImageChoice[] WithAuto(ImageChoice[] rest)
+        => new[] { new ImageChoice(0, Loc.T("Val_Auto")) }.Concat(rest).ToArray();
+
+    /// <summary>"1/50" fuer 0,02 s, "Auto" fuer 0.</summary>
+    private static string ShutterLabel(double seconds)
+        => seconds <= 0 ? Loc.T("Val_Auto") : LunaImageOptions.ShutterLabel(seconds) ?? $"{seconds:0.####}s";
+
+    private static int ChoiceValue(ComboBox box, int fallback = 0)
+        => box.SelectedItem is ImageChoice c ? c.Value : fallback;
+
+    private static string ChoiceLabel(ComboBox box)
+        => box.SelectedItem is ImageChoice c ? c.Label : "?";
+
+    /// <summary>
+    /// Einen Wert im Auswahlfeld einstellen. Steht er nicht in der Liste (die Kamera speichert auch
+    /// Werte, die ihre eigene Oberflaeche nicht anbietet), wird er als eigener Eintrag angehaengt -
+    /// sonst zeigte das Feld etwas anderes an, als in der Kamera steht, und die naechste Aenderung
+    /// wuerde den echten Wert still ueberschreiben.
+    /// </summary>
+    private static void SelectChoice(ComboBox box, ImageChoice wanted)
+    {
+        var items = ((IEnumerable<ImageChoice>)box.ItemsSource).ToList();
+        var match = items.FirstOrDefault(i => i.Value == wanted.Value);
+        if (match is null)
+        {
+            items.Add(wanted);
+            box.ItemsSource = items;
+            match = wanted;
+        }
+        box.SelectedItem = match;
+    }
+
+    private void SelectShutter(double seconds)
+    {
+        int idx = Array.FindIndex(_shutterValues,
+            v => Math.Abs(v - seconds) <= Math.Max(v, seconds) * 1e-6);
+        if (idx < 0)
+        {
+            _shutterValues = _shutterValues.Append(seconds).ToArray();
+            idx = _shutterValues.Length - 1;
+        }
+        SelectChoice(ImageShutterBox, new ImageChoice(idx, ShutterLabel(seconds)));
+    }
+
+    /// <summary>Die Seite, wie sie in der Oberflaeche steht. In Auto entscheidet die Kamera ueber
+    /// ISO und Verschluss (0 = automatisch); die uebrigen Felder - Weissabgleich, Filter, Bildstil -
+    /// bleiben auch dort gesetzt, denn sie sind keine Belichtung.</summary>
+    private ImageSettings CurrentPage()
+    {
+        var page = _imagePage ?? new ImageSettings();
+        if (ImagePro.IsChecked != true)
+            return page with { Program = ExposureProgram.Auto, Iso = 0, ShutterSeconds = 0 };
+
+        int shutterIdx = ChoiceValue(ImageShutterBox);
+        double shutter = shutterIdx >= 0 && shutterIdx < _shutterValues.Length ? _shutterValues[shutterIdx] : 0;
+        return page with
+        {
+            Program = (ExposureProgram)ChoiceValue(ImageProgramBox),
+            Iso = ChoiceValue(ImageIsoBox),
+            ShutterSeconds = shutter,
+            IsoCeiling = ChoiceValue(ImageIsoMaxBox),
+            EvTenths = (int)Math.Round(ImageEvSlider.Value),
+            Kelvin = ChoiceValue(ImageWbBox),
+            Filter = ChoiceValue(ImageFilterBox),
+            ColorMode = ChoiceValue(ImageColorBox),
+            Sharpness = ChoiceValue(ImageSharpnessBox),
+            AfMode = ChoiceValue(ImageAfBox),
+            Metering = ChoiceValue(ImageMeteringBox),
+        };
+    }
+
+    /// <summary>Der naechstgelegene echte Drittelstufen-Wert - die Kamera kennt keine anderen.</summary>
+    private void SnapImageEv()
+    {
+        int want = (int)Math.Round(ImageEvSlider.Value);
+        int best = LunaImageOptions.EvTenthsSteps
+            .OrderBy(v => Math.Abs(v - want))
+            .First();
+        if (best != want) ImageEvSlider.Value = best;
+    }
+
+    /// <summary>Auto/Pro umgeschaltet: "Auto" gibt die Belichtung an die Kamera zurueck, "Pro"
+    /// uebernimmt sie mit dem, was in den Feldern steht (Vorgabe: manuell).</summary>
+    private async void ImageMode_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_imageUiReady || _imageUiUpdating) return;
+        bool pro = ImagePro.IsChecked == true;
+        ImageProPanel.Visibility = pro ? Visibility.Visible : Visibility.Collapsed;
+
+        // Beim Wechsel nach Pro gibt es noch keine Bedienereinstellung: "manuell" ist das, was
+        // "volle Kontrolle" bedeutet. Ohne das stuende das Programm auf Auto und Validate wiese
+        // jedes ISO ab.
+        if (pro && ChoiceValue(ImageProgramBox) == (int)ExposureProgram.Auto && ImageProgramBox.ItemsSource is IEnumerable<ImageChoice> progs)
+            ImageProgramBox.SelectedItem = progs.FirstOrDefault(p => p.Value == (int)ExposureProgram.Manual) ?? ImageProgramBox.SelectedItem;
+
+        UpdateImageLabels();
+        await SendImageAsync(live: false);
+    }
+
+    /// <summary>Eine Auswahlliste wurde geaendert - die Kamera nimmt die Seite als Ganzes, also geht
+    /// sie auch als Ganzes raus.</summary>
+    private async void ImageControl_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_imageUiReady || _imageUiUpdating) return;
+        UpdateImageLabels();
+        await SendImageAsync(live: false);
+    }
+
+    private void ImageEv_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!_imageUiReady || _imageUiUpdating) return;
+        UpdateImageLabels();
+
+        // Wie beim Zoom: im Live-Modus waehrend der Geste senden (hoechstens alle 100 ms), sonst
+        // erst beim Loslassen - dann mit Ruecklesen.
+        if (LiveDragBox.IsChecked != true) return;
+        if (!_imageEvDragging && Mouse.LeftButton != MouseButtonState.Pressed) return;
+        if ((DateTime.UtcNow - _lastImageSend).TotalMilliseconds < 100) return;
+
+        _lastImageSend = DateTime.UtcNow;
+        _ = SendImageAsync(live: true);
+    }
+
+    private void ImageEv_DragStarted(object sender, DragStartedEventArgs e) => _imageEvDragging = true;
+
+    private async void ImageEv_DragCompleted(object sender, DragCompletedEventArgs e)
+    {
+        _imageEvDragging = false;
+        SnapImageEv();
+        await SendImageAsync(live: false);
+    }
+
+    private async void ImageEv_KeyUp(object sender, KeyEventArgs e)
+    {
+        SnapImageEv();
+        await SendImageAsync(live: false);
+    }
+
+    private async void ImageEv_MouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (sender is not Slider slider) return;
+        slider.Value = Math.Clamp(slider.Value + (e.Delta > 0 ? 1 : -1), slider.Minimum, slider.Maximum);
+        e.Handled = true;
+        SnapImageEv();
+        await SendImageAsync(live: false);
+    }
+
+    private async void ImageEv_MouseUp(object sender, MouseButtonEventArgs e)
+    {
+        _imageEvDragging = false;
+        SnapImageEv();
+        await SendImageAsync(live: false);
+    }
+
+    /// <summary>Die Kamera nach ihrer Seite fragen - sie ist die Wahrheit, nicht die Oberflaeche.</summary>
+    private async void ImageRead_Click(object sender, RoutedEventArgs e)
+        => await RunAsync(Loc.T("Act_GetImage"), () => Client.GetImageAsync(),
+            r => { if (r.Image is { } img) ApplyImage(img); });
+
+    /// <summary>Zurueck auf Auto - der Auslieferungszustand.</summary>
+    private async void ImageReset_Click(object sender, RoutedEventArgs e)
+    {
+        _imagePage = new ImageSettings();
+        ApplyImage(_imagePage);
+        await SendImageAsync(live: false);
+    }
+
+    /// <summary>
+    /// Genau ein set-image gleichzeitig, der letzte Stand gewinnt. <paramref name="live"/> = true
+    /// waehrend einer Geste (der Dienst sendet dann ohne Ruecklesen, das kostet ~0,4 s); jeder
+    /// andere Aufruf prueft und uebernimmt, was die Kamera zurueckmeldet.
+    /// <para>
+    /// Vor dem Senden laeuft <see cref="LunaImageOptions.Validate"/>: die Kamera prueft keine
+    /// Bereiche, sie speichert Unbekanntes stillschweigend. Lieber eine ehrliche Absage im Log als
+    /// eine Anzeige, die nicht in der Kamera steht.
+    /// </para>
+    /// </summary>
+    private async Task SendImageAsync(bool live)
+    {
+        if (_imageBusy) { _imagePending = true; return; }
+
+        _imageBusy = true;
+        try
+        {
+            do
+            {
+                _imagePending = false;
+                var page = CurrentPage();
+
+                if (!LunaImageOptions.Validate(page, out string problem))
+                {
+                    Log(Loc.F("Log_ImageRefused", problem));
+                    ImageReport.Text = Loc.F("Val_ImageRefused", problem);
+                    return;
+                }
+
+                if (live && _sentImage == page) break;
+
+                await RunAsync(Loc.F("Act_SetImage", ImageSummary(page)),
+                    () => Client.SetImageAsync(page, live),
+                    r => { if (r.Image is { } img) ApplyImage(img); });
+
+                _sentImage = page;
+            }
+            while (_imagePending);
+        }
+        finally { _imageBusy = false; }
+    }
+
+    /// <summary>Kurzbeschreibung der Seite mit den Beschriftungen der Oberflaeche (deutsch), nicht
+    /// mit den Namen der Aufzaehlung.</summary>
+    private string ImageSummary(ImageSettings s)
+    {
+        var parts = new List<string> { ChoiceLabel(ImageProgramBox) };
+        if (s.Iso > 0) parts.Add($"ISO {s.Iso}");
+        if (s.ShutterSeconds > 0) parts.Add(ShutterLabel(s.ShutterSeconds));
+        if (s.EvTenths != 0) parts.Add($"EV {s.EvTenths / 10.0:+0.0;-0.0}");
+        return string.Join(" · ", parts);
+    }
+
+    /// <summary>
+    /// Uebernimmt, was die KAMERA gemeldet hat: Regler, Auswahlfelder und die Zeile darunter. Der
+    /// Torwaechter <c>_imageUiUpdating</c> verhindert, dass das Setzen der Felder als Bedienung
+    /// gilt und eine neue Nachricht ausloest.
+    /// </summary>
+    private void ApplyImage(ImageSettings s)
+    {
+        _imagePage = s;
+        _imageUiUpdating = true;
+        try
+        {
+            bool pro = !s.IsAuto;
+            ImageAuto.IsChecked = !pro;
+            ImagePro.IsChecked = pro;
+            ImageProPanel.Visibility = pro ? Visibility.Visible : Visibility.Collapsed;
+
+            SelectChoice(ImageProgramBox, new ImageChoice((int)s.Program, ((ExposureProgram)s.Program).ToString()));
+            SelectChoice(ImageIsoBox, new ImageChoice(s.Iso, s.Iso <= 0 ? Loc.T("Val_Auto") : s.Iso.ToString(CultureInfo.InvariantCulture)));
+            SelectShutter(s.ShutterSeconds);
+            SelectChoice(ImageWbBox, new ImageChoice(s.Kelvin, s.Kelvin <= 0 ? Loc.T("Val_Auto") : $"{s.Kelvin} K"));
+            SelectChoice(ImageIsoMaxBox, new ImageChoice(s.IsoCeiling, s.IsoCeiling <= 0 ? Loc.T("Val_Auto") : s.IsoCeiling.ToString(CultureInfo.InvariantCulture)));
+            SelectChoice(ImageFilterBox, new ImageChoice(s.Filter, $"Filter {s.Filter}"));
+            SelectChoice(ImageColorBox, new ImageChoice(s.ColorMode, $"Modus {s.ColorMode}"));
+            SelectChoice(ImageSharpnessBox, new ImageChoice(s.Sharpness, $"Stufe {s.Sharpness}"));
+            SelectChoice(ImageAfBox, new ImageChoice(s.AfMode, $"AF {s.AfMode}"));
+            SelectChoice(ImageMeteringBox, new ImageChoice(s.Metering, $"Messung {s.Metering}"));
+
+            int ev = Math.Clamp(s.EvTenths, (int)ImageEvSlider.Minimum, (int)ImageEvSlider.Maximum);
+            ImageEvSlider.Value = ev;
+        }
+        finally { _imageUiUpdating = false; }
+
+        UpdateImageLabels();
+        ImageReport.Text = Loc.F("Val_ImageRead", ImageSummary(s));
+    }
+
+    /// <summary>EV-Anzeige und die beiden Hinweise, welches Feld das gewaehlte Programm ueberhaupt
+    /// wirken laesst (im ISO-Vorrang stellt die Kamera die Zeit, und umgekehrt).</summary>
+    private void UpdateImageLabels()
+    {
+        if (ImageEvNote is null) return;
+
+        int ev = (int)Math.Round(ImageEvSlider.Value);
+        ImageEvNote.Text = $"{ev / 10.0:+0.0;-0.0;0.0} EV";
+
+        var program = (ExposureProgram)ChoiceValue(ImageProgramBox);
+        bool cameraPicks = ImagePro.IsChecked != true || program == ExposureProgram.Auto;
+        ImageIsoNote.Text = cameraPicks || program == ExposureProgram.ShutterPriority ? Loc.T("Val_CameraPicks") : "";
+        ImageShutterNote.Text = cameraPicks || program == ExposureProgram.IsoPriority ? Loc.T("Val_CameraPicks") : "";
+    }
+
 
     /// <summary>Zurueck auf den Anfang des Fensters - beim Weitwinkel 1x, mit Telelinse 4,5x. 1x ist
     /// der Wert, auf den die Kamera bei einem Moduswechsel selbst faellt.</summary>

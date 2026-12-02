@@ -54,6 +54,8 @@ public sealed class LunaControlHandler
         LunaControlCommands.SetAngle => SetAngleAsync(request),
         LunaControlCommands.GetAngle => GetAngleAsync(),
         LunaControlCommands.SetZoom => SetZoomAsync(request),
+        LunaControlCommands.SetImage => SetImageAsync(request),
+        LunaControlCommands.GetImage => GetImageAsync(),
         LunaControlCommands.Inject => InjectAsync(request),
 
         LunaControlCommands.BackCenter => Ack(_link.GimbalBackCenterAsync(), "Kopf zentriert"),
@@ -141,6 +143,53 @@ public sealed class LunaControlHandler
         return new LunaResponse(true, Zoom: zoom, Detail: detail);
     }
 
+    /// <summary>
+    /// Apply the whole image settings page - exposure program (Auto/ISO priority/shutter priority/Manual),
+    /// ISO, shutter, EV, white balance, filter, colour, sharpness, AF and metering.
+    /// </summary>
+    /// <remarks>
+    /// The page travels as a unit, so a single field cannot be changed on its own: the UI keeps a copy,
+    /// changes one field and sends the whole page back. <c>new ImageSettings()</c> is Auto.
+    /// <para>
+    /// Two traps are handled here rather than in the UI. The ISO ceiling (option 24) must be left out of
+    /// a manual SET that carries an ISO, or the camera quietly turns program 3 into program 2 and drops
+    /// the ISO - <see cref="LunaImageOptions.SetBody"/> does that. And the values are checked against the
+    /// measured lists, because the camera stores unknown ones without complaining.
+    /// </para>
+    /// </remarks>
+    private async Task<LunaResponse> SetImageAsync(LunaRequest request)
+    {
+        if (request.Image is not { } image)
+            return new LunaResponse(false, "set-image braucht image");
+        if (!_link.IsConnected)
+            return new LunaResponse(false, "nicht mit der Kamera verbunden");
+        if (!LunaImageOptions.Validate(image, out string problem))
+            return new LunaResponse(false, problem);
+
+        // Slider drag: only the SET, no read-back (see set-zoom for the same trade).
+        bool live = request.Live == true;
+        if (!await _link.SetImageSettingsAsync(image, readBack: !live))
+            return new LunaResponse(false,
+                $"Kamera hat die Bildeinstellungen nicht angenommen ({image.ExposureSummary()})");
+
+        var read = _link.LastImageSettings;
+        string detail = read is null || live
+            ? $"Bild: {image.ExposureSummary()}"
+            : $"Bild gesetzt, Kamera meldet: {read.ExposureSummary()}";
+        return new LunaResponse(true, Image: read ?? image, Detail: detail);
+    }
+
+    /// <summary>Read the image settings page from the camera (cmd 10) - what the UI shows in the panel.</summary>
+    private async Task<LunaResponse> GetImageAsync()
+    {
+        if (!_link.IsConnected)
+            return new LunaResponse(false, "nicht mit der Kamera verbunden");
+        var page = await _link.GetImageSettingsAsync();
+        return page is null
+            ? new LunaResponse(false, "keine Bildseite von der Kamera erhalten")
+            : new LunaResponse(true, Image: page, Detail: $"Bild: {page.ExposureSummary()}");
+    }
+
     private async Task<LunaResponse> InjectAsync(LunaRequest request)
     {
         if (request.Code is not { } code)
@@ -190,6 +239,10 @@ public sealed class LunaControlHandler
             $"set-angle roll={request.Roll} pitch={request.Pitch} yaw={request.Yaw}",
         LunaControlCommands.SetZoom =>
             $"set-zoom zoom={request.Zoom:0.##}{(request.Live == true ? " (live, ohne Ruecklesen)" : "")}",
+        LunaControlCommands.SetImage =>
+            $"set-image {(request.Image?.ExposureSummary() ?? "(leer)")}" +
+            $"{(request.Live == true ? " (live, ohne Ruecklesen)" : "")}",
+        LunaControlCommands.GetImage => "get-image",
         LunaControlCommands.Inject =>
             $"inject cmd={request.Code} body={request.Body ?? "(leer)"}",
         _ => request.Command,

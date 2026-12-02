@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using LunaBridge.Core.Protocol;
 
 namespace LunaBridge.Core.Ipc;
 
@@ -25,6 +26,17 @@ public static class LunaControlCommands
     /// slider is being dragged, <see cref="LunaRequest.Live"/> = true to skip the read-back.
     /// </summary>
     public const string SetZoom = "set-zoom";
+
+    /// <summary>
+    /// Set the image settings page: exposure program (Auto/ISO priority/shutter priority/Manual), ISO,
+    /// shutter, EV, white balance, filter, colour, sharpness, AF and metering. Uses
+    /// <see cref="LunaRequest.Image"/>; <see cref="LunaRequest.Live"/> = true skips the read-back while
+    /// a slider is being dragged.
+    /// </summary>
+    public const string SetImage = "set-image";
+
+    /// <summary>Read the camera's image settings page back (cmd 10) and answer with <see cref="LunaResponse.Image"/>.</summary>
+    public const string GetImage = "get-image";
 
     /// <summary>
     /// Reverse-engineering aid: send a raw command to the camera INSIDE the running session, so a
@@ -53,7 +65,10 @@ public sealed record LunaRequest(
     bool? Live = null,
     /// <summary>Set-zoom only: which lens is fitted ("wide"/"tele"), because the tele lens shifts the
     /// whole zoom window (4.5x-22.5x instead of 1x-15x). Null = wide.</summary>
-    string? Lens = null);
+    string? Lens = null,
+    /// <summary>Set-image only: the whole image settings page to apply. Null fields keep the model's
+    /// defaults, so <c>new ImageSettings()</c> means "back to Auto".</summary>
+    ImageSettings? Image = null);
 
 /// <summary>
 /// One response line. Either <c>Ok</c> with a payload (<c>Status</c> and/or an angle) or an error -
@@ -69,7 +84,9 @@ public sealed record LunaResponse(
     LunaStatus? Status = null,
     string? Detail = null,
     /// <summary>The zoom that was set, echoed back by <see cref="LunaControlCommands.SetZoom"/>.</summary>
-    double? Zoom = null);
+    double? Zoom = null,
+    /// <summary>The image settings page the camera reported (set-image read-back or get-image).</summary>
+    ImageSettings? Image = null);
 
 /// <summary>Snapshot of the service for the UI header - what is connected and what is streaming.</summary>
 /// <remarks>
@@ -104,7 +121,12 @@ public sealed record LunaStatus(
     /// </summary>
     string? Zoom = null,
     /// <summary>Version of the running service binary (from VERSION next to the exe).</summary>
-    string? Version = null);
+    string? Version = null,
+    /// <summary>
+    /// The camera's image settings page as last reported (from <see cref="Link.CameraLink.LastImageSettings"/>):
+    /// the read-back after a set, or the camera's own 8334 notification. Null while nothing was read yet.
+    /// </summary>
+    ImageSettings? Image = null);
 
 /// <summary>JSON options shared by both ends; the format is newline-delimited JSON in UTF-8.</summary>
 public static class LunaControlJson
