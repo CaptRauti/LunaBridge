@@ -340,6 +340,40 @@ public sealed class CameraLink : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// Reverse-engineering aid: send any command and hand the camera's reply payload back verbatim.
+    /// Needed because the camera answers <b>every</b> SET with <c>code=200</c> - even one it ignores -
+    /// so only the reply body (an echoed option list, a <c>success_types</c> list) tells whether a
+    /// write landed. Null when not connected, on timeout or on I/O error.
+    /// </summary>
+    public async Task<byte[]?> SendRawAsync(ushort code, byte[] payload, TimeSpan? timeout = null)
+    {
+        var t = timeout ?? _opt.ExitTimeout;
+        if (!IsConnected || _stream is null) return null;
+
+        uint id = Interlocked.Increment(ref _nextId);
+        var tcs = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _pending[id] = tcs;
+        try
+        {
+            using var sendCts = new CancellationTokenSource(t);
+            await SendAsync(code, id, payload, sendCts.Token);
+            using var waitCts = new CancellationTokenSource(t);
+            return await tcs.Task.WaitAsync(waitCts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            Log?.Invoke($"cmd {code}: keine Antwort innerhalb {t.TotalSeconds:0.#}s");
+            return null;
+        }
+        catch (Exception ex)
+        {
+            Log?.Invoke($"cmd {code} failed: {ex.Message}");
+            return null;
+        }
+        finally { _pending.TryRemove(id, out _); }
+    }
+
     /// <summary>cmd 2 - tell the camera live is over (mirrors the app leaving the shooting view).</summary>
     public Task<bool> StopLiveAsync(TimeSpan? timeout = null)
         => TrySendAsync(LunaCommands.StopLive, Array.Empty<byte>(), timeout ?? _opt.ExitTimeout);

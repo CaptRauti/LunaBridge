@@ -48,21 +48,23 @@ public class LunaImageSettingsTests
     }
 
     /// <summary>
-    /// The whole reference page, byte for byte, hand-derived from the option map: manual exposure at
-    /// ISO 800 and 1/50 s, +0.3 EV, everything else at its default. Note that type 24 is absent from
-    /// the list <b>and</b> from the nested message - that is the measured manual rule.
+    /// The whole reference page, byte for byte, hand-derived from the option map: <b>ISO priority</b> at
+    /// ISO 800 (shutter automatic), +0.3 EV, everything else at its default. Type 24 is absent from the
+    /// list <b>and</b> from the nested message - that is the measured rule for a fixed ISO. This is the
+    /// page the GUI sends when the operator switches to Pro and picks an ISO; it is the one shape the
+    /// camera answers by naming type 21 in its success list.
     /// </summary>
     [Fact]
-    public void ManualPageMatchesTheHandDerivedBytes()
+    public void IsoPriorityPageMatchesTheHandDerivedBytes()
     {
         var settings = new ImageSettings(
-            Program: ExposureProgram.Manual, Iso: 800, ShutterSeconds: 0.02, EvTenths: 3);
+            Program: ExposureProgram.IsoPriority, Iso: 800, EvTenths: 3);
 
         var expected =
             TypesWithoutCeiling +          // 0A 0A <10 types>
-            "1227" +                       // field 2, 39 bytes of PhotographyOptions
-            "AA010E" +                     //   field 21 (nested ExposureOptions), 14 bytes
-            "080310A00619" + Double1Over50 + //     program 3, iso 800, field 3 double 0.02
+            "121E" +                       // field 2, 30 bytes of PhotographyOptions
+            "AA0105" +                     //   field 21 (nested ExposureOptions), 5 bytes
+            "080110A006" +                 //     program 1, iso 800 - no shutter: the camera picks it
             "3806" +                       //   field 7 (EV) sint32 zigzag(+3)
             "B80200" +                     //   field 39 kelvin 0 = Auto
             "900100" +                     //   field 18 filter 0
@@ -77,10 +79,10 @@ public class LunaImageSettingsTests
     }
 
     [Fact]
-    public void ManualWithIsoDropsTheIsoCeilingEntirely()
+    public void IsoPriorityWithIsoDropsTheIsoCeilingEntirely()
     {
         var body = Convert.ToHexString(LunaImageOptions.SetBody(
-            new ImageSettings(Program: ExposureProgram.Manual, Iso: 800, IsoCeiling: 3200)));
+            new ImageSettings(Program: ExposureProgram.IsoPriority, Iso: 800, IsoCeiling: 3200)));
 
         Assert.StartsWith(TypesWithoutCeiling, body);
         Assert.DoesNotContain("C001", body); // field 24 tag (0xC0 0x01) - not even as a zero
@@ -88,10 +90,10 @@ public class LunaImageSettingsTests
     }
 
     [Fact]
-    public void ManualWithoutIsoKeepsTheCeiling()
+    public void ShutterPriorityKeepsTheCeiling()
     {
         var body = Convert.ToHexString(LunaImageOptions.SetBody(
-            new ImageSettings(Program: ExposureProgram.Manual, Iso: 0, IsoCeiling: 3200)));
+            new ImageSettings(Program: ExposureProgram.ShutterPriority, ShutterSeconds: 0.02, IsoCeiling: 3200)));
 
         Assert.StartsWith(TypesWithCeiling, body);
         Assert.Contains("C001" + Convert.ToHexString(new byte[] { 0x80, 0x19 }), body); // 3200
@@ -169,16 +171,17 @@ public class LunaImageSettingsTests
     }
 
     [Fact]
-    public void TypesForLeavesOutTheCeilingOnlyForManualWithIso()
+    public void TypesForLeavesOutTheCeilingWheneverAnIsoIsFixed()
     {
         Assert.Contains(LunaImageOptions.IsoTopLimitType, LunaImageOptions.TypesFor(new ImageSettings()));
         Assert.Contains(LunaImageOptions.IsoTopLimitType,
-            LunaImageOptions.TypesFor(new ImageSettings(Program: ExposureProgram.Manual)));
+            LunaImageOptions.TypesFor(new ImageSettings(Program: ExposureProgram.IsoPriority)));
+        // A fixed ISO and the ceiling in the same message lose the whole exposure on the device, so the
+        // ceiling goes - for every program, not just the one the camera refuses.
         Assert.DoesNotContain(LunaImageOptions.IsoTopLimitType,
-            LunaImageOptions.TypesFor(new ImageSettings(Program: ExposureProgram.Manual, Iso: 400)));
-        // Only manual-with-ISO trips the trap; ISO priority keeps the ceiling even with a fixed ISO.
-        Assert.Contains(LunaImageOptions.IsoTopLimitType,
             LunaImageOptions.TypesFor(new ImageSettings(Program: ExposureProgram.IsoPriority, Iso: 400)));
+        Assert.DoesNotContain(LunaImageOptions.IsoTopLimitType,
+            LunaImageOptions.TypesFor(new ImageSettings(Program: ExposureProgram.Auto, Iso: 400)));
     }
 
     [Fact]
@@ -349,10 +352,89 @@ public class LunaImageSettingsTests
     [Fact]
     public void TheExposureSummaryNamesWhatIsSet()
     {
-        var manual = new ImageSettings(Program: ExposureProgram.Manual, Iso: 800, ShutterSeconds: 0.02, EvTenths: 3);
-        Assert.Equal("Manual, ISO 800, 1/50, EV +0.3", manual.ExposureSummary());
+        var iso = new ImageSettings(Program: ExposureProgram.IsoPriority, Iso: 800, EvTenths: 3);
+        Assert.Equal("IsoPriority, ISO 800, EV +0.3", iso.ExposureSummary());
+
+        var shutter = new ImageSettings(Program: ExposureProgram.ShutterPriority, ShutterSeconds: 0.02);
+        Assert.Equal("ShutterPriority, 1/50", shutter.ExposureSummary());
 
         var auto = new ImageSettings(IsoCeiling: 3200);
         Assert.Equal("Auto, ISO max 3200", auto.ExposureSummary());
+
+        // A ceiling next to a fixed ISO never reaches the camera, so it is not named either.
+        var isoWithCeiling = new ImageSettings(Program: ExposureProgram.IsoPriority, Iso: 800, IsoCeiling: 3200);
+        Assert.Equal("IsoPriority, ISO 800", isoWithCeiling.ExposureSummary());
+    }
+
+    // --- what the camera refuses ---------------------------------------------------------------
+
+    /// <summary>
+    /// Program 3 (and 4) is not a lever on this firmware: measured in the video bank, a SET naming type
+    /// 21 with program 3 is answered <b>without</b> 21 in its success list and the stored program stays
+    /// as it was. That is why the Pro switch used to fall straight back to Auto. The page must be refused
+    /// here, so the GUI never shows a Pro that the camera did not take.
+    /// </summary>
+    [Theory]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void ValidateRefusesTheProgramTheCameraDoesNotTake(int program)
+    {
+        var s = new ImageSettings(Program: (ExposureProgram)program, Iso: 400);
+
+        Assert.False(LunaImageOptions.Validate(s, out var problem));
+        Assert.Contains($"Programm {program}", problem);
+        Assert.Contains("nimmt die Kamera nicht an", problem);
+    }
+
+    /// <summary>
+    /// Each priority program owns exactly one field. ISO + shutter in one message is answered without 21
+    /// in the success list and changes nothing (measured for 1+shutter, 2+ISO and 2+ISO+shutter).
+    /// </summary>
+    [Fact]
+    public void ValidateRefusesIsoAndShutterTogether()
+    {
+        Assert.False(LunaImageOptions.Validate(
+            new ImageSettings(Program: ExposureProgram.IsoPriority, Iso: 400, ShutterSeconds: 0.02), out var p1));
+        Assert.Contains("Verschluss", p1);
+
+        Assert.False(LunaImageOptions.Validate(
+            new ImageSettings(Program: ExposureProgram.ShutterPriority, Iso: 400, ShutterSeconds: 0.02), out var p2));
+        Assert.Contains("ISO", p2);
+
+        Assert.False(LunaImageOptions.Validate(
+            new ImageSettings(ShutterSeconds: 0.02), out var p3));
+        Assert.Contains("Verschluss-Prioritaet", p3);
+    }
+
+    /// <summary>A priority program without its own field is refused by the camera, so it is refused here.</summary>
+    [Fact]
+    public void ValidateRefusesAPriorityProgramWithoutItsField()
+    {
+        Assert.False(LunaImageOptions.Validate(
+            new ImageSettings(Program: ExposureProgram.IsoPriority), out var p1));
+        Assert.Contains("ohne ISO", p1);
+
+        Assert.False(LunaImageOptions.Validate(
+            new ImageSettings(Program: ExposureProgram.ShutterPriority), out var p2));
+        Assert.Contains("ohne Verschluss", p2);
+    }
+
+    /// <summary>The two shapes the GUI actually sends have to pass.</summary>
+    [Fact]
+    public void ValidateAcceptsTheTwoProPagesAndAuto()
+    {
+        Assert.True(LunaImageOptions.Validate(
+            new ImageSettings(Program: ExposureProgram.IsoPriority, Iso: 400), out var p1), p1);
+        Assert.True(LunaImageOptions.Validate(
+            new ImageSettings(Program: ExposureProgram.ShutterPriority, ShutterSeconds: 0.02), out var p2), p2);
+        Assert.True(LunaImageOptions.Validate(ImageSettings.Auto, out var p3), p3);
+    }
+
+    /// <summary>The picker must not offer a program the camera refuses.</summary>
+    [Fact]
+    public void TheProgramPickerOffersOnlyWhatTheCameraTakes()
+    {
+        Assert.DoesNotContain(LunaImageOptions.Programs, p => p.Value == (int)ExposureProgram.Manual);
+        Assert.Equal(new[] { 0, 1, 2 }, LunaImageOptions.Programs.Select(p => p.Value).ToArray());
     }
 }

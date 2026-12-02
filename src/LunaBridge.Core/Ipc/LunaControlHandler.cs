@@ -204,10 +204,11 @@ public sealed class LunaControlHandler
         if (!_link.IsConnected)
             return new LunaResponse(false, "nicht mit der Kamera verbunden");
 
-        bool ok = await _link.TrySendAsync((ushort)code, body, TimeSpan.FromSeconds(3));
-        return ok
-            ? new LunaResponse(true, Detail: $"cmd {code} bestätigt (code=200), Body {body.Length} B")
-            : new LunaResponse(false, $"cmd {code}: keine oder abweichende Antwort");
+        var reply = await _link.SendRawAsync((ushort)code, body, TimeSpan.FromSeconds(3));
+        return reply is null
+            ? new LunaResponse(false, $"cmd {code}: keine Antwort innerhalb 3s")
+            : new LunaResponse(true,
+                Detail: $"cmd {code} Antwort {reply.Length} B: {Convert.ToHexString(reply)}");
     }
 
     /// <summary>Wraps an action that needs the camera: null <c>Task</c> result = not connected.</summary>

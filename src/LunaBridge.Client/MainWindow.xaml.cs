@@ -1052,22 +1052,85 @@ public partial class MainWindow : Window
         if (best != want) ImageEvSlider.Value = best;
     }
 
-    /// <summary>Auto/Pro umgeschaltet: "Auto" gibt die Belichtung an die Kamera zurueck, "Pro"
-    /// uebernimmt sie mit dem, was in den Feldern steht (Vorgabe: manuell).</summary>
+    /// <summary>Der ISO, mit dem "Pro" anfaengt, wenn noch keiner gewaehlt war - die Kamera weist
+    /// ISO-Prioritaet ohne ISO ab (gemessen auf fw 1.1.15).</summary>
+    private const int DefaultProIso = 400;
+
+    /// <summary>
+    /// Auto/Pro umgeschaltet: "Auto" gibt die Belichtung an die Kamera zurueck, "Pro" uebernimmt sie mit
+    /// dem, was in den Feldern steht.
+    /// </summary>
+    /// <remarks>
+    /// Die Kamera kennt <b>kein</b> Programm 3: sie nimmt es nicht an und laesst das gespeicherte
+    /// Programm stehen - genau deshalb sprang der Schalter frueher sofort auf Auto zurueck. "Pro" ist
+    /// deshalb ISO-Prioritaet mit festem ISO; wer den Verschluss festlegen will, stellt ihn unten, dann
+    /// schaltet <see cref="SyncExposureProgram"/> auf Verschluss-Prioritaet um.
+    /// </remarks>
     private async void ImageMode_Changed(object sender, RoutedEventArgs e)
     {
         if (!_imageUiReady || _imageUiUpdating) return;
         bool pro = ImagePro.IsChecked == true;
         ImageProPanel.Visibility = pro ? Visibility.Visible : Visibility.Collapsed;
 
-        // Beim Wechsel nach Pro gibt es noch keine Bedienereinstellung: "manuell" ist das, was
-        // "volle Kontrolle" bedeutet. Ohne das stuende das Programm auf Auto und Validate wiese
-        // jedes ISO ab.
-        if (pro && ChoiceValue(ImageProgramBox) == (int)ExposureProgram.Auto && ImageProgramBox.ItemsSource is IEnumerable<ImageChoice> progs)
-            ImageProgramBox.SelectedItem = progs.FirstOrDefault(p => p.Value == (int)ExposureProgram.Manual) ?? ImageProgramBox.SelectedItem;
+        if (pro)
+        {
+            if (ChoiceValue(ImageIsoBox) == 0 && SelectedShutterSeconds() == 0)
+                SelectChoice(ImageIsoBox, new ImageChoice(DefaultProIso, DefaultProIso.ToString(CultureInfo.InvariantCulture)));
+            SyncExposureProgram(shutterTouched: SelectedShutterSeconds() > 0 && ChoiceValue(ImageIsoBox) == 0);
+        }
 
         UpdateImageLabels();
         await SendImageAsync(live: false);
+    }
+
+    /// <summary>Der im Verschlussfeld gewaehlte Wert in Sekunden, 0 = Auto.</summary>
+    private double SelectedShutterSeconds()
+    {
+        int idx = ChoiceValue(ImageShutterBox);
+        return idx > 0 && idx < _shutterValues.Length ? _shutterValues[idx] : 0;
+    }
+
+    /// <summary>
+    /// Programm und Belichtungsfeld zusammenhalten. ISO und Verschluss nimmt die Kamera <b>nie</b>
+    /// zusammen an: Programm 1 mit Verschluss, Programm 2 mit ISO und Programm 2 mit beidem werden
+    /// abgewiesen, ohne dass sich etwas aendert (gemessen, fw 1.1.15). Es gilt das zuletzt gestellte
+    /// Feld, das andere geht sichtbar auf Auto.
+    /// </summary>
+    private void SyncExposureProgram(bool shutterTouched)
+    {
+        if (ImagePro.IsChecked != true) return;
+
+        bool previous = _imageUiUpdating;
+        _imageUiUpdating = true;
+        try
+        {
+            bool shutterSet = SelectedShutterSeconds() > 0;
+            int iso = ChoiceValue(ImageIsoBox);
+
+            if (shutterTouched && shutterSet)
+            {
+                SelectChoice(ImageProgramBox, new ImageChoice((int)ExposureProgram.ShutterPriority, "Verschluss-Prioritaet"));
+                SelectChoice(ImageIsoBox, new ImageChoice(0, Loc.T("Val_Auto")));
+            }
+            else if (!shutterTouched && iso > 0)
+            {
+                SelectChoice(ImageProgramBox, new ImageChoice((int)ExposureProgram.IsoPriority, "ISO-Prioritaet"));
+                SelectChoice(ImageShutterBox, new ImageChoice(0, ShutterLabel(0)));
+            }
+            else if (shutterTouched && !shutterSet)
+            {
+                // Verschluss zurueck auf Auto: bleibt der ISO, gilt ISO-Prioritaet, sonst gar nichts.
+                if (iso > 0) SelectChoice(ImageProgramBox, new ImageChoice((int)ExposureProgram.IsoPriority, "ISO-Prioritaet"));
+                else SelectChoice(ImageProgramBox, new ImageChoice((int)ExposureProgram.Auto, "Auto"));
+            }
+            else
+            {
+                // ISO zurueck auf Auto: bleibt ein Verschluss, gilt Verschluss-Prioritaet, sonst gar nichts.
+                if (shutterSet) SelectChoice(ImageProgramBox, new ImageChoice((int)ExposureProgram.ShutterPriority, "Verschluss-Prioritaet"));
+                else SelectChoice(ImageProgramBox, new ImageChoice((int)ExposureProgram.Auto, "Auto"));
+            }
+        }
+        finally { _imageUiUpdating = previous; }
     }
 
     /// <summary>Eine Auswahlliste wurde geaendert - die Kamera nimmt die Seite als Ganzes, also geht
@@ -1075,6 +1138,10 @@ public partial class MainWindow : Window
     private async void ImageControl_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (!_imageUiReady || _imageUiUpdating) return;
+
+        if (ReferenceEquals(sender, ImageIsoBox)) SyncExposureProgram(shutterTouched: false);
+        else if (ReferenceEquals(sender, ImageShutterBox)) SyncExposureProgram(shutterTouched: true);
+
         UpdateImageLabels();
         await SendImageAsync(live: false);
     }

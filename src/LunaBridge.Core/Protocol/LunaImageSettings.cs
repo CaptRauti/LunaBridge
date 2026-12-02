@@ -15,7 +15,14 @@ public enum ExposureProgram
     IsoPriority = 1,
     /// <summary>Program 2: the operator picks the shutter, the camera picks the ISO.</summary>
     ShutterPriority = 2,
-    /// <summary>Program 3: both are the operator's. <b>Must not</b> be sent together with the ISO ceiling - see <see cref="LunaImageOptions.SetBody"/>.</summary>
+    /// <summary>
+    /// Program 3: <b>the camera does not take this one.</b> A SET naming type 21 with program 3 is
+    /// answered without 21 in its success list and the stored program stays as it was; program 4 behaves
+    /// the same (measured, fw 1.1.15, video bank). The official app's Pro tab fixes either the ISO
+    /// (program 1) or the shutter (program 2) - it never sends 3. Kept in the enum so a raw read of 3 is
+    /// named, but it is not offered by <see cref="LunaImageOptions.Programs"/> and
+    /// <see cref="LunaImageOptions.Validate"/> refuses it.
+    /// </summary>
     Manual = 3,
 }
 
@@ -85,7 +92,7 @@ public sealed record ImageSettings(
         if (Iso > 0) parts.Add($"ISO {Iso}");
         if (ShutterSeconds > 0) parts.Add(ShutterLabel ?? $"{ShutterSeconds:0.####}s");
         if (EvTenths != 0) parts.Add($"EV {EvStops.ToString("+0.0;-0.0", CultureInfo.InvariantCulture)}");
-        if (IsoCeiling > 0 && Program != ExposureProgram.Manual) parts.Add($"ISO max {IsoCeiling}");
+        if (IsoCeiling > 0 && Iso == 0) parts.Add($"ISO max {IsoCeiling}");
         return string.Join(", ", parts);
     }
 }
@@ -112,9 +119,13 @@ public sealed record ImageSettings(
 /// <para>
 /// <b>Measured traps</b> (each one cost a session):
 /// <list type="bullet">
-/// <item>Manual exposure (program 3) with an ISO must <b>not</b> carry type 24: with the ISO ceiling in
-/// the same message the camera converts program 3 to program 2 and drops the ISO. So the ceiling is left
-/// out whenever the program is Manual and an ISO is set.</item>
+/// <item>Program 3 (and 4) is not a lever on this firmware: the SET is answered without type 21 in the
+/// success list and nothing changes. "Pro" is ISO priority (1, ISO fixed, shutter automatic) or shutter
+/// priority (2, shutter fixed, ISO automatic) - each with its own field only. ISO + shutter in one
+/// message is refused (measured for 1+shutter, 2+ISO and 2+ISO+shutter).</item>
+/// <item>An ISO and type 24 in the same SET lose the whole exposure: program 1 + ISO 400 + ceiling came
+/// back as program 0 with ISO 0, while the same write without 24 stored program 1 + ISO 400. So the
+/// ceiling is left out whenever an ISO is fixed - the official app's ISO writes carry no 24 either.</item>
 /// <item>A GET that lists type 13 answers by writing 39 = 0, i.e. it reports Auto white balance even
 /// when a kelvin is stored. We never ask for 13, only for 39.</item>
 /// <item>The camera does <b>not</b> validate ranges: it stores ISO 50 and 12800 and shutters of 1 s
@@ -241,13 +252,17 @@ public static class LunaImageOptions
     public static ExposureProgram NormalizeProgram(int raw)
         => raw == AutoProgramInStillBank ? ExposureProgram.Auto : (ExposureProgram)raw;
 
-    /// <summary>Program names for the picker.</summary>
+    /// <summary>
+    /// Program names for the picker. <b>Program 3/4 is deliberately absent:</b> the camera does not take
+    /// it - a SET that names 21 with program 3 answers without listing 21 in its success list and leaves
+    /// the stored program alone (measured on fw 1.1.15, video bank). "Pro" is therefore ISO priority or
+    /// shutter priority, exactly the two levers the official app's Pro tab writes.
+    /// </summary>
     public static readonly ImageChoice[] Programs =
     {
         new((int)ExposureProgram.Auto, "Auto"),
         new((int)ExposureProgram.IsoPriority, "ISO-Prioritaet"),
         new((int)ExposureProgram.ShutterPriority, "Verschluss-Prioritaet"),
-        new((int)ExposureProgram.Manual, "Manuell"),
     };
 
     private static int[] BuildThirdStops()
@@ -273,12 +288,13 @@ public static class LunaImageOptions
     public static bool IsLogColor(int colorMode) => colorMode == 2;
 
     /// <summary>
-    /// True when the ISO ceiling has to be left out of the message: manual exposure with an ISO. With
-    /// type 24 in the same SET the camera turns program 3 into program 2 and drops the ISO (measured,
-    /// fw 1.1.15).
+    /// True when the ISO ceiling has to be left out of the message: whenever an ISO is fixed. With type
+    /// 24 in the same SET the camera drops the whole exposure - ISO priority with an ISO and the ceiling
+    /// came back as program 0 with ISO 0 (measured, fw 1.1.15, video bank); without 24 the same write
+    /// stores program 1 and the ISO. The official app follows the same rule: its ISO writes carry no 24.
     /// </summary>
     public static bool MustOmitIsoCeiling(ImageSettings s)
-        => s.Program == ExposureProgram.Manual && s.Iso > 0;
+        => s.Iso > 0;
 
     /// <summary>
     /// The types a page carries, in the order the official app uses (exposure first). Field 24 is left
@@ -369,6 +385,16 @@ public static class LunaImageOptions
     /// <returns>True when the page can be sent, otherwise false with a reason in <paramref name="problem"/>.</returns>
     public static bool Validate(ImageSettings s, out string problem)
     {
+        // Program 3/4 does not exist for this camera: the SET is answered without naming type 21 and the
+        // stored program stays as it was (measured, fw 1.1.15, video bank). The official app never writes
+        // it either - its Pro tab fixes either the ISO or the shutter. Checked first so the operator gets
+        // the measured reason and not a bare "unknown program".
+        if (s.Program == ExposureProgram.Manual || (int)s.Program == 4)
+        {
+            problem = $"Manuell (Programm {(int)s.Program}) nimmt die Kamera nicht an - ISO- oder Verschluss-Prioritaet waehlen";
+            return false;
+        }
+
         if (!Programs.Any(p => p.Value == (int)s.Program) && (int)s.Program != AutoProgramInStillBank)
         { problem = $"unbekanntes Belichtungsprogramm {(int)s.Program}"; return false; }
 
@@ -402,8 +428,31 @@ public static class LunaImageOptions
         if (!Meterings.Any(m => m.Value == s.Metering))
         { problem = $"Messmethode {s.Metering} steht nicht in der Liste"; return false; }
 
+        // Each priority program owns exactly one field: with the other one in the same message the camera
+        // answers without naming 21 and changes nothing (measured for 1+shutter, 2+ISO and 2+ISO+shutter).
+        if (s.Program == ExposureProgram.IsoPriority && s.ShutterSeconds > 0)
+        {
+            problem = "ISO-Prioritaet haelt den Verschluss automatisch - die Kamera weist ISO und Verschluss zusammen ab";
+            return false;
+        }
+
+        if (s.Program == ExposureProgram.ShutterPriority && s.Iso > 0)
+        {
+            problem = "Verschluss-Prioritaet haelt den ISO automatisch - die Kamera weist ISO und Verschluss zusammen ab";
+            return false;
+        }
+
+        if (s.Program == ExposureProgram.IsoPriority && s.Iso == 0)
+        { problem = "ISO-Prioritaet ohne ISO: die Kamera weist das Programm ab - erst einen ISO waehlen"; return false; }
+
+        if (s.Program == ExposureProgram.ShutterPriority && s.ShutterSeconds == 0)
+        { problem = "Verschluss-Prioritaet ohne Verschluss: die Kamera weist das Programm ab - erst eine Zeit waehlen"; return false; }
+
         if (IsAutoProgram(s.Program) && s.Iso > 0)
         { problem = "Auto mit festem ISO: die Kamera ignoriert das ISO - ISO-Prioritaet waehlen"; return false; }
+
+        if (IsAutoProgram(s.Program) && s.ShutterSeconds > 0)
+        { problem = "Auto mit festem Verschluss: die Kamera ignoriert das - Verschluss-Prioritaet waehlen"; return false; }
 
         problem = "";
         return true;
