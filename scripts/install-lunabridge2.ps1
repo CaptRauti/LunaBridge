@@ -11,13 +11,21 @@
 
     Dienst LunaBridge2
       --ip 192.168.42.1 --if-index 46          Socket an WLAN 4 (Realtek 8812AU)
+      --if-guid {e076d542-...}                 stabile Adapterbindung (s. u.)
       --ring LunaBridgeFrames2                 zweiter Frame-Ring
       --control-pipe lb-ctl-cam2               eigener Steuer-Pipe
       --vcam-name "LunaBridge 2"               MF-Kamera 2
       --vcam-clsid {9d4e7a22-...}              zweiter Quell-CLSID (Tabelle in dllmain.cpp)
 
-  Beide Kameras sind 192.168.42.1 - die Bindung an den ADAPTER (ifIndex) entscheidet,
-  welche Kamera gemeint ist. Ohne --if-index waere das Roulette.
+  Beide Kameras sind 192.168.42.1 - die Bindung an den ADAPTER entscheidet,
+  welche Kamera gemeint ist. Ohne Bindung waere das Roulette.
+
+  Die Bindung hat zwei Haelften: --if-guid ist stabil (Interface-GUID des Adapters),
+  --if-index ist nur der Rueckfall - Windows gibt demselben Adapter nach einem Reboot,
+  einer Treiberneuinstallation oder einem USB-Umstecken eine NEUE Nummer (gemessen
+  2026-12-02: derselbe Adapter ging von 39 auf 19). Kennt die vorhandene Installation
+  nur --if-index, leitet dieses Skript die GUID daraus ab, solange der Adapter noch
+  unter der Nummer laeuft.
 
   Ausserdem: WLAN-Profilprioritaet. Windows roamt sonst still auf ein anderes gespeichertes
   Netz, wenn das Kamera-AP (noch) nicht da ist - der Dienst verbindet dann ins Leere.
@@ -26,7 +34,12 @@
   Entfernt den zweiten Dienst wieder (Dateien bleiben).
 
 .PARAMETER IfIndex
-  Adapter-Index der zweiten Kamera (Default 46 = WLAN 4).
+  Adapter-Index der zweiten Kamera (Default 46 = WLAN 4). Nur der RUECKFALL der Bindung -
+  die stabile Haelfte ist -IfGuid.
+
+.PARAMETER IfGuid
+  Interface-GUID desselben Adapters (z. B. e076d542-5cb9-4781-b498-a8702205fd78). Leer gelassen:
+  das Skript uebernimmt die GUID der vorhandenen Installation bzw. leitet sie aus -IfIndex ab.
 
 .PARAMETER WlanSsid
   SSID des Kamera-WLANs (z. B. "Luna Ultra XXXXXX.OSC"). Der Dienst versucht sie beim Start zu
@@ -43,6 +56,7 @@
 param(
     [switch]$Uninstall,
     [int]$IfIndex = 46,
+    [string]$IfGuid = '',
     [string]$AdapterLabel = 'WLAN 4',
     [string]$WlanSsid = '',
     [string]$RepoRoot = ''
@@ -187,6 +201,31 @@ function Resolve-WlanSsid {
     return ''
 }
 
+function Get-AdapterGuidForIndex([int]$index) {
+    # Interface-GUID zu einer ifIndex (Get-NetAdapter); '' wenn das Modul oder der Adapter fehlt.
+    if ($index -le 0) { return '' }
+    try {
+        $adapter = Get-NetAdapter -ErrorAction Stop | Where-Object { $_.ifIndex -eq $index } | Select-Object -First 1
+        if ($adapter) { return ([string]$adapter.InterfaceGuid).Trim('{', '}') }
+    } catch { }
+    return ''
+}
+
+function Resolve-IfGuid {
+    # Stabile Haelfte der Adapterbindung (siehe Kopfkommentar): -IfGuid schlaegt alles, sonst wird die
+    # GUID der vorhandenen Installation uebernommen, sonst aus -IfIndex abgeleitet.
+    if ($IfGuid) { return ([string]$IfGuid).Trim('{', '}') }
+    $oldBin = (Get-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Services\$ServiceName" -Name ImagePath -ErrorAction SilentlyContinue).ImagePath
+    if ($oldBin -match '--if-guid\s+"?\{?([0-9a-fA-F-]{36})\}?"?') {
+        Write-Log ("Adapterbindung uebernommen: --if-guid {$($Matches[1])} (aus der vorhandenen Installation)")
+        return $Matches[1]
+    }
+    $derived = Get-AdapterGuidForIndex $IfIndex
+    if ($derived) { Write-Log "Adapterbindung umgestellt: ifIndex $IfIndex -> --if-guid {$derived} (stabil ueber Reboots)" }
+    else { Write-Log "Adapterbindung bleibt bei --if-index $IfIndex - kein Adapter unter dieser Nummer, --if-guid nicht ableitbar" 'WARN' }
+    return $derived
+}
+
 Assert-Admin
 Write-Log ('=== install-lunabridge2.ps1 gestartet (ifIndex {0}, Repo {1}) ===' -f $IfIndex, $RepoRoot)
 
@@ -217,8 +256,11 @@ Remove-Service2
 
 $WlanSsid = Resolve-WlanSsid
 $wlanArg = if ($WlanSsid) { ' --wlan-ssid "{0}"' -f $WlanSsid } else { '' }
-$binPath = '"{0}" --service --ip 192.168.42.1 --if-index {1}{2} --ffmpeg "{3}" --ring {4} --control-pipe {5} --vcam-name "{6}" --vcam-clsid {7} --vcam-lifetime session --vcam-access all --log "{8}"' `
-           -f $exe, $IfIndex, $wlanArg, $ffmpeg, $Ring, $ControlPipe, $VcamFriendly, $VcamClsid, $ServiceLog
+# --if-guid neben --if-index: die GUID bindet (stabil ueber Reboots), der Index bleibt als Rueckfall.
+$IfGuidResolved = Resolve-IfGuid
+$guidArg = if ($IfGuidResolved) { ' --if-guid "{0}"' -f $IfGuidResolved } else { '' }
+$binPath = '"{0}" --service --ip 192.168.42.1 --if-index {1}{2}{3} --ffmpeg "{4}" --ring {5} --control-pipe {6} --vcam-name "{7}" --vcam-clsid {8} --vcam-lifetime session --vcam-access all --log "{9}"' `
+           -f $exe, $IfIndex, $guidArg, $wlanArg, $ffmpeg, $Ring, $ControlPipe, $VcamFriendly, $VcamClsid, $ServiceLog
 
 # sc.exe kann diesen binPath nicht anlegen: er enthaelt den Anzeigenamen der zweiten MF-Kamera
 # in Anfuehrungszeichen (`--vcam-name "LunaBridge 2"`), und die von PowerShell erzeugte Quotierung

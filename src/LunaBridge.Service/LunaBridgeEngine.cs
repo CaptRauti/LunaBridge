@@ -30,6 +30,7 @@ internal static class LunaBridgeEngine
         int stepMs = 400;
         int keepAliveMs = 10000;
         int? ifIndex = null;          // Socket an diesen Adapter binden (Multi-Kamera)
+        string? ifGuid = null;        // Adapter per Interface-GUID binden (stabil, schlaegt --if-index)
         string? localAddress = null;  // Quelladresse binden (Alternative zu --if-index)
         bool vcamOn = true;
         string vcamName = VirtualCameraHost.DefaultFriendlyName;
@@ -64,6 +65,7 @@ internal static class LunaBridgeEngine
                 case "--step-ms": stepMs = int.Parse(args[++i]); break;
                 case "--keepalive-ms": keepAliveMs = int.Parse(args[++i]); break;
                 case "--if-index": ifIndex = int.Parse(args[++i]); break;
+                case "--if-guid": ifGuid = args[++i]; break;
                 case "--local-ip": localAddress = args[++i]; break;
                 case "--wlan-ssid": wlanSsid = args[++i]; break;
                 case "--wlan-profile": wlanProfile = args[++i]; break;
@@ -89,13 +91,21 @@ internal static class LunaBridgeEngine
 
         Console.WriteLine($"lunabridge-service — {ip}:6666 -> {width}x{height} -> ring '{ringName}'");
 
+        // Adapterbindung aufloesen. Die ifIndex ist NICHT stabil: Windows gibt demselben Adapter nach
+        // einem Reboot, einer Treiberneuinstallation oder einem USB-Umstecken eine neue Nummer
+        // (gemessen 2026-12-02: derselbe TP-Link-Adapter ging von 39 auf 19), und beide Dienste
+        // melden danach "kein Adapter mit ifIndex n" bei frames=0, obwohl der Adapter da ist.
+        // --if-guid ist die stabile Identitaet; --if-index bleibt der Rueckfall fuer Installationen
+        // ohne GUID und fuer den Moment, in dem der Adapter (noch) fehlt.
+        int? pinIndex = ResolvePinIndex(ifGuid, ifIndex, announce: true);
+
         // Erst das Netz, dann der Ring: haengt die Kamera an einem WLAN-Adapter, den Windows
         // gespeichert hat, aber gerade nicht verbunden haelt, wuerde jeder TCP-Versuch ins Leere
         // laufen. Der erste Join passiert hier beim Start; scheitert er, steht der Grund im Log,
         // und WlanAutoRetry versucht es im Betrieb weiter (siehe unten), solange kein Bild ankommt.
         if (wlanConnect)
         {
-            var first = await JoinCameraWlanAsync(ifIndex, wlanSsid, wlanProfile,
+            var first = await JoinCameraWlanAsync(pinIndex, wlanSsid, wlanProfile,
                                                   TimeSpan.FromMilliseconds(Math.Max(1000, wlanTimeoutMs)),
                                                   verbose: true, cts.Token);
             if (first.Full.Length > 0) Console.WriteLine($"[wlan ] {first.Full}");
@@ -139,7 +149,7 @@ internal static class LunaBridgeEngine
         await using var link = new CameraLink(new CameraLinkOptions
         {
             Host = ip,
-            NetworkInterfaceIndex = ifIndex,
+            NetworkInterfaceIndex = pinIndex,
             LocalAddress = localAddress,
             StartSequence = startCodes,
             StartStepDelayMs = stepMs,
@@ -317,8 +327,8 @@ internal static class LunaBridgeEngine
                 // Which session is this? Two services answer the same question and differ only by their
                 // adapter (both cameras are 192.168.42.1), so the client needs these facts to label the
                 // selected camera with the network it is really on instead of its own settings.
-                NetworkInterfaceIndex: ifIndex,
-                AdapterName: ifIndex is { } idx ? NetworkAdapterService.NameOfIndex(idx) : null,
+                NetworkInterfaceIndex: pinIndex,
+                AdapterName: pinIndex is { } idx ? NetworkAdapterService.NameOfIndex(idx) : null,
                 Host: ip,
                 PipeName: controlPipe,
                 VcamName: vcamOn ? vcamName : null,
@@ -345,7 +355,9 @@ internal static class LunaBridgeEngine
 
         var wlanRetryTask = Task.Run(() => WlanAutoRetry.RunAsync(
             TimeSpan.FromSeconds(Math.Max(0, wlanRetrySec)),
-            ct => JoinCameraWlanAsync(ifIndex, wlanSsid, wlanProfile,
+            // Jede Wiederholung loest die GUID neu auf: wird der Adapter erst nach dem Dienststart
+            // angesteckt (Kamera 2 haengt an einem USB-Stick), findet sie ihn dann von selbst.
+            ct => JoinCameraWlanAsync(ResolvePinIndex(ifGuid, ifIndex, announce: false), wlanSsid, wlanProfile,
                                       TimeSpan.FromMilliseconds(Math.Max(1000, wlanTimeoutMs)),
                                       verbose: false, ct),
             () => link.IsConnected,
@@ -400,6 +412,32 @@ internal static class LunaBridgeEngine
         vcam?.Dispose();
         Console.WriteLine($"stopped — {ring.PublishedSeq} frames written to '{ringName}'");
         return 0;
+    }
+
+    /// <summary>
+    /// Adapterbindung aufloesen: <c>--if-guid</c> gewinnt (stabil ueber Reboots), <c>--if-index</c>
+    /// ist der Rueckfall. Fehlt der Adapter zur GUID, wird der alte Index benutzt und der Grund
+    /// geloggt — nie stillschweigend gar nicht binden, denn dann raet Windows den Adapter (Internet
+    /// weg oder die falsche Kamera). <paramref name="announce"/> steuert die Logzeile: beim Start
+    /// einmal, in der WLAN-Wiederholung nicht jede Minute.
+    /// </summary>
+    private static int? ResolvePinIndex(string? ifGuid, int? ifIndex, bool announce)
+    {
+        if (string.IsNullOrWhiteSpace(ifGuid)) return ifIndex;
+        int resolved = NetworkAdapterService.IndexOfId(ifGuid);
+        if (resolved > 0)
+        {
+            if (announce)
+                Console.WriteLine(ifIndex is int old and > 0 && old != resolved
+                    ? $"[net ] Adapterbindung: --if-guid {ifGuid} -> ifIndex {resolved} (binPath nannte {old})"
+                    : $"[net ] Adapterbindung: --if-guid {ifGuid} -> ifIndex {resolved}");
+            return resolved;
+        }
+        if (announce)
+            Console.WriteLine(ifIndex is int fallback and > 0
+                ? $"[net ] WARNUNG: kein Adapter mit GUID {ifGuid} - Rueckfall auf --if-index {fallback}"
+                : $"[net ] WARNUNG: kein Adapter mit GUID {ifGuid} und kein --if-index - Socket bleibt ungebunden");
+        return ifIndex;
     }
 
     /// <summary>

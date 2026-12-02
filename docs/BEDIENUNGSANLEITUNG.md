@@ -45,10 +45,17 @@ Beteiligt sind zwei Programme:
 | .NET | **nicht nötig** — die Anwendungen bringen ihre Laufzeit mit |
 
 > **Wichtig: ein WLAN-Adapter pro Kamera.** LunaBridge bindet sich an **einen** Adapter
-> (`--if-index`) und hält dessen Verbindung zum Kamera-AP dauerhaft. Nimm dafür einen
-> **zweiten** Adapter (USB-WLAN-Stick) und überlasse ihn der Kamera allein. Koppelst du die
-> Kamera über den einzigen WLAN-Adapter des PCs, verliert dieser Adapter sein Internet —
-> Windows kann nicht gleichzeitig im Haus-/Firmennetz und im Kameranetz sein.
+> (`--if-guid`, mit `--if-index` als Rückfall) und hält dessen Verbindung zum Kamera-AP dauerhaft.
+> Nimm dafür einen **zweiten** Adapter (USB-WLAN-Stick) und überlasse ihn der Kamera allein.
+> Koppelst du die Kamera über den einzigen WLAN-Adapter des PCs, verliert dieser Adapter sein
+> Internet — Windows kann nicht gleichzeitig im Haus-/Firmennetz und im Kameranetz sein.
+>
+> **Die Bindung ist an die Interface-GUID des Adapters gekoppelt, nicht an seine Nummer.** Die
+> Nummer (`--if-index`) vergibt Windows bei jedem Start neu — nach einem Reboot, einer
+> Treiberneuinstallation oder einem Umstecken des USB-Sticks kann derselbe Adapter plötzlich eine
+> andere haben, und der Dienst findet ihn dann nicht mehr („kein Adapter mit ifIndex …“, Bild
+> bleibt schwarz). Die GUID bleibt gleich. Der Installer schreibt deshalb beides in den Dienst;
+> eine ältere Installation, die nur `--if-index` kennt, stellt er beim nächsten Lauf selbst um.
 
 ---
 
@@ -296,7 +303,7 @@ Der Dienst ist eine reguläre Windows-Anwendung und kann auch direkt gestartet w
 
 ```powershell
 & "C:\ProgramData\LunaBridge\app\lunabridge-service.exe" `
-    --service --ip 192.168.42.1 --if-index 39 `
+    --service --ip 192.168.42.1 --if-guid "e076d542-5cb9-4781-b498-a8702205fd78" --if-index 19 `
     --wlan-ssid "Luna Ultra 9SVKRS.OSC" `
     --ffmpeg "C:\ProgramData\LunaBridge\bin\ffmpeg.exe" `
     --vcam-name "LunaBridge (Windows virtuelle Kamera)" `
@@ -309,7 +316,8 @@ Die wichtigsten Schalter:
 | Schalter | Bedeutung |
 |---|---|
 | `--ip` | Kamera-Adresse, Standard `192.168.42.1` |
-| `--if-index` | **WLAN-Adapter für diese Kamera** — ohne ihn ist bei zwei Kameras nicht klar, welche gemeint ist |
+| `--if-index` | **WLAN-Adapter für diese Kamera** — ohne ihn ist bei zwei Kameras nicht klar, welche gemeint ist. Nur der Rückfall: die Nummer kann sich nach einem Reboot ändern |
+| `--if-guid` | **stabile Adapterbindung** — Interface-GUID desselben Adapters (`Get-NetAdapter \| fl InterfaceGuid`). Gewinnt gegen `--if-index`; fehlt der Adapter, greift der Index |
 | `--wlan-ssid` / `--wlan-profile` | Kamera-Netz(-profil) beim Start verbinden |
 | `--wlan-timeout-ms` (Standard 20000) / `--no-wlan` | Wartezeit des Joins / Automatik aus |
 | `--wlan-retry-sec` (Standard 60) / `--no-wlan-retry` | Join im Betrieb wiederholen / Wiederholung aus |
@@ -371,7 +379,9 @@ Ohne `--service` läuft dieselbe EXE als Konsolenprozess und ist für die GUI we
   Archiv entpackt und der Installer mit UAC gestartet. Vorher wird LunaBridge beendet, danach
   startet es neu. Die Einstellungen in `C:\ProgramData\LunaBridge` bleiben erhalten.
 * **Manuell:** neues ZIP laden, entpacken, `Install.cmd` — der Installer erkennt die vorhandene
-  Installation und übernimmt Adapterbindung (`--if-index`) und WLAN-Ziel (`--wlan-ssid`).
+  Installation und übernimmt Adapterbindung (`--if-guid`, dazu `--if-index` als Rückfall) und
+  WLAN-Ziel (`--wlan-ssid`). Kennt die vorhandene Installation nur `--if-index`, leitet der
+  Installer die GUID daraus ab, solange der Adapter noch unter dieser Nummer läuft.
   Byte-gleiche Dateien werden nicht angefasst, deshalb kann über eine laufende Installation
   aktualisiert werden.
 * **Prüfsumme stimmt nicht** → es wird **nichts** installiert (Sicherung gegen defekte Downloads).

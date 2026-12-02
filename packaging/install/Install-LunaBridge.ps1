@@ -43,6 +43,14 @@
   Interface index of the WiFi adapter the camera is bound to (e.g. 39 = WLAN 3).
   Both cameras answer on the same 192.168.42.1, so each one needs its own adapter.
   0 (default) = keep the value of an existing installation, otherwise no binding.
+  The index is only a FALLBACK: it is not stable across reboots (Windows hands out
+  a new number), which is why -IfGuid is written next to it.
+
+.PARAMETER IfGuid
+  Interface GUID of the same adapter (e.g. e076d542-5cb9-4781-b498-a8702205fd78) -
+  the stable half of the binding. Without -IfGuid the value of an existing
+  installation is kept; if that one only knows --if-index, the GUID is derived from
+  it while the adapter still answers under that number.
 
 .PARAMETER Language
   auto (default) | de | en - language of all messages.
@@ -61,6 +69,7 @@ param(
     [string]$Ip         = '192.168.42.1',
     [string]$VcamName   = 'LunaBridge',
     [int]$IfIndex       = 0,
+    [string]$IfGuid     = '',
     [string]$WlanSsid   = '',
     [switch]$Uninstall,
     [switch]$Purge,
@@ -130,6 +139,12 @@ $script:Msg = @{
     'svc.oldRemoved'      = @('  alte Dienstregistrierung entfernt', '  old service registration removed')
     'svc.ifIndexKept'     = @('  Adapterbindung uebernommen: --if-index {0} (aus der vorhandenen Installation)',
                               '  kept adapter binding: --if-index {0} (from the existing installation)')
+    'svc.ifGuidKept'      = @('  Adapterbindung uebernommen: --if-guid {{{0}}} (aus der vorhandenen Installation)',
+                              '  kept adapter binding: --if-guid {{{0}}} (from the existing installation)')
+    'svc.ifGuidDerived'   = @('  Adapterbindung umgestellt: ifIndex {0} -> --if-guid {{{1}}} (stabil ueber Reboots)',
+                              '  adapter binding upgraded: ifIndex {0} -> --if-guid {{{1}}} (stable across reboots)')
+    'svc.ifGuidUnknown'   = @('  Adapterbindung bleibt bei --if-index {0}: kein Adapter unter dieser Nummer - --if-guid konnte nicht abgeleitet werden',
+                              '  adapter binding stays on --if-index {0}: no adapter under that number - could not derive --if-guid')
     'svc.wlanSsidKept'    = @('  WLAN-Ziel uebernommen: --wlan-ssid "{0}" (aus der vorhandenen Installation)',
                               '  kept Wi-Fi target: --wlan-ssid "{0}" (from the existing installation)')
     'svc.created'         = @('  Dienst angelegt: {0}', '  service created: {0}')
@@ -599,6 +614,40 @@ function Resolve-IfIndex {
     return 0
 }
 
+function Get-AdapterGuidForIndex([int]$index) {
+    # Interface-GUID zu einer ifIndex. Get-NetAdapter ist der einzige Weg von PowerShell aus; fehlt
+    # das Modul oder der Adapter, kommt '' zurueck (der Aufrufer behaelt dann --if-index).
+    if ($index -le 0) { return '' }
+    try {
+        $adapter = Get-NetAdapter -ErrorAction Stop | Where-Object { $_.ifIndex -eq $index } | Select-Object -First 1
+        if ($adapter) { return ([string]$adapter.InterfaceGuid).Trim('{', '}') }
+    } catch { }
+    return ''
+}
+
+function Resolve-IfGuid {
+    # Stabile Haelfte der Adapterbindung. Die ifIndex ist es NICHT: Windows gibt demselben Adapter
+    # nach einem Reboot, einer Treiberneuinstallation oder einem USB-Umstecken eine neue Nummer
+    # (gemessen 2026-12-02: derselbe TP-Link-Adapter ging von 39 auf 19) - der Dienst meldet danach
+    # "kein Adapter mit ifIndex n" bei frames=0, obwohl der Adapter laeuft. Die GUID ueberlebt das.
+    # Reihenfolge: -IfGuid schlaegt alles; sonst die GUID der vorhandenen Installation; kennt die nur
+    # --if-index, wird die GUID daraus abgeleitet, solange der Adapter noch unter der Nummer laeuft
+    # (so wird eine Altinstallation beim naechsten Update umgestellt, ohne dass jemand sie eintippt).
+    if ($IfGuid) { return ([string]$IfGuid).Trim('{', '}') }
+    $oldBin = (Get-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Services\$ServiceName" -Name ImagePath -ErrorAction SilentlyContinue).ImagePath
+    if ($oldBin -match '--if-guid\s+"?\{?([0-9a-fA-F-]{36})\}?"?') {
+        Write-Log (Tr 'svc.ifGuidKept' @($Matches[1]))
+        return $Matches[1]
+    }
+    $index = if ($IfIndex -gt 0) { $IfIndex }
+             elseif ($oldBin -match '--if-index\s+(\d+)') { [int]$Matches[1] }
+             else { 0 }
+    $derived = Get-AdapterGuidForIndex $index
+    if ($derived) { Write-Log (Tr 'svc.ifGuidDerived' @($index, $derived)) }
+    else { Write-Log (Tr 'svc.ifGuidUnknown' @($index)) 'WARN' }
+    return $derived
+}
+
 function Resolve-WlanSsid {
     # WLAN-Ziel des Dienstes. Ohne -WlanSsid uebernimmt ein Update das Ziel der vorhandenen
     # Installation; fehlt es ganz, leitet der Dienst es beim Start aus den gespeicherten
@@ -619,6 +668,7 @@ function Register-Service {
     if (-not (Test-Path $exe)) { throw (Tr 'svc.exeMissing' @($exe)) }
 
     $IfIndex = Resolve-IfIndex
+    $IfGuid  = Resolve-IfGuid
     $WlanTarget = Resolve-WlanSsid
 
     $existing = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
@@ -636,9 +686,12 @@ function Register-Service {
     # sind. Ohne --wlan-ssid leitet er es beim Start aus den Windows-Profilen ab.
     $ffmpeg = Join-Path $BinDir 'ffmpeg.exe'
     $ifArg = if ($IfIndex -gt 0) { ' --if-index {0}' -f $IfIndex } else { '' }
+    # --if-guid direkt neben --if-index: die GUID bindet (stabil), der Index bleibt als Rueckfall,
+    # falls der Adapter einmal nicht da ist - und damit ein Update die Bindung nie verliert.
+    $guidArg = if ($IfGuid) { ' --if-guid "{0}"' -f $IfGuid } else { '' }
     $wlanArg = if ($WlanTarget) { ' --wlan-ssid "{0}"' -f $WlanTarget } else { '' }
     $binPath = '"{0}" --service --ip {1}{2} --ffmpeg "{3}" --vcam-name {4} --vcam-lifetime session --vcam-access all' `
-               -f $exe, $Ip, ($ifArg + $wlanArg), $ffmpeg, $VcamName
+               -f $exe, $Ip, ($ifArg + $guidArg + $wlanArg), $ffmpeg, $VcamName
 
     # sc.exe legt einen binPath mit eigenen Anfuehrungszeichen nicht an: die von PowerShell erzeugte
     # Quotierung laesst sc.exe mit Exit 1639 abbrechen (gemessen 2026-12-01, sobald --wlan-ssid ein
@@ -862,10 +915,12 @@ if ($DryRun) {
     Write-Log (Tr 'dry.target' @($InstallDir))
     $ifIdx = Resolve-IfIndex
     $ifArg = if ($ifIdx -gt 0) { ' --if-index {0}' -f $ifIdx } else { '' }
+    $ifG   = Resolve-IfGuid
+    $guidArg = if ($ifG) { ' --if-guid "{0}"' -f $ifG } else { '' }
     $wlanDry = Resolve-WlanSsid
     $wlanArg = if ($wlanDry) { ' --wlan-ssid "{0}"' -f $wlanDry } else { '' }
     Write-Log (Tr 'dry.service' @($ServiceName, (Join-Path $AppDir 'lunabridge-service.exe'), $Ip,
-        (Join-Path $BinDir 'ffmpeg.exe'), $VcamName, ($ifArg + $wlanArg)))
+        (Join-Path $BinDir 'ffmpeg.exe'), $VcamName, ($ifArg + $guidArg + $wlanArg)))
     Write-Log (Tr 'dry.reg' @($FilterClsid, $MediaSourceClsid))
     Write-Log (Tr 'dry.problems' @($script:Problems))
     if ($script:Problems -gt 0) { exit 1 }

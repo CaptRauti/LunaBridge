@@ -44,11 +44,18 @@ Two programs are involved:
 | Wi-Fi | **two** Wi-Fi adapters — see the note below |
 | .NET | **not required** — the applications ship their runtime |
 
-> **Important: one Wi-Fi adapter per camera.** LunaBridge binds to **one** adapter (`--if-index`)
-> and keeps its connection to the camera AP permanently. Use a **second** adapter (USB Wi-Fi stick)
-> and leave it to the camera alone. If you pair the camera over the PC's only Wi-Fi adapter, that
-> adapter loses its internet — Windows cannot be in the home/office network and the camera network
-> at the same time.
+> **Important: one Wi-Fi adapter per camera.** LunaBridge binds to **one** adapter (`--if-guid`,
+> with `--if-index` as the fallback) and keeps its connection to the camera AP permanently. Use a
+> **second** adapter (USB Wi-Fi stick) and leave it to the camera alone. If you pair the camera over
+> the PC's only Wi-Fi adapter, that adapter loses its internet — Windows cannot be in the
+> home/office network and the camera network at the same time.
+>
+> **The binding follows the adapter's interface GUID, not its number.** Windows assigns the number
+> (`--if-index`) afresh on every start — after a reboot, a driver reinstall or re-plugging the USB
+> stick the same adapter may suddenly carry a different one, and the service no longer finds it
+> ("kein Adapter mit ifIndex …", the picture stays black). The GUID does not change. The installer
+> therefore writes both into the service; an older installation that only knows `--if-index` is
+> upgraded by itself on the next run.
 
 ---
 
@@ -289,7 +296,7 @@ The service is a regular Windows application and can be started directly:
 
 ```powershell
 & "C:\ProgramData\LunaBridge\app\lunabridge-service.exe" `
-    --service --ip 192.168.42.1 --if-index 39 `
+    --service --ip 192.168.42.1 --if-guid "e076d542-5cb9-4781-b498-a8702205fd78" --if-index 19 `
     --wlan-ssid "Luna Ultra 9SVKRS.OSC" `
     --ffmpeg "C:\ProgramData\LunaBridge\bin\ffmpeg.exe" `
     --vcam-name "LunaBridge (Windows virtuelle Kamera)" `
@@ -302,7 +309,8 @@ The main switches:
 | Switch | Meaning |
 |---|---|
 | `--ip` | camera address, default `192.168.42.1` |
-| `--if-index` | **Wi-Fi adapter for this camera** — without it, two cameras cannot be told apart |
+| `--if-index` | **Wi-Fi adapter for this camera** — without it, two cameras cannot be told apart. Fallback only: the number may change after a reboot |
+| `--if-guid` | **stable adapter binding** — interface GUID of the same adapter (`Get-NetAdapter \| fl InterfaceGuid`). Wins over `--if-index`; if the adapter is missing, the index applies |
 | `--wlan-ssid` / `--wlan-profile` | join the camera network (profile) at startup |
 | `--wlan-timeout-ms` (default 20000) / `--no-wlan` | join wait time / turn the automation off |
 | `--wlan-retry-sec` (default 60) / `--no-wlan-retry` | repeat the join while running / no repetition |
@@ -364,7 +372,9 @@ Without `--service` the same EXE runs as a console process and stays controllabl
   installer started with UAC. LunaBridge is stopped beforehand and restarted afterwards. Settings in
   `C:\ProgramData\LunaBridge` are kept.
 * **Manual:** download the new ZIP, unpack, run `Install.cmd` — the installer recognises the existing
-  installation and keeps adapter binding (`--if-index`) and Wi-Fi target (`--wlan-ssid`).
+  installation and keeps adapter binding (`--if-guid`, plus `--if-index` as the fallback) and Wi-Fi
+  target (`--wlan-ssid`). If the existing installation only knows `--if-index`, the installer
+  derives the GUID from it while the adapter still answers under that number.
   Byte-identical files are not touched, which is why updating over a running installation works.
 * **Checksum mismatch** → **nothing** is installed (protection against broken downloads). Download the
   ZIP from the release page again.

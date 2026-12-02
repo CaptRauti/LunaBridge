@@ -77,6 +77,49 @@ public static class NetworkAdapterService
     }
 
     /// <summary>
+    /// ifIndex of the adapter with this interface GUID, or 0 when this PC has no such adapter.
+    /// <see cref="NetworkInterface.Id"/> (e.g. <c>{e076d542-…}</c>) is the <em>stable</em> identity of
+    /// a network adapter; the ifIndex is not — Windows hands out a new number after a reboot, a
+    /// driver reinstall or a USB re-plug, and every service then logs "kein Adapter mit ifIndex n"
+    /// while the adapter sits right there. Services therefore bind with <c>--if-guid</c> and keep
+    /// <c>--if-index</c> only as the fallback. Comparison ignores case and surrounding braces, so a
+    /// binPath may carry either spelling.
+    /// </summary>
+    public static int IndexOfId(string? id)
+    {
+        var want = NormalizeId(id);
+        if (want.Length == 0) return 0;
+        foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
+        {
+            if (ni.NetworkInterfaceType is NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel)
+                continue;
+            if (string.Equals(NormalizeId(ni.Id), want, StringComparison.OrdinalIgnoreCase))
+                return IndexOf(ni);
+        }
+        return 0;
+    }
+
+    /// <summary>
+    /// Interface GUID of the adapter that currently has this ifIndex (no braces), or null. The
+    /// installer uses the pair to migrate an installation that only recorded <c>--if-index</c>:
+    /// while the number still resolves it is turned into the stable GUID.
+    /// </summary>
+    public static string? IdOfIndex(int index)
+    {
+        if (index <= 0) return null;
+        foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
+        {
+            if (ni.NetworkInterfaceType is NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel)
+                continue;
+            if (IndexOf(ni) == index) return NormalizeId(ni.Id);
+        }
+        return null;
+    }
+
+    private static string NormalizeId(string? id)
+        => (id ?? string.Empty).Trim().Trim('{', '}');
+
+    /// <summary>
     /// "WLAN 4 (ifIndex 46)" — what the UI shows for a session. A removed adapter still shows up as a
     /// bare index: the fact "the service sits on 46" must not silently disappear.
     /// </summary>
