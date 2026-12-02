@@ -55,6 +55,18 @@
     <sys:String x:Key="Btn_Center">Center (0°/0°/0°)</sys:String>
     <sys:String x:Key="Tip_Center">Moves the head to the centre position.</sys:String>
     <sys:String x:Key="Btn_WakeHead">Wake head</sys:String>
+    <sys:String x:Key="Lb_Zoom">Zoom</sys:String>
+    <sys:String x:Key="Lb_Lens">Lens:</sys:String>
+    <sys:String x:Key="Rb_LensWide">Wide</sys:String>
+    <sys:String x:Key="Rb_LensTele">Tele lens</sys:String>
+    <sys:String x:Key="Tip_Lens">Which lens is fitted. The tele lens shifts the whole zoom window: 4.5× to 22.5× instead of 1× to 15×. The slider's range and anchor points follow this choice.</sys:String>
+    <sys:String x:Key="Tip_Zoom">Zoom 1× to 15× on the wide lens (4.5× to 22.5× with the tele lens). The camera has fixed step points (wide 1× / 2× / 3× / 6× / 12× / 15×, tele 4.5× / 9× / 13.5× / 18× / 22.5×); they are marked as ticks on the slider and pull the value onto them magnetically when you let go close enough — in between the range stays continuous. Commands outside the window are ignored by the camera, not clamped — which is why the slider ends there. After a mode change the camera resets the zoom to 1× by itself.</sys:String>
+    <sys:String x:Key="Btn_ZoomReset">Zoom 1×</sys:String>
+    <sys:String x:Key="Btn_ZoomResetFmt">Zoom {0}×</sys:String>
+    <sys:String x:Key="Tip_ZoomReset">Set the zoom to the start of the window — 1× on the wide lens, 4.5× with the tele lens. 1× is the value the camera itself falls back to on a mode change.</sys:String>
+    <sys:String x:Key="Txt_ZoomNote">Zoom: the same command the app's zoom bar uses (cmd 9, field 53 as a 64-bit float). The lens ramps instead of jumping, so after setting the value is read back until two readings agree and only then shown; the acknowledgement alone only says the command arrived.</sys:String>
+    <sys:String x:Key="Val_ZoomRead">Camera reports: {0}</sys:String>
+    <sys:String x:Key="Val_ZoomUnknown">Camera reports: not read yet — drag the slider and let go.</sys:String>
     <sys:String x:Key="Tip_WakeHead">Wakes a sleeping head. A sleeping head ignores position commands.</sys:String>
     <sys:String x:Key="Txt_AngleNote">Note: a sleeping head reports imaginary values. “Wake head” first, then “Read angles” — the value read back is the proof, not the command's acknowledgement.</sys:String>
 
@@ -145,6 +157,7 @@
     <sys:String x:Key="Act_ReadAngles">Read angles</sys:String>
     <sys:String x:Key="Act_Center">Centre (0/0/0)</sys:String>
     <sys:String x:Key="Act_SetAngle">Head to pan {0} / tilt {1}</sys:String>
+    <sys:String x:Key="Act_SetZoom">Zoom {0}×</sys:String>
 
     <!-- Settings window -->
     <sys:String x:Key="Set_Title">LunaBridge — Settings</sys:String>

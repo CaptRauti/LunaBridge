@@ -1,8 +1,8 @@
 <Window x:Class="LunaBridge.Client.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="{DynamicResource App_Title}" Height="880" Width="1060"
-        MinHeight="640" MinWidth="900"
+        Title="{DynamicResource App_Title}" Height="1000" Width="1060"
+        MinHeight="780" MinWidth="900"
         WindowStartupLocation="CenterScreen">
     <Grid Margin="14">
         <Grid.RowDefinitions>
@@ -189,15 +189,66 @@
                     <TextBlock TextWrapping="Wrap" Foreground="#666" Margin="0,0,0,4"
                                Text="{DynamicResource Txt_LimitNote}"/>
 
+                    <!-- Zoom: cmd 9 SET_PHOTOGRAPHY_OPTIONS, Feld 53 als fixed64-Double - dieselbe
+                         Stelle, die die Zoom-Leiste der offiziellen App benutzt (am Geraet gemessen,
+                         fw 1.1.15, 2026-12-02). Der Bereich endet bei 15x, weil die Kamera Werte
+                         ausserhalb 1x-15x IGNORIERT (nicht begrenzt) - der Regler darf also gar nicht
+                         weiter gehen. Der Regler steht bei Pan/Tilt bewusst in derselben Spalte, damit
+                         die drei Regler eine Kante bilden. -->
+                    <Grid Margin="0,2,0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="96"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="58"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="{DynamicResource Lb_Zoom}" VerticalAlignment="Center"/>
+                        <Slider Grid.Column="1" x:Name="ZoomSlider" Minimum="1" Maximum="15" Value="1"
+                                ToolTip="{DynamicResource Tip_Zoom}"
+                                SmallChange="0.1" LargeChange="1"
+                                IsMoveToPointEnabled="True" TickPlacement="BottomRight"
+                                ValueChanged="ZoomSlider_ValueChanged"
+                                Thumb.DragStarted="ZoomSlider_DragStarted"
+                                Thumb.DragCompleted="ZoomSlider_DragCompleted"
+                                PreviewKeyUp="ZoomSlider_KeyUp" PreviewMouseWheel="ZoomSlider_MouseWheel"
+                                PreviewMouseLeftButtonUp="ZoomSlider_MouseUp"/>
+                        <TextBlock Grid.Column="2" x:Name="ZoomValue" Text="1.0×"
+                                   HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                    </Grid>
+
+                    <!-- Objektiv. Die Telelinse verschiebt das ganze Zoom-Fenster (4,5x-22,5x statt
+                         1x-15x), deshalb haengt der Reglerbereich an dieser Wahl. Die Rastschritte
+                         selbst stehen in LunaPhotography.ZoomFor. -->
+                    <StackPanel Orientation="Horizontal" Margin="96,0,0,2">
+                        <TextBlock Text="{DynamicResource Lb_Lens}" Foreground="#777"
+                                   VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <RadioButton x:Name="LensWide" GroupName="ZoomLens" Content="{DynamicResource Rb_LensWide}"
+                                     IsChecked="True" VerticalAlignment="Center" Margin="0,0,12,0"
+                                     ToolTip="{DynamicResource Tip_Lens}" Checked="ZoomLens_Changed"/>
+                        <RadioButton x:Name="LensTele" GroupName="ZoomLens" Content="{DynamicResource Rb_LensTele}"
+                                     VerticalAlignment="Center" ToolTip="{DynamicResource Tip_Lens}"
+                                     Checked="ZoomLens_Changed"/>
+                    </StackPanel>
+
+                    <!-- Was die Kamera selbst sagt. Nicht dasselbe wie der Regler: ein Moduswechsel
+                         setzt den Zoom auf 1x zurueck, ohne dass jemand den Regler anfasst. -->
+                    <TextBlock x:Name="ZoomReport" TextWrapping="Wrap" Foreground="#777" Margin="96,0,0,4"
+                               Text="{DynamicResource Val_ZoomUnknown}"/>
+
+                    <TextBlock TextWrapping="Wrap" Foreground="#777" Margin="0,0,0,4"
+                               Text="{DynamicResource Txt_ZoomNote}"/>
+
                     <WrapPanel Margin="0,6,0,0">
                         <Button x:Name="GetAngleBtn" Content="{DynamicResource Btn_ReadAngles}" Padding="12,5" Margin="0,0,6,6"
                                 Click="GetAngle_Click"/>
                         <Button x:Name="CenterBtn" Content="{DynamicResource Btn_Center}" Padding="12,5" Margin="0,0,6,6"
                                 ToolTip="{DynamicResource Tip_Center}"
                                 Click="Center_Click"/>
-                        <Button x:Name="WakeHeadBtn" Content="{DynamicResource Btn_WakeHead}" Padding="12,5" Margin="0,0,0,6"
+                        <Button x:Name="WakeHeadBtn" Content="{DynamicResource Btn_WakeHead}" Padding="12,5" Margin="0,0,6,6"
                                 ToolTip="{DynamicResource Tip_WakeHead}"
                                 Click="WakeHead_Click"/>
+                        <Button x:Name="ZoomResetBtn" Content="{DynamicResource Btn_ZoomReset}" Padding="12,5" Margin="0,0,0,6"
+                                ToolTip="{DynamicResource Tip_ZoomReset}"
+                                Click="ZoomReset_Click"/>
                     </WrapPanel>
 
                     <TextBlock Foreground="#777" TextWrapping="Wrap" Margin="0,4,0,0"

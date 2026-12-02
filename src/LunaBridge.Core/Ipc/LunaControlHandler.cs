@@ -1,4 +1,5 @@
 using LunaBridge.Core.Link;
+using LunaBridge.Core.Protocol;
 
 namespace LunaBridge.Core.Ipc;
 
@@ -16,6 +17,17 @@ public sealed class LunaControlHandler
     private readonly CameraLink _link;
     private readonly Func<LunaStatus> _status;
     private readonly Action<string>? _log;
+
+    /// <summary>
+    /// The lens the last <c>set-zoom</c> came from - wide until one arrives. The status reports the
+    /// camera's own zoom in <i>display</i> units and only this handler knows which lens the operator
+    /// fitted, so <c>LunaBridgeEngine</c> asks here. volatile because the control pipe answers on its
+    /// own thread while a slider drag sets this from another.
+    /// </summary>
+    private volatile string _lensId = LunaPhotography.WideZoom.Id;
+
+    /// <inheritdoc cref="_lensId"/>
+    public string LensId => _lensId;
 
     public LunaControlHandler(CameraLink link, Func<LunaStatus> status, Action<string>? log = null)
     {
@@ -41,6 +53,7 @@ public sealed class LunaControlHandler
 
         LunaControlCommands.SetAngle => SetAngleAsync(request),
         LunaControlCommands.GetAngle => GetAngleAsync(),
+        LunaControlCommands.SetZoom => SetZoomAsync(request),
         LunaControlCommands.Inject => InjectAsync(request),
 
         LunaControlCommands.BackCenter => Ack(_link.GimbalBackCenterAsync(), "Kopf zentriert"),
@@ -82,6 +95,50 @@ public sealed class LunaControlHandler
         return angle is { } a
             ? new LunaResponse(true, Roll: a.Roll, Pitch: a.Pitch, Yaw: a.Yaw, Detail: a.ToString())
             : new LunaResponse(false, "keine Winkelantwort der Kamera");
+    }
+
+    /// <summary>
+    /// Zoom is the one control where the camera's own limit is a hard wall instead of a clamp: values
+    /// outside 1x..15x are <b>ignored</b> (measured on the device), so an out-of-range request is
+    /// refused here with the range in the message rather than sent and silently dropped.
+    /// <para>
+    /// The request carries <i>display</i> units (what the operator sees on the slider), the wire carries
+    /// the camera's own scale: with the 1.5x tele lens 22.5x on the slider is camera 15.0x. Everything
+    /// sent is divided by the lens' magnification and everything read back is multiplied by it, so the
+    /// whole window the operator can reach is also one the camera accepts.
+    /// </para>
+    /// </summary>
+    private async Task<LunaResponse> SetZoomAsync(LunaRequest request)
+    {
+        if (request.Zoom is not { } zoom)
+            return new LunaResponse(false, "set-zoom braucht zoom");
+        var lens = LunaPhotography.ZoomFor(request.Lens);
+        if (!LunaPhotography.IsZoomInRange(zoom, lens.Id))
+            return new LunaResponse(false,
+                $"Zoom {zoom:0.##}x liegt ausserhalb {lens.Min:0.#}-{lens.Max:0.#}x " +
+                $"(Bereich des {lens.Id}-Objektivs; mit der Telelinse verschiebt sich das ganze Fenster)");
+        if (!_link.IsConnected)
+            return new LunaResponse(false, "nicht mit der Kamera verbunden");
+
+        _lensId = lens.Id;
+
+        // Display units -> camera units. Without this the top of the tele window went out as 18.0x /
+        // 22.5x, the camera ignored it (it only accepts up to 15.0x) and stayed where it was while the
+        // SET was still answered Ok - the slider looked dead above camera 15.0x.
+        double cameraZoom = LunaPhotography.ToCameraZoom(zoom, lens.Id);
+
+        // While the slider is being dragged only the SET is sent: the read-back costs ~0.4 s and the
+        // operator feels that as lag. The value on release is verified completely.
+        bool live = request.Live == true;
+        bool ok = await _link.SetZoomAsync(cameraZoom, readBack: !live);
+        if (!ok)
+            return new LunaResponse(false, $"Kamera hat Zoom {zoom:0.##}x nicht angenommen (Typ 53 fehlt in der Antwort)");
+
+        double read = LunaPhotography.ToDisplayZoom(_link.LastZoom, lens.Id);
+        string detail = live || double.IsNaN(read)
+            ? $"Zoom {zoom:0.##}x gesetzt"
+            : $"Zoom {zoom:0.##}x gesetzt, Kamera meldet {read:0.##}x";
+        return new LunaResponse(true, Zoom: zoom, Detail: detail);
     }
 
     private async Task<LunaResponse> InjectAsync(LunaRequest request)
@@ -131,6 +188,8 @@ public sealed class LunaControlHandler
     {
         LunaControlCommands.SetAngle =>
             $"set-angle roll={request.Roll} pitch={request.Pitch} yaw={request.Yaw}",
+        LunaControlCommands.SetZoom =>
+            $"set-zoom zoom={request.Zoom:0.##}{(request.Live == true ? " (live, ohne Ruecklesen)" : "")}",
         LunaControlCommands.Inject =>
             $"inject cmd={request.Code} body={request.Body ?? "(leer)"}",
         _ => request.Command,

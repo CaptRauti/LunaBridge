@@ -169,6 +169,8 @@ values, the angle row above shows the **actual** position.
 |---|---|
 | **Pan** | −180° … +180°. 0° is forward, ±180° backward. Between about −58° and −120° there is a **blocked sector** (end stop); values beyond it (up to −180°, rear left) are reachable by clicking directly. |
 | **Tilt** | −60° … +90°. Below −60° the head runs into its end stop, so the slider ends there. |
+| **Zoom** | 1× … 15× (measured on the device). The camera has fixed step points (1× / 2× / 3× / 6× / 12× / 15×); in between the range is **continuous**. The same command as the app's zoom bar (cmd 9). The lens ramps instead of jumping — the line below shows the value **read back from the camera**, read until it settles. Values outside 1–15× are **ignored** by the camera, not clamped. |
+| **Zoom 1×** | back to wide — the value the camera itself falls back to on a mode change. |
 | **Read angles** | reads the current position back from the camera. |
 | **Center (0°/0°/0°)** | moves to the centre position. |
 | **Wake head** | wakes a sleeping head. A sleeping head **ignores position commands** and reports nonsense — wake first, then read. |

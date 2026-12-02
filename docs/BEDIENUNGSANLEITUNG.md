@@ -172,6 +172,8 @@ die Winkel-Zeile oben zeigt die **tatsächliche** Stellung.
 |---|---|
 | **Schwenk** | −180° … +180°. 0° ist nach vorne, ±180° nach hinten. Zwischen ca. −58° und −120° liegt ein **Sperrsektor** (Anschlag); Werte dahinter (bis −180°, linke Rückseite) sind per Klick direkt erreichbar. |
 | **Neigung** | −60° … +90°. Unter −60° läuft der Kopf gegen den Anschlag, deshalb endet der Regler dort. |
+| **Zoom** | 1× … 15× (am Gerät gemessen). Die Kamera hat feste Sprungpunkte (1× / 2× / 3× / 6× / 12× / 15×), dazwischen ist der Bereich **stufenlos**. Derselbe Befehl wie die Zoom-Leiste der App (cmd 9). Das Objektiv fährt weich an (Rampe) — die Zeile darunter zeigt den **von der Kamera zurückgelesenen** Wert, gelesen bis er steht. Werte außerhalb 1–15× werden von der Kamera **ignoriert**, nicht begrenzt. |
+| **Zoom 1×** | zurück auf Weitwinkel — der Wert, auf den die Kamera bei einem Moduswechsel selbst fällt. |
 | **Winkel lesen** | liest die aktuelle Stellung von der Kamera zurück. |
 | **Mitte (0°/0°/0°)** | Mittelstellung anfahren. |
 | **Kopf wecken** | weckt einen schlafenden Kopf. Ein schlafender Kopf **ignoriert Positionsbefehle** und meldet Fantasiewerte — erst wecken, dann lesen. |

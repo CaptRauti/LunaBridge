@@ -87,6 +87,12 @@ public sealed class LunaControlClient : IAsyncDisposable
 
     public Task<LunaResponse?> GetAngleAsync(CancellationToken ct = default) => SendAsync(new LunaRequest(LunaControlCommands.GetAngle), ct);
 
+    /// <summary>Set the zoom. <paramref name="live"/> = true skips the service-side read-back while a
+    /// slider is being dragged; the release call (live: false) verifies. <paramref name="lens"/> selects
+    /// the window the range is checked against ("tele" for the screw-on tele lens, otherwise wide).</summary>
+    public Task<LunaResponse?> SetZoomAsync(double zoom, bool live = false, string? lens = null, CancellationToken ct = default)
+        => SendAsync(new LunaRequest(LunaControlCommands.SetZoom, Zoom: zoom, Live: live, Lens: lens), ct);
+
     public Task<LunaResponse?> BackCenterAsync(CancellationToken ct = default) => SendAsync(new LunaRequest(LunaControlCommands.BackCenter), ct);
 
     public Task<LunaResponse?> WakeHeadAsync(CancellationToken ct = default) => SendAsync(new LunaRequest(LunaControlCommands.WakeHead), ct);

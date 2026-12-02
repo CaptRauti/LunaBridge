@@ -311,7 +311,10 @@ internal static class LunaBridgeEngine
         Task? controlTask = null;
         if (controlOn)
         {
-            var handler = new LunaControlHandler(link, () => new LunaStatus(
+            // Forward reference: the status lambda below needs the handler's lens, and the handler needs
+            // the lambda. The lambda only runs once a request arrives, long after this assignment.
+            LunaControlHandler? handler = null;
+            handler = new LunaControlHandler(link, () => new LunaStatus(
                 Connected: link.IsConnected,
                 // geometry from the RING, not from the camera: the ring exists from startup, so the UI has
                 // real numbers before the camera reports anything (link.StreamWidth is 0 until then)
@@ -332,6 +335,13 @@ internal static class LunaBridgeEngine
                 Host: ip,
                 PipeName: controlPipe,
                 VcamName: vcamOn ? vcamName : null,
+                // The camera's own zoom report ("6x"), or null while unknown. Only the camera can say
+                // where the lens really is: a mode change resets it to 1x without anyone asking. Reported
+                // in DISPLAY units, i.e. multiplied by the fitted lens (only the handler knows which one;
+                // it is set on every set-zoom) - with the 1.5x tele lens the camera's 15x reads as 22.5x.
+                Zoom: double.IsNaN(link.LastZoom)
+                    ? null
+                    : $"{LunaPhotography.ToDisplayZoom(link.LastZoom, handler?.LensId):0.0#}x",
                 Version: LunaVersion.Current));
             var server = new LunaControlServer(controlPipe, handler.HandleAsync);
             Console.WriteLine($"[ctl ] control pipe '{server.PipeName}' bereit " +

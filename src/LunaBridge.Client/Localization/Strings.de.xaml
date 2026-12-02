@@ -56,6 +56,18 @@
     <sys:String x:Key="Btn_Center">Mitte (0°/0°/0°)</sys:String>
     <sys:String x:Key="Tip_Center">Setzt den Kopf auf die Mittelstellung.</sys:String>
     <sys:String x:Key="Btn_WakeHead">Kopf wecken</sys:String>
+    <sys:String x:Key="Lb_Zoom">Zoom</sys:String>
+    <sys:String x:Key="Lb_Lens">Objektiv:</sys:String>
+    <sys:String x:Key="Rb_LensWide">Weitwinkel</sys:String>
+    <sys:String x:Key="Rb_LensTele">Telelinse</sys:String>
+    <sys:String x:Key="Tip_Lens">Welches Objektiv aufgesetzt ist. Die Telelinse verschiebt das ganze Zoom-Fenster: 4,5× bis 22,5× statt 1× bis 15×. Danach richtet sich der Regler (Bereich und Ankerpunkte).</sys:String>
+    <sys:String x:Key="Tip_Zoom">Zoom 1× bis 15× am Weitwinkel (mit Telelinse 4,5× bis 22,5×). Die Kamera hat feste Sprungpunkte (Weitwinkel 1× / 2× / 3× / 6× / 12× / 15×, Tele 4,5× / 9× / 13,5× / 18× / 22,5×); sie sind als Teilstriche am Regler markiert und ziehen den Wert beim Loslassen magnetisch an, wenn er dicht genug dran liegt — dazwischen bleibt der Bereich stufenlos. Befehle außerhalb des Fensters werden von der Kamera ignoriert, nicht begrenzt — deshalb endet der Regler dort. Nach einem Moduswechsel setzt die Kamera den Zoom selbst auf 1× zurück.</sys:String>
+    <sys:String x:Key="Btn_ZoomReset">Zoom 1×</sys:String>
+    <sys:String x:Key="Btn_ZoomResetFmt">Zoom {0}×</sys:String>
+    <sys:String x:Key="Tip_ZoomReset">Zoom auf den Anfang des Fensters stellen — 1× am Weitwinkel, 4,5× mit Telelinse. 1× ist der Wert, auf den die Kamera bei einem Moduswechsel selbst fällt.</sys:String>
+    <sys:String x:Key="Txt_ZoomNote">Zoom: derselbe Befehl wie die Zoom-Leiste der App (cmd 9, Feld 53 als 64-Bit-Kommazahl). Der Zoom fährt weich an (Rampe) — deshalb wird nach dem Setzen so lange zurückgelesen, bis zwei Messungen übereinstimmen, und erst dieser Wert angezeigt; die Bestätigung allein sagt nur, dass der Befehl ankam.</sys:String>
+    <sys:String x:Key="Val_ZoomRead">Kamera meldet: {0}</sys:String>
+    <sys:String x:Key="Val_ZoomUnknown">Kamera meldet: noch nicht gelesen — Regler ziehen und loslassen.</sys:String>
     <sys:String x:Key="Tip_WakeHead">Weckt einen schlafenden Kopf. Ein schlafender Kopf ignoriert Positionsbefehle.</sys:String>
     <sys:String x:Key="Txt_AngleNote">Hinweis: Ein schlafender Kopf meldet Fantasiewerte. Erst „Kopf wecken“, dann „Winkel lesen“ — der zurückgelesene Wert ist der Beweis, nicht die Bestätigung des Befehls.</sys:String>
 
@@ -146,6 +158,7 @@
     <sys:String x:Key="Act_ReadAngles">Winkel lesen</sys:String>
     <sys:String x:Key="Act_Center">Mitte (0/0/0)</sys:String>
     <sys:String x:Key="Act_SetAngle">Kopf auf Schwenk {0} / Neigung {1}</sys:String>
+    <sys:String x:Key="Act_SetZoom">Zoom {0}×</sys:String>
 
     <!-- Einstellungen -->
     <sys:String x:Key="Set_Title">LunaBridge — Einstellungen</sys:String>

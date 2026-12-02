@@ -7,12 +7,14 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 using LunaBridge.Client.Localization;
 using LunaBridge.Core.Config;
 using LunaBridge.Core.Diagnostics;
 using LunaBridge.Core.Ipc;
 using LunaBridge.Core.Networking;
+using LunaBridge.Core.Protocol;
 using LunaBridge.Core.Update;
 
 namespace LunaBridge.Client;
@@ -74,6 +76,11 @@ public partial class MainWindow : Window
     private bool _gimbalBusy;              // ein set-angle gleichzeitig (die Steuer-Pipe vertraegt keine zwei)
     private bool _gimbalPending;           // waehrend des Sendens weitergezogen: danach noch einmal
     private double _sentYaw = double.NaN, _sentPitch = double.NaN;
+    private bool _zoomDragging;            // Zoom-Griff in Bewegung
+    private bool _zoomBusy;                // ein set-zoom gleichzeitig (wie beim Winkel)
+    private bool _zoomPending;             // waehrend des Sendens weitergezogen: danach noch einmal
+    private double _sentZoom = double.NaN;
+    private DateTime _lastZoomSend = DateTime.MinValue;   // Live-Zoom: hoechstens ~10 Nachrichten/s
 
     public MainWindow()
     {
@@ -86,10 +93,18 @@ public partial class MainWindow : Window
         // Zwei Nutzerentscheidungen, die bleiben sollen: Live-Regler und Auto-Update.
         LiveDragBox.IsChecked = _settings.LiveSliderWhileDragging;
         AutoUpdateBox.IsChecked = _settings.CheckForUpdatesOnStartup;
+
+        // Das Objektiv wird bewusst NICHT gemerkt: jeder Start beginnt mit dem Weitwinkel - dem
+        // Objektiv, mit dem die Kamera ausgeliefert wird. Die Telelinse ist eine Zusatzanschaffung;
+        // ihr Zoom-Fenster (4,5x-22,5x) wird erst durch die Auswahl aktiv. Hier explizit gesetzt,
+        // damit der Standard nicht davon abhaengt, in welcher Reihenfolge XAML die Felder fuellt.
+        LensWide.IsChecked = true;
+        ApplyLensWindow();
         VersionValue.Text = $"{Loc.T("Txt_Version")} {LunaVersion.Current}";
         // Deinstallieren geht nur bei einer installierten Fassung (Eintrag in "Apps & Features").
         UninstallBtn.IsEnabled = InstalledUninstallerPath() is not null;
         UpdateCameraValue();
+        UpdateZoomLabel();   // Startwert der Zoom-Anzeige (siehe UpdateZoomLabel)
 
         // Auto-Update: still im Hintergrund. Kein Netz oder kein GitHub ist kein Fehlerfall -
         // so etwas landet im Log, nicht in einem Dialog beim Start.
@@ -269,6 +284,12 @@ public partial class MainWindow : Window
             AngleValue.Text = angle;
         else if (string.IsNullOrWhiteSpace(AngleValue.Text))
             AngleValue.Text = Loc.T("Val_AngleMissing");
+
+        // Die Zoom-Zeile traegt nur, was die KAMERA sagt (Ruecklesen nach dem Setzen oder ihre
+        // eigene 8334-Meldung). Der Regler ist die Vorgabe des Bedieners und wird nie nachgefuehrt -
+        // genau wie beim Winkel. Kommt kein Wert, bleibt der letzte bekannte stehen.
+        if (status.Zoom is { } zoom)
+            ZoomReport.Text = Loc.F("Val_ZoomRead", zoom);
     }
 
     /// <summary>
@@ -283,6 +304,10 @@ public partial class MainWindow : Window
         // duerfen nicht als "steht schon so" gelten, sonst faellt die erste Geste aus.
         _sentYaw = double.NaN;
         _sentPitch = double.NaN;
+        _sentZoom = double.NaN;
+        // Die Zoom-Meldung gehoert der Kamera: beim Wechsel darf die Zeile nicht den Wert der
+        // vorigen Kamera weitertragen.
+        ZoomReport.Text = Loc.T("Val_ZoomUnknown");
 
         var cam = _cameras[_selected];
         Log(Loc.F("Log_CameraSwitched", cam.Label, cam.PipeName));
@@ -760,6 +785,168 @@ public partial class MainWindow : Window
     {
         YawValue.Text = $"{YawSlider.Value:0.0}°";
         PitchValue.Text = $"{PitchSlider.Value:0.0}°";
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Zoom (cmd 9, Feld 53). Die Kamera hat feste Rastschritte (Weitwinkel 1/2/3/6/12/15, Tele
+    // 4,5/9/13,5/18/22,5), dazwischen ist der Bereich stufenlos - die Schritte sind Ankerpunkte, nicht
+    // die einzigen erreichbaren Werte. Der Regler zeigt sie als Teilstriche und zieht den Wert beim
+    // Loslassen magnetisch darauf, wenn er dicht genug dran liegt. Die Grenzen haengen am Objektiv
+    // (Telelinse verschiebt das ganze Fenster) und stehen in LunaPhotography.ZoomFor. Die Kamera
+    // begrenzt Werte ausserhalb NICHT, sie ignoriert sie: ginge der Regler weiter, saehe ein Wert
+    // jenseits des Fensters wie ein toter Regler aus. Auf 2 Stellen gerundet, sonst schickt der
+    // Rastschritt Werte wie 6.099999999999999.
+    // ---------------------------------------------------------------------------------------------
+
+    /// <summary>Welches Objektiv sitzt drauf - bestimmt Bereich und Rastschritte des Reglers.</summary>
+    private string CurrentLensId
+        => LensTele?.IsChecked == true ? LunaPhotography.TeleZoom.Id : LunaPhotography.WideZoom.Id;
+
+    private async void ZoomLens_Changed(object sender, RoutedEventArgs e)
+    {
+        ApplyLensWindow();
+
+        // Ein Objektivwechsel ist ein echter Wechsel am Geraet: den neuen Anfangswert auch senden,
+        // sonst zeigt der Regler etwas anderes als die Kamera. Beim Laden des Fensters nicht - da
+        // steht noch keine Verbindung.
+        if (!IsLoaded || !Client.IsConnected) return;
+        await SendZoomAsync(live: false);
+    }
+
+    /// <summary>
+    /// Bereich, Teilstriche und Reset-Taste an das gewaehlte Objektiv anpassen. Laeuft auch schon beim
+    /// Laden (die RadioButton-Option <c>IsChecked="True"</c> loest <c>Checked</c> aus, bevor die
+    /// uebrigen Felder stehen) - daher die Null-Tests.
+    /// </summary>
+    private void ApplyLensWindow()
+    {
+        if (ZoomSlider is null) return;
+
+        var w = LunaPhotography.ZoomFor(CurrentLensId);
+        ZoomSlider.Ticks = new DoubleCollection(w.Steps);
+        ZoomSlider.Minimum = w.Min;
+        ZoomSlider.Maximum = w.Max;
+        ZoomSlider.Value = w.Min;              // der Wechsel setzt auf den Anfang des neuen Fensters
+        _sentZoom = double.NaN;
+
+        if (ZoomResetBtn is not null) ZoomResetBtn.Content = Loc.F("Btn_ZoomResetFmt", w.Min.ToString("0.0#"));
+        UpdateZoomLabel();
+    }
+
+    /// <summary>
+    /// Magnet an den Rastschritten: liegt der Wert dicht an einem Ankerpunkt, wird er genau darauf
+    /// gezogen. Bewusst nur beim Loslassen/Rad, nicht waehrend des Ziehens - sonst waere der Regler
+    /// nicht mehr stufenlos.
+    /// </summary>
+    private void SnapZoomToStep()
+    {
+        if (ZoomSlider is null) return;
+        if (LunaPhotography.NearestZoomStep(ZoomSlider.Value, CurrentLensId) is { } step)
+            ZoomSlider.Value = step;
+    }
+
+    /// <summary>
+    /// Zoom-Regler gezogen: Anzeige mitfuehren und im Live-Modus sofort senden - dieselbe Bremse wie
+    /// bei Pan/Tilt (hoechstens alle 100 ms), damit eine Geste die Steuer-Pipe nicht flutet.
+    /// </summary>
+    private void ZoomSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        UpdateZoomLabel();
+
+        if (LiveDragBox.IsChecked != true) return;
+        if (!_zoomDragging && Mouse.LeftButton != MouseButtonState.Pressed) return;
+        if ((DateTime.UtcNow - _lastZoomSend).TotalMilliseconds < 100) return;
+
+        _lastZoomSend = DateTime.UtcNow;
+        _ = SendZoomAsync(live: true);
+    }
+
+    private void ZoomSlider_DragStarted(object sender, DragStartedEventArgs e) => _zoomDragging = true;
+
+    /// <summary>Losgelassen: erst auf den Ankerpunkt einrasten, dann ein letztes Mal senden - MIT
+    /// Ruecklesen (Beweis).</summary>
+    private async void ZoomSlider_DragCompleted(object sender, DragCompletedEventArgs e)
+    {
+        _zoomDragging = false;
+        SnapZoomToStep();
+        await SendZoomAsync(live: false);
+    }
+
+    private async void ZoomSlider_KeyUp(object sender, KeyEventArgs e)
+    {
+        SnapZoomToStep();
+        await SendZoomAsync(live: false);
+    }
+
+    /// <summary>Mausrad = 0,5x pro Rastschritt (bei 1x-15x waere 1x zu grob).</summary>
+    private async void ZoomSlider_MouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (sender is not Slider slider) return;
+
+        double step = e.Delta > 0 ? 0.5 : -0.5;
+        slider.Value = Math.Clamp(Math.Round(slider.Value + step, 2), slider.Minimum, slider.Maximum);
+        e.Handled = true;
+        SnapZoomToStep();
+        await SendZoomAsync(live: false);
+    }
+
+    /// <summary>Faengt auch den Klick auf die Schiene ab (IsMoveToPointEnabled loest kein
+    /// <c>DragCompleted</c> aus) - wie beim Winkel-Regler.</summary>
+    private async void ZoomSlider_MouseUp(object sender, MouseButtonEventArgs e)
+    {
+        _zoomDragging = false;
+        SnapZoomToStep();
+        await SendZoomAsync(live: false);
+    }
+
+    /// <summary>Zurueck auf den Anfang des Fensters - beim Weitwinkel 1x, mit Telelinse 4,5x. 1x ist
+    /// der Wert, auf den die Kamera bei einem Moduswechsel selbst faellt.</summary>
+    private async void ZoomReset_Click(object sender, RoutedEventArgs e)
+    {
+        ZoomSlider.Value = ZoomSlider.Minimum;
+        UpdateZoomLabel();
+        await SendZoomAsync(live: false);
+    }
+
+    /// <summary>
+    /// Genau ein set-zoom gleichzeitig, der letzte Wert gewinnt. <paramref name="live"/> = true
+    /// waehrend einer Geste (der Dienst sendet dann ohne Ruecklesen, das kostet ~0,4 s); der Aufruf
+    /// beim Loslassen prueft immer, auch wenn der Wert derselbe ist - sonst gaebe es fuer eine
+    /// gezogene Geste nie eine Bestaetigung.
+    /// </summary>
+    private async Task SendZoomAsync(bool live)
+    {
+        if (_zoomBusy) { _zoomPending = true; return; }
+
+        _zoomBusy = true;
+        try
+        {
+            do
+            {
+                _zoomPending = false;
+                double zoom = Math.Round(ZoomSlider.Value, 2);
+                if (live && Math.Abs(zoom - _sentZoom) < 0.001) break;
+
+                await RunAsync(Loc.F("Act_SetZoom", zoom.ToString("0.0#")),
+                    () => Client.SetZoomAsync(zoom, live, CurrentLensId));
+
+                _sentZoom = zoom;
+            }
+            while (_zoomPending);
+        }
+        finally { _zoomBusy = false; }
+    }
+
+    /// <summary>
+    /// Anzeige mitfuehren. Der Null-Test ist kein Zierrat: <c>Minimum="1"</c> im XAML zieht den Wert
+    /// schon beim Laden von 0 auf 1 und loest <c>ValueChanged</c> aus, BEVOR die Anzeige existiert -
+    /// ohne den Test starb der Prozess beim Start mit einer NullReferenceException. Den Startwert
+    /// setzt deshalb der Konstruktor.
+    /// </summary>
+    private void UpdateZoomLabel()
+    {
+        if (ZoomValue is null) return;
+        ZoomValue.Text = $"{ZoomSlider.Value:0.0#}×";
     }
 
     private async Task RunAsync(string what, Func<Task<LunaResponse?>> call, Action<LunaResponse>? onOk = null)

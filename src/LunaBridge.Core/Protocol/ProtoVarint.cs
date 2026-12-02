@@ -22,6 +22,26 @@ public static class ProtoVarint
         output.AddRange(BitConverter.GetBytes(value));
     }
 
+    /// <summary>
+    /// Field with a 64-bit float value (wire type 1). Needed for <c>PhotographyOptions.zoom_scale</c>
+    /// (field 53): the app writes the zoom as a protobuf <c>double</c>, not as a float - the gimbal
+    /// angles are fixed32, the zoom is fixed64. Getting this wrong sends a body the camera ignores.
+    /// </summary>
+    public static void WriteDoubleField(List<byte> output, int field, double value)
+    {
+        WriteTag(output, field, 1);
+        output.AddRange(BitConverter.GetBytes(value));
+    }
+
+    public static bool TryReadDoubleAt(ReadOnlySpan<byte> data, ref int pos, out double value)
+    {
+        value = 0;
+        if (pos + 8 > data.Length) return false;
+        value = BitConverter.ToDouble(data.Slice(pos, 8));
+        pos += 8;
+        return true;
+    }
+
     public static bool TryReadFloatAt(ReadOnlySpan<byte> data, ref int pos, out float value)
     {
         value = 0;

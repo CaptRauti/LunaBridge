@@ -21,6 +21,12 @@ public static class LunaControlCommands
     public const string StopLive = "stop-live";
 
     /// <summary>
+    /// Set the camera zoom (1x to 15x, measured). Uses <see cref="LunaRequest.Zoom"/> and, while a
+    /// slider is being dragged, <see cref="LunaRequest.Live"/> = true to skip the read-back.
+    /// </summary>
+    public const string SetZoom = "set-zoom";
+
+    /// <summary>
     /// Reverse-engineering aid: send a raw command to the camera INSIDE the running session, so a
     /// candidate code can be tried without dropping the stream (and without blanking the camera's
     /// own display). Uses <see cref="LunaRequest.Code"/> and <see cref="LunaRequest.Body"/>.
@@ -31,7 +37,8 @@ public static class LunaControlCommands
 /// <summary>
 /// One request line. <c>Command</c> is one of <see cref="LunaControlCommands"/>; the angle fields are
 /// only read by <see cref="LunaControlCommands.SetAngle"/>, <c>Code</c>/<c>Body</c> only by
-/// <see cref="LunaControlCommands.Inject"/> (<c>Body</c> is hex, spaces and commas allowed).
+/// <see cref="LunaControlCommands.Inject"/> (<c>Body</c> is hex, spaces and commas allowed),
+/// <c>Zoom</c>/<c>Live</c> only by <see cref="LunaControlCommands.SetZoom"/>.
 /// </summary>
 public sealed record LunaRequest(
     string Command,
@@ -39,7 +46,14 @@ public sealed record LunaRequest(
     double? Pitch = null,
     double? Yaw = null,
     int? Code = null,
-    string? Body = null);
+    string? Body = null,
+    double? Zoom = null,
+    /// <summary>Set-zoom only: true while the operator is still dragging - the service sends the value
+    /// but skips the ~0.4 s read-back so the gesture stays responsive. Null/false = verify.</summary>
+    bool? Live = null,
+    /// <summary>Set-zoom only: which lens is fitted ("wide"/"tele"), because the tele lens shifts the
+    /// whole zoom window (4.5x-22.5x instead of 1x-15x). Null = wide.</summary>
+    string? Lens = null);
 
 /// <summary>
 /// One response line. Either <c>Ok</c> with a payload (<c>Status</c> and/or an angle) or an error -
@@ -53,7 +67,9 @@ public sealed record LunaResponse(
     double? Pitch = null,
     double? Yaw = null,
     LunaStatus? Status = null,
-    string? Detail = null);
+    string? Detail = null,
+    /// <summary>The zoom that was set, echoed back by <see cref="LunaControlCommands.SetZoom"/>.</summary>
+    double? Zoom = null);
 
 /// <summary>Snapshot of the service for the UI header - what is connected and what is streaming.</summary>
 /// <remarks>
@@ -82,6 +98,11 @@ public sealed record LunaStatus(
     string? PipeName = null,
     /// <summary>Virtual-camera name this service publishes ("LunaBridge 2").</summary>
     string? VcamName = null,
+    /// <summary>
+    /// Zoom the camera last reported ("6x"), or null while unknown. Comes from <see cref="Link.CameraLink.LastZoom"/>:
+    /// the read-back after a set, or the camera's own 8334 notification (a mode change resets it to 1x).
+    /// </summary>
+    string? Zoom = null,
     /// <summary>Version of the running service binary (from VERSION next to the exe).</summary>
     string? Version = null);
 

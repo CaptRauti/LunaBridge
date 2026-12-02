@@ -118,6 +118,20 @@ public sealed class CameraLink : IAsyncDisposable
     private TcpClient? _client;
     private NetworkStream? _stream;
     private byte _seq;
+
+    /// <summary>
+    /// Read the zoom back in steps until two reads agree, instead of once after a fixed delay: the
+    /// lens ramps, and how long that takes depends on the jump. Measured 2026-12-02 on the device:
+    /// 0.27 s after a SET to 4.0 the camera read 3.652, and 0.35 s after a SET from 1x to 10.3x it
+    /// still read 3.99x - so a single read can report a value the lens is only passing through.
+    /// <see cref="ZoomSettleMs"/> is the first wait, <see cref="ZoomSettleMaxMs"/> the cap.
+    /// </summary>
+    private const int ZoomSettleMs = 350;
+    private const int ZoomPollMs = 150;
+    private const int ZoomSettleMaxMs = 2000;
+
+    /// <summary>Last zoom the camera reported - see <see cref="LastZoom"/>.</summary>
+    private double _lastZoom = double.NaN;
     private uint _nextId = 100; // handshake uses 1..3, control sends start above
     private int _liveStopped;   // cmd 2 is sent at most once per session
     private int _liveHold;      // 1 = leave live off so the camera keeps its own preview
@@ -497,6 +511,120 @@ public sealed class CameraLink : IAsyncDisposable
     }
 
     /// <summary>
+    /// cmd 9 <c>SET_PHOTOGRAPHY_OPTIONS</c> with type <c>[53] ZOOM_SCALE</c> - the exact lever the
+    /// official app's zoom bar uses (captured on fw 1.1.15, values 1.0 to <b>15.0</b>). See
+    /// <see cref="LunaPhotography"/> for the wire format and the measured limits.
+    /// </summary>
+    /// <param name="zoom">Target scale. NOT clamped here - an out-of-range value is refused by the
+    /// camera and reported as false, which is the honest answer. Use <see cref="LunaPhotography.ClampZoom"/>
+    /// at the UI.</param>
+    /// <param name="readBack">Wait for the answer's success list and then re-read the scale with cmd 10.
+    /// True for a single gesture (the read-back is the evidence), false while a slider is being dragged
+    /// (the extra ~0.4 s is latency the operator feels).</param>
+    /// <returns>False when the camera did not list type 53 as applied - including the measured case of
+    /// a value outside 1..15, which the camera ignores rather than clamps.</returns>
+    public async Task<bool> SetZoomAsync(double zoom, bool readBack = true, TimeSpan? timeout = null)
+    {
+        var t = timeout ?? _opt.ExitTimeout;
+        if (!IsConnected || _stream is null) return false;
+
+        uint id = Interlocked.Increment(ref _nextId);
+        var tcs = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _pending[id] = tcs;
+        try
+        {
+            using (var sendCts = new CancellationTokenSource(t))
+            {
+                await SendAsync(LunaCommands.SetPhotographyOptions, id,
+                    LunaPhotography.SetZoomBody(zoom), sendCts.Token);
+            }
+
+            using var waitCts = new CancellationTokenSource(t);
+            var payload = await tcs.Task.WaitAsync(waitCts.Token);
+            var accepted = LunaPhotography.ParseAcceptedTypes(payload).Contains(LunaPhotography.ZoomScaleType);
+            if (!accepted)
+            {
+                Log?.Invoke($"ZOOM {zoom:0.##}x: Kamera hat Typ 53 nicht bestaetigt " +
+                            $"(Body {Convert.ToHexString(payload.AsSpan(0, Math.Min(payload.Length, 32)))})");
+                return false;
+            }
+
+            if (!readBack) return true;
+
+            // Der Ruecklesewert ist der Beweis, aber das Objektiv faehrt weich an: ein einzelner Blick
+            // nach fester Wartezeit erwischt es auf halbem Weg (gemessen: 1x -> 10,3x las nach 350 ms
+            // noch 3,99x). Deshalb lesen, bis zwei Messungen uebereinstimmen - mit Deckel.
+            try { await Task.Delay(ZoomSettleMs); } catch { }
+            double? read = null, prev = null;
+            var deadline = DateTime.UtcNow.AddMilliseconds(ZoomSettleMaxMs);
+            while (true)
+            {
+                if (await GetZoomAsync(t) is { } v)
+                {
+                    read = v;
+                    if (prev is { } p && Math.Abs(p - v) < 0.01) break;   // steht
+                    prev = v;
+                }
+                if (DateTime.UtcNow >= deadline) break;
+                try { await Task.Delay(ZoomPollMs); } catch { break; }
+            }
+            if (read is { } settled)
+            {
+                Volatile.Write(ref _lastZoom, settled);
+                Log?.Invoke($"ZOOM gesetzt {zoom:0.##}x, zurueckgelesen {settled:0.##}x");
+            }
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            Log?.Invoke($"ZOOM: keine Antwort innerhalb {t.TotalSeconds:0.#}s");
+            return false;
+        }
+        catch (Exception ex)
+        {
+            Log?.Invoke($"ZOOM fehlgeschlagen: {ex.Message}");
+            return false;
+        }
+        finally { _pending.TryRemove(id, out _); }
+    }
+
+    /// <summary>
+    /// cmd 10 <c>GET_PHOTOGRAPHY_OPTIONS</c> for type 53 with a real reply wait. This read-back is what
+    /// counts as evidence that the zoom is where the operator put it.
+    /// </summary>
+    public async Task<double?> GetZoomAsync(TimeSpan? timeout = null)
+    {
+        var t = timeout ?? _opt.ExitTimeout;
+        if (!IsConnected || _stream is null) return null;
+
+        uint id = Interlocked.Increment(ref _nextId);
+        var tcs = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _pending[id] = tcs;
+        try
+        {
+            using (var sendCts = new CancellationTokenSource(t))
+            {
+                await SendAsync(LunaCommands.GetPhotographyOptions, id,
+                    LunaPhotography.GetZoomBody(), sendCts.Token);
+            }
+            using var waitCts = new CancellationTokenSource(t);
+            var payload = await tcs.Task.WaitAsync(waitCts.Token);
+            return LunaPhotography.TryParseZoomScale(payload, out var zoom) ? zoom : null;
+        }
+        catch (OperationCanceledException)
+        {
+            Log?.Invoke($"GET_ZOOM: keine Antwort innerhalb {t.TotalSeconds:0.#}s");
+            return null;
+        }
+        catch (Exception ex)
+        {
+            Log?.Invoke($"GET_ZOOM fehlgeschlagen: {ex.Message}");
+            return null;
+        }
+        finally { _pending.TryRemove(id, out _); }
+    }
+
+    /// <summary>
     /// The wake ladder measured on 2026-11-27: cmd 248 <c>{1:1}</c> (REQUEST_WAKEUP) then cmd 118
     /// <c>{1:5}</c>, after which the camera's own <c>8302</c> flips field 5 (sleep) <c>1 -&gt; 0</c> and
     /// <c>SET_ANGLE</c> is honoured. The wake is slow - allow ~10-20 s before judging the picture, and
@@ -511,6 +639,14 @@ public sealed class CameraLink : IAsyncDisposable
         return a && b;
     }
 
+    /// <summary>Read-only view of the last zoom the camera reported, NaN until one is known.</summary>
+    /// <remarks>
+    /// Fed from two places, both the camera's own word: the read-back after a SET, and notification
+    /// <c>8334</c>. The notification matters because a mode change resets the zoom to 1.0 by itself -
+    /// without it the UI would keep showing the operator's last target while the lens sits at 1x.
+    /// </remarks>
+    public double LastZoom => Volatile.Read(ref _lastZoom);
+
     private void HandleMessage(LunaMessage m)
     {
         // Resolve a pending request/response wait first (the camera echoes our message id),
@@ -518,7 +654,21 @@ public sealed class CameraLink : IAsyncDisposable
         if (_pending.TryRemove(m.MessageId, out var pending)) pending.TrySetResult(m.Payload);
         Message?.Invoke(m);
 
-        if (m.Code == LunaCommands.StreamInfo) // notification 8234
+        if (m.Code == LunaCommands.PhotographyOptionsChanged) // notification 8334
+        {
+            // The camera changed an option on its own (mode change -> zoom back to 1.0). Only react
+            // when the body really carries zoom_scale: 8334 also fires for resolution and the like.
+            if (LunaPhotography.TryParseZoomScale(m.Payload, out var zoom))
+            {
+                Volatile.Write(ref _lastZoom, zoom);
+                Log?.Invoke($"Kamera meldet Zoom {zoom:0.##}x (Option geaendert)");
+            }
+            else
+            {
+                Log?.Invoke($"<- Option geaendert, Body {Convert.ToHexString(m.Payload.AsSpan(0, Math.Min(m.Payload.Length, 32)))}");
+            }
+        }
+        else if (m.Code == LunaCommands.StreamInfo) // notification 8234
         {
             var w = ProtoVarint.GetField(m.Payload, 2);
             var h = ProtoVarint.GetField(m.Payload, 3);

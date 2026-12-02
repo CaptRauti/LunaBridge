@@ -9,6 +9,10 @@ public static class LunaCommands
     public const ushort StopLive = 2;       // cmd 2
     public const ushort SetOptions = 7;     // cmd 7
     public const ushort GetOptions = 8;     // cmd 8
+    /// <summary>cmd 9 <c>SET_PHOTOGRAPHY_OPTIONS</c> - carries the zoom (type 53), see <see cref="LunaPhotography"/>.</summary>
+    public const ushort SetPhotographyOptions = 9;
+    /// <summary>cmd 10 <c>GET_PHOTOGRAPHY_OPTIONS</c> - the zoom read-back.</summary>
+    public const ushort GetPhotographyOptions = 10;
     public const ushort CaptureStatus = 15; // cmd 15
     public const ushort AuthCheck = 39;     // cmd 39
     public const ushort WakeGimbal = 118;   // cmd 118 {1:5} - wakes folded gimbal before live
@@ -25,6 +29,12 @@ public static class LunaCommands
     public const ushort SwitchLiveStream = 250;     // cmd 250 - switch live feed between clients
     public const ushort ResponseOk = 200;   // response code 200 (binary, not HTTP)
     public const ushort StreamInfo = 8234;  // notification after cmd 1: {2:w, 3:h, 4:rate, 5:1}
+    /// <summary>
+    /// Notification 8334 <c>PHOTOGRAPHY_OPTIONS_CHANGED</c>: <c>{1:type, 2:{&lt;field&gt;: value}, 3:function_mode}</c>.
+    /// The camera sends it when it changes an option itself - e.g. a mode change resets the zoom to
+    /// <c>1.0</c> and reports <c>{1:53, 2:{53:1.0}, 3:&lt;previous mode&gt;}</c>.
+    /// </summary>
+    public const ushort PhotographyOptionsChanged = 8334;
 
     /// <summary>Request-flag bit set by the request builder (messageId OR 0x80000000).</summary>
     public const uint RequestFlag = 0x80000000u;
