@@ -119,18 +119,40 @@ public sealed record ImageSettings(
 /// <para>
 /// <b>Measured traps</b> (each one cost a session):
 /// <list type="bullet">
-/// <item>Program 3 (and 4) is not a lever on this firmware: the SET is answered without type 21 in the
-/// success list and nothing changes. "Pro" is ISO priority (1, ISO fixed, shutter automatic) or shutter
-/// priority (2, shutter fixed, ISO automatic) - each with its own field only. ISO + shutter in one
-/// message is refused (measured for 1+shutter, 2+ISO and 2+ISO+shutter).</item>
+/// <item><b>The camera's answer is not a receipt.</b> A SET is answered with the list of types that were
+/// sent - always all of them, even for values the camera then ignores (measured: metering 2, colour mode
+/// 3, sharpness 3, filter 15 in Dolby Vision). The only proof that a value arrived is the read-back.
+/// Older notes here read the answer as "the camera names only what it applied" and concluded program 3
+/// was refused; that was a misreading.</item>
+/// <item><b>Three fields arrive late</b>, so a single read-back straight after the SET shows the old
+/// page: white balance on a <i>value</i> 1.5-3.5 s (on Auto under 0.3 s), metering 0.3-1.5 s, sharpness
+/// mostly fast but once still unchanged after 20 s. The service therefore polls until they match, with a
+/// cap - see <c>CameraLink.SettleImageAsync</c>. Anything that reads the page once and trusts it will
+/// show the operator his own change undone.</item>
+/// <item><b>Dolby Vision (colour mode 5) masks the filter</b> - the GET answers 0 while the mode is on,
+/// and the stored filter is back after leaving it (measured 15 -&gt; 0 -&gt; 15). I-Log and Dolby Vision
+/// both answer sharpness 1 whatever is stored. Neither is a lost write.</item>
+/// <item><b>Filter values outside the app's list are remapped</b> by the camera instead of rejected:
+/// 3 -&gt; 22, 5 -&gt; 19, 13 -&gt; 20, 23 -&gt; 14, everything above 51 -&gt; 0 (measured twice each).
+/// Only <see cref="Filters"/> is safe.</item>
+/// <item>Values the camera does not know are <b>ignored, not refused</b>: metering 2/3, colour mode
+/// 3/4/6/7/8, sharpness 3, filter strength 0 and AF 7 all leave the stored value standing. The pickers
+/// therefore carry the verified lists and the service does not silently clamp what the operator chose.</item>
+/// <item>Program 3 (Manuell) is stored together with ISO and shutter (measured: program 3 + ISO 400 +
+/// 1/60 s reads back complete) but no effect could be shown for it, and the official app has no manual
+/// mode. "Pro" stays ISO priority (1, ISO fixed, shutter automatic) and shutter priority (2, shutter
+/// fixed, ISO automatic) - each with its own field only: the camera stores the program and quietly leaves
+/// the other program's field alone (measured 1+shutter, 2+ISO).</item>
 /// <item>An ISO and type 24 in the same SET lose the whole exposure: program 1 + ISO 400 + ceiling came
 /// back as program 0 with ISO 0, while the same write without 24 stored program 1 + ISO 400. So the
 /// ceiling is left out whenever an ISO is fixed - the official app's ISO writes carry no 24 either.</item>
+/// <item>Exposure bias is stored in every program, ISO priority included (measured +2.0 and -4.0 in ISO
+/// priority, both read back). Whether it has a visible effect there could not be shown over the protocol
+/// - the operator's own eye is the judge.</item>
 /// <item>A GET that lists type 13 answers by writing 39 = 0, i.e. it reports Auto white balance even
 /// when a kelvin is stored. We never ask for 13, only for 39.</item>
 /// <item>The camera does <b>not</b> validate ranges: it stores ISO 50 and 12800 and shutters of 1 s
-/// even though its own UI never offers them. The pickers therefore carry the verified lists and the
-/// service does not silently clamp what the operator chose.</item>
+/// even though its own UI never offers them.</item>
 /// </list>
 /// </para>
 /// </remarks>
@@ -198,10 +220,18 @@ public static class LunaImageOptions
     /// </summary>
     public static readonly int[] EvTenthsSteps = BuildThirdStops();
 
-    /// <summary>Kelvin values verified on the device; 0 = Auto. There is no tint.</summary>
+    /// <summary>Kelvin values verified on the device; 0 = Auto. There is no tint. The camera takes a
+    /// <b>value</b> late - measured 1.5 to 3.5 s, and once it had not arrived after 4.2 s - while 0 (Auto)
+    /// is applied in under 0.3 s. So read this field back late, never right after the SET.</summary>
     public static readonly int[] KelvinSteps = { 0, 2000, 2500, 3200, 4000, 5600, 6500, 8000, 10000 };
 
-    /// <summary>Filter values (option 18) as the official app offers them. SET verified for 0 and 1.</summary>
+    /// <summary>
+    /// Filter values (option 18) as the official app offers them. SET verified for all ten, and the camera
+    /// reports them back unchanged. <b>In Dolby Vision (colour mode 5) the filter is masked, not deleted:</b>
+    /// the GET answers 0 while the mode is active and the stored value is back after leaving it (measured
+    /// 15 -> 0 -> 15). Values outside this list are not safe - the camera remaps some of them silently
+    /// (measured 3 -> 22, 5 -> 19, 13 -> 20, 23 -> 14, and anything above 51 falls back to 0).
+    /// </summary>
     public static readonly ImageChoice[] Filters =
     {
         new(0, "Standard"), new(1, "Standard+"), new(15, "Leica Natural"), new(16, "Leica Vivid"),
@@ -209,14 +239,20 @@ public static class LunaImageOptions
         new(37, "Cinematic"), new(38, "Fresh"),
     };
 
-    /// <summary>Colour modes (option 35). Verified: 1, 2 and 5. Vivid (3) replies 200 but stores Standard,
-    /// HDR (4) is ignored - both are deliberately absent here.</summary>
+    /// <summary>Colour modes (option 35). Verified: 1, 2 and 5. Vivid (3) and HDR (4) are ignored - the
+    /// stored mode stays what it was - so both are deliberately absent here. I-Log and Dolby Vision both
+    /// answer sharpness 1 whatever is stored, and Dolby Vision masks the filter (see <see cref="Filters"/>).</summary>
     public static readonly ImageChoice[] ColorModes =
     {
         new(1, "Standard"), new(2, "I-Log"), new(5, "Dolby Vision"),
     };
 
-    /// <summary>Sharpness (option 6).</summary>
+    /// <summary>
+    /// Sharpness (option 6). 0, 1 and 2 are verified, 3 is ignored (the stored value stays). <b>The write
+    /// is unreliable and can take seconds:</b> measured mostly within 0.3 s, but once a change had still
+    /// not arrived after 20 s - and in I-Log and Dolby Vision the camera reports 1 regardless. Do not read
+    /// this field back once and call it truth.
+    /// </summary>
     public static readonly ImageChoice[] SharpnessLevels =
     {
         new(0, "Niedrig"), new(1, "Mittel"), new(2, "Hoch"),
@@ -229,7 +265,8 @@ public static class LunaImageOptions
         new(1, "AF-S"), new(3, "AF-C"), new(6, "Produkt-Showcase"),
     };
 
-    /// <summary>Metering (option 46). Applies 3.7 to 4.9 s after the SET, like kelvin - read it back late.</summary>
+    /// <summary>Metering (option 46). Takes effect late, like kelvin: measured 0.3 to 1.5 s for a value,
+    /// 0 again later still. 2 and 3 are ignored (the stored value stays). Read it back late.</summary>
     public static readonly ImageChoice[] Meterings =
     {
         new(0, "Matrix"), new(1, "Gesicht"),
@@ -253,10 +290,13 @@ public static class LunaImageOptions
         => raw == AutoProgramInStillBank ? ExposureProgram.Auto : (ExposureProgram)raw;
 
     /// <summary>
-    /// Program names for the picker. <b>Program 3/4 is deliberately absent:</b> the camera does not take
-    /// it - a SET that names 21 with program 3 answers without listing 21 in its success list and leaves
-    /// the stored program alone (measured on fw 1.1.15, video bank). "Pro" is therefore ISO priority or
-    /// shutter priority, exactly the two levers the official app's Pro tab writes.
+    /// Program names for the picker. <b>Program 3 (Manuell) is deliberately absent.</b> Measured on
+    /// fw 1.1.15 (video bank): the camera <i>does</i> store it - a SET with program 3, ISO 400 and 1/60 s
+    /// reads back as program 3 with both values - but no effect could be shown for it, and the official
+    /// app does not offer a manual mode either. A wrong manual exposure in the stream is worse than none,
+    /// so "Pro" stays ISO priority and shutter priority, the two levers the app's Pro tab writes.
+    /// (The older note here claimed the camera drops program 3 because its answer omits type 21; that was
+    /// a misreading - the answer always names every type that was sent, whatever the camera does with it.)
     /// </summary>
     public static readonly ImageChoice[] Programs =
     {
@@ -352,11 +392,48 @@ public static class LunaImageOptions
         var packed = new List<byte>(16);
         foreach (int t in TypesFor(s, withIq3a)) ProtoVarint.WriteValue(packed, (ulong)t);
 
+        var body = PageFields(packed, inner);
+        ProtoVarint.WriteField(body, 3, functionMode);
+        return body.ToArray();
+    }
+
+    /// <summary>
+    /// The shape of a <c>GetPhotographyOptionsResp</c>: <c>{1: &lt;type list&gt;, 2: PhotographyOptions}</c> -
+    /// the page a SET carries, without the function mode. The camera answers the GET exactly like this
+    /// (measured), so the mock builds its answer with it and a test can check the round trip.
+    /// </summary>
+    public static byte[] AnswerBody(ImageSettings s)
+    {
+        var exposure = new List<byte>(16);
+        if (!IsAutoProgram(s.Program)) ProtoVarint.WriteField(exposure, ExposureProgramField, (ulong)s.Program);
+        if (s.Iso > 0) ProtoVarint.WriteField(exposure, ExposureIsoField, (ulong)s.Iso);
+        if (s.ShutterSeconds > 0) ProtoVarint.WriteDoubleField(exposure, ExposureShutterField, s.ShutterSeconds);
+
+        var inner = new List<byte>(64);
+        ProtoVarint.WriteBytesField(inner, ExposureType, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(exposure));
+        if (!MustOmitIsoCeiling(s)) ProtoVarint.WriteField(inner, IsoTopLimitType, (ulong)s.IsoCeiling);
+        ProtoVarint.WriteSignedField(inner, ExposureBiasType, s.EvTenths);
+        ProtoVarint.WriteField(inner, WhiteBalanceType, (ulong)s.Kelvin);
+        ProtoVarint.WriteField(inner, FilterType, (ulong)s.Filter);
+        ProtoVarint.WriteField(inner, FilterStrengthType, (ulong)s.FilterStrength);
+        ProtoVarint.WriteField(inner, SharpnessType, (ulong)s.Sharpness);
+        ProtoVarint.WriteField(inner, MeteringType, (ulong)s.Metering);
+        ProtoVarint.WriteField(inner, AfModeType, (ulong)s.AfMode);
+        ProtoVarint.WriteField(inner, ColorModeType, (ulong)s.ColorMode);
+
+        var packed = new List<byte>(16);
+        foreach (int t in TypesFor(s)) ProtoVarint.WriteValue(packed, (ulong)t);
+
+        return PageFields(packed, inner).ToArray();
+    }
+
+    /// <summary>The <c>{1: packed types, 2: nested options}</c> head that SET and GET answer share.</summary>
+    private static List<byte> PageFields(List<byte> packed, List<byte> inner)
+    {
         var body = new List<byte>(inner.Count + packed.Count + 8);
         ProtoVarint.WriteBytesField(body, 1, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(packed));
         ProtoVarint.WriteBytesField(body, 2, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(inner));
-        ProtoVarint.WriteField(body, 3, functionMode);
-        return body.ToArray();
+        return body;
     }
 
     /// <summary>
@@ -385,13 +462,13 @@ public static class LunaImageOptions
     /// <returns>True when the page can be sent, otherwise false with a reason in <paramref name="problem"/>.</returns>
     public static bool Validate(ImageSettings s, out string problem)
     {
-        // Program 3/4 does not exist for this camera: the SET is answered without naming type 21 and the
-        // stored program stays as it was (measured, fw 1.1.15, video bank). The official app never writes
-        // it either - its Pro tab fixes either the ISO or the shutter. Checked first so the operator gets
-        // the measured reason and not a bare "unknown program".
+        // Programm 3 (Manuell) bieten wir nicht an: die Kamera speichert es zwar samt ISO und Verschluss
+        // (gemessen), eine Wirkung liess sich aber nicht nachweisen - und die App bietet es ebenfalls nicht.
+        // Der alte Grund hier ("die Antwort nennt Typ 21 nicht") war ein Fehlschluss: die Antwort nennt
+        // immer alle gesendeten Typen. Geprueft zuerst, damit der Bediener den gemessenen Grund sieht.
         if (s.Program == ExposureProgram.Manual || (int)s.Program == 4)
         {
-            problem = $"Manuell (Programm {(int)s.Program}) nimmt die Kamera nicht an - ISO- oder Verschluss-Prioritaet waehlen";
+            problem = $"Manuell (Programm {(int)s.Program}) bietet diese Kamera nicht an - ISO- oder Verschluss-Prioritaet waehlen";
             return false;
         }
 
@@ -428,25 +505,28 @@ public static class LunaImageOptions
         if (!Meterings.Any(m => m.Value == s.Metering))
         { problem = $"Messmethode {s.Metering} steht nicht in der Liste"; return false; }
 
-        // Each priority program owns exactly one field: with the other one in the same message the camera
-        // answers without naming 21 and changes nothing (measured for 1+shutter, 2+ISO and 2+ISO+shutter).
+        // Jedes Prioritaetsprogramm besitzt genau ein Feld: die Kamera speichert das Programm und laesst
+        // das Feld des anderen Programms still liegen (gemessen: 1+Verschluss -> Verschluss bleibt auto,
+        // 2+ISO -> ISO bleibt 0; die Antwort nennt trotzdem alle Typen, sie ist kein Beleg). Die App
+        // schickt die Kombination deshalb gar nicht erst - sonst zeigt sie einen Wert, den die Kamera nie
+        // genommen hat.
         if (s.Program == ExposureProgram.IsoPriority && s.ShutterSeconds > 0)
         {
-            problem = "ISO-Prioritaet haelt den Verschluss automatisch - die Kamera weist ISO und Verschluss zusammen ab";
+            problem = "ISO-Prioritaet haelt den Verschluss automatisch - die Kamera laesst den Verschluss liegen";
             return false;
         }
 
         if (s.Program == ExposureProgram.ShutterPriority && s.Iso > 0)
         {
-            problem = "Verschluss-Prioritaet haelt den ISO automatisch - die Kamera weist ISO und Verschluss zusammen ab";
+            problem = "Verschluss-Prioritaet haelt den ISO automatisch - die Kamera laesst den ISO liegen";
             return false;
         }
 
         if (s.Program == ExposureProgram.IsoPriority && s.Iso == 0)
-        { problem = "ISO-Prioritaet ohne ISO: die Kamera weist das Programm ab - erst einen ISO waehlen"; return false; }
+        { problem = "ISO-Prioritaet ohne ISO: die Kamera laesst das Programm liegen - erst einen ISO waehlen"; return false; }
 
         if (s.Program == ExposureProgram.ShutterPriority && s.ShutterSeconds == 0)
-        { problem = "Verschluss-Prioritaet ohne Verschluss: die Kamera weist das Programm ab - erst eine Zeit waehlen"; return false; }
+        { problem = "Verschluss-Prioritaet ohne Verschluss: die Kamera laesst das Programm liegen - erst eine Zeit waehlen"; return false; }
 
         if (IsAutoProgram(s.Program) && s.Iso > 0)
         { problem = "Auto mit festem ISO: die Kamera ignoriert das ISO - ISO-Prioritaet waehlen"; return false; }
@@ -515,6 +595,77 @@ public static class LunaImageOptions
         settings = s;
         return true;
     }
+
+    /// <summary>
+    /// Die Optionsnummern, die ein Body nennt, als Text fuers Protokoll - z. B.
+    /// "21 Belichtung, 24 ISO-Deckel". Ein 8334-Body ist oft ein <b>Fragment</b> (nur die Option, die
+    /// die Kamera selbst geaendert hat); genau das zu zeigen ist die ehrliche Auskunft. Ein Fragment
+    /// als ganze Seite auszugeben hat im Log schon "Kamera meldet Auto" behauptet, obwohl die Kamera
+    /// auf ISO-Vorrang stand (gemessen 02.12.2026).
+    /// </summary>
+    public static string DescribeTypes(ReadOnlySpan<byte> body)
+    {
+        var seen = new List<int>();
+        int pos = 0;
+        while (pos < body.Length)
+        {
+            if (!ProtoVarint.TryReadTag(body, ref pos, out int field, out int wire)) break;
+            if (wire == 0)
+            {
+                if (!ProtoVarint.TryReadValue(body, ref pos, out var v)) break;
+                if (field == 1 && !seen.Contains((int)v)) seen.Add((int)v);   // Typenliste
+            }
+            else if (wire == 2)
+            {
+                if (!ProtoVarint.TryReadValue(body, ref pos, out var len)) break;
+                int end = pos + (int)len;
+                if (end > body.Length) break;
+                var nested = body.Slice(pos, (int)len);
+                if (field == 1)   // gepackte Typenliste (SET): blanke Varints, keine Tags
+                {
+                    int p = 0;
+                    while (p < nested.Length && ProtoVarint.TryReadValue(nested, ref p, out var v))
+                        if (!seen.Contains((int)v)) seen.Add((int)v);
+                }
+                else if (field == 2)   // die eigentliche Optionsliste: die Feldnummern sind die Optionen
+                {
+                    foreach (var (f, _) in ProtoVarint.ReadVarintFields(nested))
+                        if (!seen.Contains(f)) seen.Add(f);
+                }
+                pos = end;
+            }
+            else if (wire == 1) pos += 8;
+            else if (wire == 5) pos += 4;
+            else break;
+            if (pos > body.Length) break;
+        }
+
+        if (seen.Count == 0) return "keine Option genannt";
+        var text = new System.Text.StringBuilder();
+        foreach (int n in seen)
+        {
+            if (text.Length > 0) text.Append(", ");
+            text.Append(n).Append(' ').Append(OptionName(n));
+        }
+        return text.ToString();
+    }
+
+    /// <summary>Deutscher Kurzname einer Optionsnummer - nur fuer das Protokoll, unbekannte bleiben nackt.</summary>
+    private static string OptionName(int type) => type switch
+    {
+        SharpnessType => "Schaerfe",
+        ExposureBiasType => "EV",
+        FilterType => "Filter",
+        ExposureType => "Belichtung",
+        IsoTopLimitType => "ISO-Deckel",
+        ColorModeType => "Farbmodus",
+        WhiteBalanceType => "Weissabgleich",
+        MeteringType => "Messung",
+        AfModeType => "AF",
+        FilterStrengthType => "Filterstaerke",
+        Iq3aModeType => "Betriebsart",
+        _ => "?",
+    };
 
     private static ImageSettings Merge(ImageSettings into, ImageSettings from)
         => into with

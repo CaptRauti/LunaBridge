@@ -22,6 +22,7 @@ public sealed class MockCameraServer : IAsyncDisposable
     private readonly IReadOnlyList<byte[]> _accessUnits;
     private readonly object _writeLock = new();
     private readonly object _zoomLock = new();
+    private readonly object _imageLock = new();
     private TcpClient? _client;
     private NetworkStream? _stream;
     private byte _seq;
@@ -29,11 +30,26 @@ public sealed class MockCameraServer : IAsyncDisposable
     private double _zoom = 1.0;
     private double? _lastZoomRequested;
     private bool _lastZoomAccepted;
+    private ImageSettings _image = new();
+    private int _imageSets;
 
     public int Port { get; }
 
     /// <summary>The zoom the fake camera holds, in <b>camera</b> units (1.0..15.0).</summary>
     public double Zoom { get { lock (_zoomLock) return _zoom; } }
+
+    /// <summary>The image settings page the fake camera holds - what a read-back sees.</summary>
+    public ImageSettings Image { get { lock (_imageLock) return _image; } }
+
+    /// <summary>How many image pages arrived. Lets a test see that the read-back costs no extra SETs.</summary>
+    public int ImageSets { get { lock (_imageLock) return _imageSets; } }
+
+    /// <summary>
+    /// How long the fake camera takes to adopt the fields the real one adopts late (white balance,
+    /// metering, sharpness). 0 means at once. With a delay set, the first read-back after a SET still
+    /// shows the old page - which is the bug the settle loop guards against.
+    /// </summary>
+    public TimeSpan ImageLateDelay { get; set; } = TimeSpan.Zero;
 
     /// <summary>The last zoom that arrived on the wire, in camera units - what a test asserts on to see
     /// whether display units were converted before sending.</summary>
@@ -104,8 +120,8 @@ public sealed class MockCameraServer : IAsyncDisposable
 
                     byte[] reply = msg.Code switch
                     {
-                        LunaCommands.SetPhotographyOptions => ApplyZoomSet(msg.Payload),
-                        LunaCommands.GetPhotographyOptions => ZoomReport(),
+                        LunaCommands.SetPhotographyOptions => ApplyPhotographySet(msg.Payload),
+                        LunaCommands.GetPhotographyOptions => PhotographyReport(msg.Payload),
                         _ => Array.Empty<byte>(),
                     };
 
@@ -150,6 +166,128 @@ public sealed class MockCameraServer : IAsyncDisposable
         var o = new List<byte>(2);
         ProtoVarint.WriteField(o, 1, LunaPhotography.ZoomScaleType);
         return o.ToArray();
+    }
+
+    /// <summary>
+    /// cmd 9 carries two pages: the zoom (type 53 only) and the image settings page (the exposure and
+    /// image types). The page is recognised by its own types, exactly as <c>LunaImageOptions.TryParse</c>
+    /// does for the device.
+    /// </summary>
+    private byte[] ApplyPhotographySet(ReadOnlySpan<byte> payload)
+    {
+        if (LunaImageOptions.TryParse(NestedOptions(payload), out var page)) return ApplyImageSet(page);
+        return ApplyZoomSet(payload);
+    }
+
+    /// <summary>
+    /// Stores the page and answers with the type list, like the device: it names every type that was
+    /// sent, whether or not it takes the value. With <see cref="ImageLateDelay"/> the late fields arrive
+    /// afterwards, so the first read-back still shows the old ones.
+    /// </summary>
+    private byte[] ApplyImageSet(ImageSettings page)
+    {
+        lock (_imageLock)
+        {
+            _imageSets++;
+            if (ImageLateDelay <= TimeSpan.Zero)
+            {
+                _image = page;
+            }
+            else
+            {
+                // Die Felder, die die Kamera sofort hat, sofort setzen - die verzoegerten erst spaeter.
+                _image = page with
+                {
+                    Kelvin = _image.Kelvin, Metering = _image.Metering, Sharpness = _image.Sharpness,
+                };
+                var target = page;
+                var delay = ImageLateDelay;
+                _ = Task.Run(async () =>
+                {
+                    try { await Task.Delay(delay); } catch { return; }
+                    lock (_imageLock)
+                        _image = _image with
+                        {
+                            Kelvin = target.Kelvin, Metering = target.Metering, Sharpness = target.Sharpness,
+                        };
+                });
+            }
+        }
+
+        var accepted = new List<byte>(LunaImageOptions.TypesFor(page).Count * 2);
+        foreach (int t in LunaImageOptions.TypesFor(page)) ProtoVarint.WriteField(accepted, 1, (ulong)t);
+        return accepted.ToArray();
+    }
+
+    /// <summary>Answers <c>GET_PHOTOGRAPHY_OPTIONS</c>: the zoom for a request that names type 53, the
+    /// image page for the exposure/image types.</summary>
+    private byte[] PhotographyReport(ReadOnlySpan<byte> payload)
+        => NamesType(payload, LunaPhotography.ZoomScaleType) ? ZoomReport() : LunaImageOptions.AnswerBody(Image);
+
+    /// <summary>The <c>{2: ...}</c> part of a cmd 9 body - the nested options, or empty.</summary>
+    private static ReadOnlySpan<byte> NestedOptions(ReadOnlySpan<byte> payload)
+    {
+        int pos = 0;
+        while (pos < payload.Length)
+        {
+            if (!ProtoVarint.TryReadTag(payload, ref pos, out int field, out int wire)) break;
+            if (wire == 2)
+            {
+                if (!ProtoVarint.TryReadValue(payload, ref pos, out var len)) break;
+                int end = pos + (int)len;
+                if (end > payload.Length) break;
+                if (field == 2) return payload.Slice(pos, (int)len);
+                pos = end;
+            }
+            else if (wire == 0)
+            {
+                if (!ProtoVarint.TryReadValue(payload, ref pos, out _)) break;
+            }
+            else break;
+        }
+        return ReadOnlySpan<byte>.Empty;
+    }
+
+    /// <summary>True when a cmd 10 type list names a type - packed or one varint per type.</summary>
+    private static bool NamesType(ReadOnlySpan<byte> payload, int type)
+    {
+        int pos = 0;
+        while (pos < payload.Length)
+        {
+            if (!ProtoVarint.TryReadTag(payload, ref pos, out int field, out int wire)) break;
+            if (field != 1) { if (!SkipField(payload, ref pos, wire)) break; continue; }
+            if (wire == 0)
+            {
+                if (!ProtoVarint.TryReadValue(payload, ref pos, out var v)) break;
+                if ((int)v == type) return true;
+            }
+            else if (wire == 2)
+            {
+                if (!ProtoVarint.TryReadValue(payload, ref pos, out var len)) break;
+                int end = pos + (int)len;
+                if (end > payload.Length) break;
+                int p = pos;
+                while (p < end && ProtoVarint.TryReadValue(payload, ref p, out var v))
+                    if ((int)v == type) return true;
+                pos = end;
+            }
+            else break;
+        }
+        return false;
+    }
+
+    private static bool SkipField(ReadOnlySpan<byte> payload, ref int pos, int wire)
+    {
+        switch (wire)
+        {
+            case 0: return ProtoVarint.TryReadValue(payload, ref pos, out _);
+            case 1: pos += 8; return pos <= payload.Length;
+            case 2:
+                if (!ProtoVarint.TryReadValue(payload, ref pos, out var len)) return false;
+                pos += (int)len; return pos <= payload.Length;
+            case 5: pos += 4; return pos <= payload.Length;
+            default: return false;
+        }
     }
 
     /// <summary>Answers <c>GET_PHOTOGRAPHY_OPTIONS</c> with <c>{1: [53], 2: {53: zoom}}</c>.</summary>

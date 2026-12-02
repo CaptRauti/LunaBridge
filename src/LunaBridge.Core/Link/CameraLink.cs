@@ -130,6 +130,16 @@ public sealed class CameraLink : IAsyncDisposable
     private const int ZoomPollMs = 150;
     private const int ZoomSettleMaxMs = 2000;
 
+    /// <summary>
+    /// Ruecklesen der Bildseite: die Kamera uebernimmt einzelne Felder verzoegert. Gemessen am 02.12.2026
+    /// an der Luna Ultra: Weissabgleich auf einen Wert 1,5-3,5 s (auf Auto dagegen unter 0,3 s),
+    /// Messmethode 0,3-1,5 s, Schaerfe einmal erst nach mehr als 20 s. Ein einzelner Blick direkt nach
+    /// dem SET zeigt deshalb regelmaessig den alten Stand - und die Oberflaeche sprang darauf zurueck.
+    /// Deshalb lesen, bis die verzoegerten Felder passen, mit Deckel.
+    /// </summary>
+    private const int ImageSettlePollMs = 400;
+    private const int ImageSettleMaxMs = 8000;
+
     /// <summary>Last zoom the camera reported - see <see cref="LastZoom"/>.</summary>
     private double _lastZoom = double.NaN;
     /// <summary>Last image settings page the camera reported - see <see cref="LastImageSettings"/>.</summary>
@@ -320,7 +330,7 @@ public sealed class CameraLink : IAsyncDisposable
             await stream.FlushAsync(ct);
         }
         finally { _writeLock.Release(); }
-        if (!quiet) Log?.Invoke($"-> cmd {code}");
+        if (!quiet) Log?.Invoke($"-> cmd {code}" + (payload.Length > 0 ? $" body={Hex(payload)}" : ""));
     }
 
     /// <summary>Best-effort command send; false when not connected or on I/O error.</summary>
@@ -669,10 +679,12 @@ public sealed class CameraLink : IAsyncDisposable
     /// so the caller and the UI show what the camera stored rather than what was asked for.
     /// </summary>
     /// <remarks>
-    /// The acceptance test is the answer's <c>success_types</c> list: the camera names only what it
-    /// actually applied, so an empty list - or one naming none of our types - is a refusal, not a
-    /// success. See <see cref="LunaImageOptions"/> for the measured page layout and its traps (a manual
-    /// ISO together with an ISO ceiling is one: the page is then ignored).
+    /// Die Antwort der Kamera nennt die Typen, die sie verarbeitet hat - und zwar alle angeforderten,
+    /// auch wenn sie einen Wert nicht uebernimmt (gemessen: Messmethode 2 und Farbmodus 3 werden still
+    /// fallengelassen, stehen aber in der Liste). Die Liste ist also kein Beleg dafuer, dass ein Wert
+    /// angekommen ist - das ist allein das Ruecklesen. Sie dient hier nur als Netz: nennt die Antwort
+    /// keinen unserer Typen, hat die Seite die Kamera gar nicht erreicht.
+    /// Siehe <see cref="LunaImageOptions"/> fuer den gemessenen Seitenaufbau und seine Fallen.
     /// </remarks>
     /// <param name="settings">The whole page. <c>new ImageSettings()</c> means "back to Auto".</param>
     /// <param name="readBack">True for a committed change, false while a slider is being dragged (the
@@ -684,6 +696,12 @@ public sealed class CameraLink : IAsyncDisposable
 
         var body = LunaImageOptions.SetBody(settings);
         var sent = LunaImageOptions.TypesFor(settings);
+
+        // Mit festem ISO laesst SetBody die Obergrenze weg (sonst verwirft die Kamera die ganze
+        // Belichtung und geht auf Auto) - der Bediener soll sehen, dass sein Wert deshalb nicht mitging.
+        if (settings.Iso > 0 && settings.IsoCeiling > 0)
+            Log?.Invoke($"BILD: ISO-Obergrenze {settings.IsoCeiling} faellt weg - mit festem ISO verwirft die Kamera sonst die ganze Belichtung");
+
         uint id = Interlocked.Increment(ref _nextId);
         var tcs = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
         _pending[id] = tcs;
@@ -710,7 +728,7 @@ public sealed class CameraLink : IAsyncDisposable
                 return true;
             }
 
-            if (await GetImageSettingsAsync(t).ConfigureAwait(false) is { } settled)
+            if (await SettleImageAsync(settings, t).ConfigureAwait(false) is { } settled)
             {
                 Log?.Invoke($"BILD gesetzt und zurueckgelesen: {settled.ExposureSummary()}");
             }
@@ -732,6 +750,42 @@ public sealed class CameraLink : IAsyncDisposable
         }
         finally { _pending.TryRemove(id, out _); }
     }
+
+    /// <summary>
+    /// Liest die Bildseite zurueck, bis die verzoegerten Felder die angeforderten Werte zeigen - oder
+    /// bis <see cref="ImageSettleMaxMs"/> erreicht ist.
+    /// </summary>
+    /// <remarks>
+    /// Passt die Seite nicht, ist das Ergebnis trotzdem die Wahrheit: die Kamera laesst ungueltige Werte
+    /// einfach stehen (etwa einen Filter in Dolby Vision oder eine Messmethode, die sie nicht kennt), und
+    /// dann hilft Warten nicht. Nur frueh aufgeben darf man nicht - sonst liest man den alten Stand und
+    /// die Oberflaeche faellt auf ihn zurueck.
+    /// </remarks>
+    private async Task<ImageSettings?> SettleImageAsync(ImageSettings wanted, TimeSpan t)
+    {
+        var deadline = DateTime.UtcNow.AddMilliseconds(ImageSettleMaxMs);
+        ImageSettings? read = null;
+        while (true)
+        {
+            if (await GetImageSettingsAsync(t).ConfigureAwait(false) is { } v)
+            {
+                read = v;
+                if (ShowsLateOptions(wanted, v)) break;
+            }
+            if (DateTime.UtcNow >= deadline) break;
+            try { await Task.Delay(ImageSettlePollMs); } catch { break; }
+        }
+        return read;
+    }
+
+    /// <summary>
+    /// Die Felder, die die Kamera verzoegert uebernimmt (Weissabgleich, Messmethode, Schaerfe) - nur sie
+    /// entscheiden, ob weiter gelesen wird. Die uebrigen Felder stehen sofort.
+    /// </summary>
+    private static bool ShowsLateOptions(ImageSettings wanted, ImageSettings read)
+        => read.Kelvin == wanted.Kelvin
+           && read.Metering == wanted.Metering
+           && read.Sharpness == wanted.Sharpness;
 
     /// <summary>
     /// cmd 10 <c>GET_PHOTOGRAPHY_OPTIONS</c> for the whole image settings page. Null when the camera did
@@ -814,13 +868,23 @@ public sealed class CameraLink : IAsyncDisposable
     /// </remarks>
     public double LastZoom => Volatile.Read(ref _lastZoom);
 
+    /// <summary>
+    /// Hexdarstellung fuer das Protokoll: die ganze Nachricht bis <paramref name="max"/> Byte, darueber
+    /// gekuerzt <b>mit</b> Marker. Ein stilles Abschneiden hat schon einmal ein Byte verschluckt - die
+    /// 65 Byte lange Bildseite stand als 64 Byte im Log und ausgerechnet das letzte Feld fehlte
+    /// (gemessen 02.12.2026).
+    /// </summary>
+    private static string Hex(byte[] payload, int max = 512)
+        => payload.Length <= max
+            ? Convert.ToHexString(payload)
+            : Convert.ToHexString(payload.AsSpan(0, max)) + $"...+{payload.Length - max}B";
+
     private void HandleMessage(LunaMessage m)
     {
         // Resolve a pending request/response wait first (the camera echoes our message id),
         // then let subscribers see everything - the UI needs 8234 and 8302 as well.
         if (_pending.TryRemove(m.MessageId, out var pending)) pending.TrySetResult(m.Payload);
         Message?.Invoke(m);
-
         if (m.Code == LunaCommands.PhotographyOptionsChanged) // notification 8334
         {
             // The camera changed an option on its own (mode change -> zoom back to 1.0). Only react
@@ -840,7 +904,13 @@ public sealed class CameraLink : IAsyncDisposable
                 seen = true;
                 if (Interlocked.Exchange(ref _imageSettingsStale, 1) == 0)
                 {
-                    Log?.Invoke($"Kamera meldet Bildoption {image.ExposureSummary()} - Seite wird nachgelesen");
+                    // NICHT image.ExposureSummary() zeigen: der Body nennt oft nur die eine Option,
+                    // die die Kamera geaendert hat, und die uebrigen Felder sind dann 0. Ein Fragment
+                    // als Seite auszugeben liest sich im Log wie "Kamera meldet Auto", obwohl sie auf
+                    // ISO-Vorrang steht (gemessen 02.12.2026) - das schickt die Fehlersuche in die
+                    // falsche Richtung. Nur sagen, was wirklich dasteht: die genannten Optionen.
+                    Log?.Invoke($"Kamera meldet Bildoption geaendert ({LunaImageOptions.DescribeTypes(m.Payload)}) " +
+                                $"- Seite wird nachgelesen (body={Hex(m.Payload, 48)})");
                     _ = Task.Run(async () =>
                     {
                         try { await GetImageSettingsAsync().ConfigureAwait(false); }
@@ -851,7 +921,7 @@ public sealed class CameraLink : IAsyncDisposable
             }
             if (!seen)
             {
-                Log?.Invoke($"<- Option geaendert, Body {Convert.ToHexString(m.Payload.AsSpan(0, Math.Min(m.Payload.Length, 32)))}");
+                Log?.Invoke($"<- Option geaendert, Body {Hex(m.Payload, 32)}");
             }
         }
         else if (m.Code == LunaCommands.StreamInfo) // notification 8234
@@ -891,9 +961,7 @@ public sealed class CameraLink : IAsyncDisposable
         else
         {
             Log?.Invoke($"<- msg code={m.Code} id=0x{m.RawMessageId:X8} len={m.Payload.Length}" +
-                        (m.Payload.Length > 0
-                            ? $" body={Convert.ToHexString(m.Payload.AsSpan(0, Math.Min(m.Payload.Length, 64)))}"
-                            : ""));
+                        (m.Payload.Length > 0 ? $" body={Hex(m.Payload)}" : ""));
         }
     }
 
