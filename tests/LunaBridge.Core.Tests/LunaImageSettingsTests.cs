@@ -369,22 +369,19 @@ public class LunaImageSettingsTests
     // --- what the camera refuses ---------------------------------------------------------------
 
     /// <summary>
-    /// Program 3 (and 4) is not a lever we offer: the camera <i>does</i> store program 3 with ISO and
-    /// shutter (measured: program 3 + ISO 400 + 1/60 s reads back complete), but no effect could be shown
-    /// for it and the official app has no manual mode - so the page is refused here and the GUI never
-    /// shows a Pro that does nothing. (The older note said the camera refuses program 3 because its answer
-    /// omits type 21; that was a misreading - the answer always names every type that was sent.)
+    /// Programm 4 kennt die Kamera wirklich nicht - sie lehnt es ab (gemessen, fw 1.1.15). Programm 3
+    /// (Manuell) wurde hier frueher mit abgewiesen, weil sich keine Wirkung zeigen liess; seit der Messung
+    /// vom 02.12.2026 ist es erlaubt, weil die Kamera ISO und Verschluss zusammen nur mit Programm 3
+    /// speichert (siehe die Tests darunter).
     /// </summary>
     [Theory]
-    [InlineData(3)]
     [InlineData(4)]
     public void ValidateRefusesTheProgramTheCameraDoesNotOffer(int program)
     {
         var s = new ImageSettings(Program: (ExposureProgram)program, Iso: 400);
 
         Assert.False(LunaImageOptions.Validate(s, out var problem));
-        Assert.Contains($"Programm {program}", problem);
-        Assert.Contains("bietet diese Kamera nicht an", problem);
+        Assert.Contains($"unbekanntes Belichtungsprogramm {program}", problem);
     }
 
     /// <summary>
@@ -432,12 +429,32 @@ public class LunaImageSettingsTests
         Assert.True(LunaImageOptions.Validate(ImageSettings.Auto, out var p3), p3);
     }
 
-    /// <summary>The picker must not offer a program the camera refuses.</summary>
+    /// <summary>
+    /// Manuell (Programm 3) ist seit der Messung vom 02.12.2026 erlaubt: die Kamera speichert ISO und
+    /// Verschluss zusammen nur dann (ISO-Prio mit Verschluss faellt dagegen weg). Ob die Belichtung
+    /// sichtbar wirkt, beurteilt der Bediener am Bild - gemessen ist nur, dass sie gespeichert wird.
+    /// </summary>
     [Fact]
-    public void TheProgramPickerOffersOnlyWhatTheCameraTakes()
+    public void ValidateAcceptsManualWithBothLevers()
     {
-        Assert.DoesNotContain(LunaImageOptions.Programs, p => p.Value == (int)ExposureProgram.Manual);
-        Assert.Equal(new[] { 0, 1, 2 }, LunaImageOptions.Programs.Select(p => p.Value).ToArray());
+        var page = new ImageSettings(Program: ExposureProgram.Manual, Iso: 400, ShutterSeconds: 1 / 60.0);
+        Assert.True(LunaImageOptions.Validate(page, out var p), p);
+        Assert.Equal(new[] { 0, 1, 2, 3 }, LunaImageOptions.Programs.Select(x => x.Value).ToArray());
+    }
+
+    /// <summary>Ein Manuell-SET traegt Programm, ISO und Verschluss - und laesst die Obergrenze weg,
+    /// sonst wirft die Kamera die ganze Belichtung weg (gemessen 02.12.2026).</summary>
+    [Fact]
+    public void AManualPageCarriesBothLeversAndLeavesTheCeilingOut()
+    {
+        var body = LunaImageOptions.SetBody(new ImageSettings(
+            Program: ExposureProgram.Manual, Iso: 800, ShutterSeconds: 1 / 60.0, IsoCeiling: 3200));
+
+        Assert.True(LunaImageOptions.TryParse(body, out var back));
+        Assert.Equal(ExposureProgram.Manual, back.Program);
+        Assert.Equal(800, back.Iso);
+        Assert.Equal(1 / 60.0, back.ShutterSeconds);
+        Assert.Equal(0, back.IsoCeiling);
     }
 
     /// <summary>

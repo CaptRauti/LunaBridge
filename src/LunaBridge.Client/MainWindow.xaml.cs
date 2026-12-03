@@ -1062,10 +1062,10 @@ public partial class MainWindow : Window
     /// dem, was in den Feldern steht.
     /// </summary>
     /// <remarks>
-    /// Die Kamera kennt <b>kein</b> Programm 3: sie nimmt es nicht an und laesst das gespeicherte
-    /// Programm stehen - genau deshalb sprang der Schalter frueher sofort auf Auto zurueck. "Pro" ist
-    /// deshalb ISO-Prioritaet mit festem ISO; wer den Verschluss festlegen will, stellt ihn unten, dann
-    /// schaltet <see cref="SyncExposureProgram"/> auf Verschluss-Prioritaet um.
+    /// "Pro" faengt mit ISO-Prioritaet und festem ISO an, weil die Kamera ISO-Prio ohne ISO abweist
+    /// (gemessen auf fw 1.1.15). Wer den Verschluss dazustellt, landet in <b>Manuell</b> (Programm 3) -
+    /// das ist die Kombination, mit der die Kamera beide Werte zusammen annimmt (gemessen 02.12.2026);
+    /// ob die Belichtung sichtbar wirkt, beurteilt der Bediener am Bild.
     /// </remarks>
     private async void ImageMode_Changed(object sender, RoutedEventArgs e)
     {
@@ -1092,10 +1092,10 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Programm und Belichtungsfeld zusammenhalten. ISO und Verschluss nimmt die Kamera <b>nie</b>
-    /// zusammen an: Programm 1 mit Verschluss, Programm 2 mit ISO und Programm 2 mit beidem werden
-    /// abgewiesen, ohne dass sich etwas aendert (gemessen, fw 1.1.15). Es gilt das zuletzt gestellte
-    /// Feld, das andere geht sichtbar auf Auto.
+    /// Programm und Belichtungsfeld zusammenhalten. Die Kamera nimmt ISO und Verschluss zusammen nur mit
+    /// Programm 3 (Manuell) an: Programm 1 mit Verschluss und Programm 2 mit ISO werden abgewiesen, ohne
+    /// dass sich etwas aendert (gemessen, fw 1.1.15). Stehen beide Felder gesetzt, ist Manuell also die
+    /// gueltige Kombination; sonst gilt das zuletzt gestellte Feld und das andere geht sichtbar auf Auto.
     /// </summary>
     private void SyncExposureProgram(bool shutterTouched)
     {
@@ -1107,6 +1107,24 @@ public partial class MainWindow : Window
         {
             bool shutterSet = SelectedShutterSeconds() > 0;
             int iso = ChoiceValue(ImageIsoBox);
+
+            // Manuell bleibt Manuell: der Bediener hat es ausdruecklich gewaehlt, und nur hier nimmt die
+            // Kamera beide Werte zusammen. Sonst wuerde jede ISO-Aenderung ihn in die ISO-Prioritaet
+            // werfen und den Verschluss loeschen.
+            if ((ExposureProgram)ChoiceValue(ImageProgramBox) == ExposureProgram.Manual)
+            {
+                if (iso == 0 && !shutterSet)
+                    SelectChoice(ImageProgramBox, new ImageChoice((int)ExposureProgram.Auto, "Auto"));
+                return;
+            }
+
+            // Beide Felder gesetzt: das ist genau Manuell (Programm 3) - die einzige Kombination, in der
+            // die Kamera ISO und Verschluss zugleich behaelt (gemessen 02.12.2026).
+            if (iso > 0 && shutterSet)
+            {
+                SelectChoice(ImageProgramBox, new ImageChoice((int)ExposureProgram.Manual, "Manuell (ISO + Verschluss)"));
+                return;
+            }
 
             if (shutterTouched && shutterSet)
             {

@@ -16,12 +16,12 @@ public enum ExposureProgram
     /// <summary>Program 2: the operator picks the shutter, the camera picks the ISO.</summary>
     ShutterPriority = 2,
     /// <summary>
-    /// Program 3: <b>the camera does not take this one.</b> A SET naming type 21 with program 3 is
-    /// answered without 21 in its success list and the stored program stays as it was; program 4 behaves
-    /// the same (measured, fw 1.1.15, video bank). The official app's Pro tab fixes either the ISO
-    /// (program 1) or the shutter (program 2) - it never sends 3. Kept in the enum so a raw read of 3 is
-    /// named, but it is not offered by <see cref="LunaImageOptions.Programs"/> and
-    /// <see cref="LunaImageOptions.Validate"/> refuses it.
+    /// Program 3: both levers fixed at once. <b>Measured 02.12.2026 (fw 1.1.22, video bank): the camera
+    /// stores it</b> - a SET with program 3, ISO 400 and 1/60 s reads back as program 3 with both values -
+    /// but an effect could not be shown over the protocol: the preview's frame rate did not change, not
+    /// even with 1/5 s in shutter priority as a control. It is offered so the operator can judge the
+    /// picture itself (a manual exposure the camera ignores stays bright, which the preview shows).
+    /// Program 4, which the camera really does refuse, is not in <see cref="LunaImageOptions.Programs"/>.
     /// </summary>
     Manual = 3,
 }
@@ -290,19 +290,18 @@ public static class LunaImageOptions
         => raw == AutoProgramInStillBank ? ExposureProgram.Auto : (ExposureProgram)raw;
 
     /// <summary>
-    /// Program names for the picker. <b>Program 3 (Manuell) is deliberately absent.</b> Measured on
-    /// fw 1.1.15 (video bank): the camera <i>does</i> store it - a SET with program 3, ISO 400 and 1/60 s
-    /// reads back as program 3 with both values - but no effect could be shown for it, and the official
-    /// app does not offer a manual mode either. A wrong manual exposure in the stream is worse than none,
-    /// so "Pro" stays ISO priority and shutter priority, the two levers the app's Pro tab writes.
-    /// (The older note here claimed the camera drops program 3 because its answer omits type 21; that was
-    /// a misreading - the answer always names every type that was sent, whatever the camera does with it.)
+    /// Program names for the picker. <b>Program 3 (Manuell) is offered since 02.12.2026.</b> The camera
+    /// stores it together with ISO and shutter (measured), and it is the only way to fix both levers at
+    /// once - ISO priority with a shutter, or the reverse, is dropped. What could not be shown is that the
+    /// exposure takes effect (the frame rate did not move, control with 1/5 s in shutter priority likewise),
+    /// so the operator judges it on the picture. Program 4 is truly refused and stays out.
     /// </summary>
     public static readonly ImageChoice[] Programs =
     {
         new((int)ExposureProgram.Auto, "Auto"),
         new((int)ExposureProgram.IsoPriority, "ISO-Prioritaet"),
         new((int)ExposureProgram.ShutterPriority, "Verschluss-Prioritaet"),
+        new((int)ExposureProgram.Manual, "Manuell (ISO + Verschluss)"),
     };
 
     private static int[] BuildThirdStops()
@@ -462,16 +461,9 @@ public static class LunaImageOptions
     /// <returns>True when the page can be sent, otherwise false with a reason in <paramref name="problem"/>.</returns>
     public static bool Validate(ImageSettings s, out string problem)
     {
-        // Programm 3 (Manuell) bieten wir nicht an: die Kamera speichert es zwar samt ISO und Verschluss
-        // (gemessen), eine Wirkung liess sich aber nicht nachweisen - und die App bietet es ebenfalls nicht.
-        // Der alte Grund hier ("die Antwort nennt Typ 21 nicht") war ein Fehlschluss: die Antwort nennt
-        // immer alle gesendeten Typen. Geprueft zuerst, damit der Bediener den gemessenen Grund sieht.
-        if (s.Program == ExposureProgram.Manual || (int)s.Program == 4)
-        {
-            problem = $"Manuell (Programm {(int)s.Program}) bietet diese Kamera nicht an - ISO- oder Verschluss-Prioritaet waehlen";
-            return false;
-        }
-
+        // Programm 3 (Manuell) ist jetzt erlaubt: die Kamera speichert ISO und Verschluss zusammen, wenn
+        // das Programm 3 sagt (gemessen 02.12.2026 - der alte Grund hier, "die Antwort nennt Typ 21 nicht",
+        // war ein Fehlschluss). Was die Liste nicht kennt - etwa 4 -, wird weiter abgewiesen.
         if (!Programs.Any(p => p.Value == (int)s.Program) && (int)s.Program != AutoProgramInStillBank)
         { problem = $"unbekanntes Belichtungsprogramm {(int)s.Program}"; return false; }
 
