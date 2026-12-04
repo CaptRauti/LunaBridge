@@ -150,7 +150,7 @@ both ship in the release archive and next to the client in `help\`.
 Rebuilding the release archive yourself:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.1.14
+powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.1.15
 ```
 
 ## Two cameras, two adapters
@@ -241,6 +241,8 @@ carries a `192.168.42.0/24` route, so the main adapter keeps internet/LAN.
 | 16 | Adapter binding survives a reboot (interface GUID instead of the adapter number) | ✅ done (1.1.12) |
 | 17 | Zoom bar and lens choice (wide 1–15×, tele 4.5–22.5×), tele window | ✅ done (1.1.13) |
 | 18 | Camera control from the PC: recording, deep tracking, live preview in the app, and the file name of a recording | ✅ done (1.1.14) |
+| 19 | Virtual camera survives a service restart (the stale ring is replaced instead of the device going dead) | ✅ done (1.1.15) |
+| 20 | NDI output: every service announces its picture as its own NDI source (OBS/DistroAV, vMix) | ✅ done (1.1.15) |
 
 Phases 0–5 are verified against a real Luna Ultra: BLE bootstrap and Wi-Fi join on
 the real hardware, then live HEVC demux, Media Foundation decode (720p30) into the
@@ -288,7 +290,7 @@ geometry problem but double operation.
 
 ```bash
 dotnet build
-dotnet test          # 239 tests, incl. a real HEVC round trip verified with ffprobe
+dotnet test          # 267 tests, incl. a real HEVC round trip verified with ffprobe
 ```
 
 ## Session hygiene (why the gimbal stays awake)
