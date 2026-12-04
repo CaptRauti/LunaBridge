@@ -3,7 +3,8 @@
 [English](README.md) | **Deutsch**
 
 Verwandelt eine **Insta360 Luna Ultra** in eine **Windows-Webcam** — über WLAN, ohne
-Handy dazwischen.
+Handy dazwischen. Bild **und** Kamerasteuerung vom PC: Gimbal, Zoom und Objektiv,
+Belichtung und Weissabgleich, **Aufnahme**, **Deep Tracking**, Live-Vorschau.
 
 Der Live-Stream der Kamera ist ein reverse-engineerter HEVC-Stream auf dem eigenen
 WLAN-Access-Point der Kamera (`192.168.42.1`, TCP `6666`, UCD2-Framing). LunaBridge
@@ -61,6 +62,15 @@ Client macht dasselbe auf Knopfdruck (z. B. nachdem die Kamera aus war), und **H
 eine Kurzanleitung direkt in der App — sechs Schritte zum Bild, WLAN-Hilfe, Fehlersuche — mit
 Knopf zur vollständigen PDF. Das funktioniert auch im Kamera-WLAN, wo es kein Internet gibt.
 
+**Kamera vom PC steuern (1.1.13/1.1.14):** Der Client bedient die **Kamera** über den Dienst, nicht
+über die App der Kamera. **Gimbal** (Schwenk/Neige, mit der Option oben), **Zoom-Leiste mit
+Objektivwahl** (Weitwinkel 1–15×, Tele 4,5–22,5×) und ein **Tele-Fenster**, das die Telelinse aus dem
+Stream herausschneidet (1.1.13). **Aufnahme starten/stoppen** läuft **in der Kamera mit den dort
+eingestellten Werten**, und **das Live-Bild läuft während der Aufnahme weiter** (gemessen: unverändert
+~30 fps); die Datei bleibt auf der Karte der Kamera, die App zeigt ihren Namen (1.1.14). **Deep
+Tracking starten/stoppen** wirkt wie ein Tastendruck am Joystick der Kamera, und die **Live-Vorschau
+in der App** zeigt das Bild mit dem Tracking-Rechteck als roten Rahmen darüber (1.1.14).
+
 Die Dateien sind nicht signiert, SmartScreen warnt deshalb einmal — das ist erwartet.
 Schritt-für-Schritt-Anleitung, Diagnose und Deinstallation:
 [Installationsanleitung](packaging/install/README-INSTALL.md) · [English](packaging/install/README-INSTALL.en.md).
@@ -71,7 +81,7 @@ beide liegen auch im Release-Archiv und neben dem Client in `help\`.
 Das Release-Archiv selbst bauen:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.1.5
+powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.1.14
 ```
 
 ## Zwei Kameras, zwei Adapter
@@ -145,6 +155,13 @@ LAN behält.
 | 9 | WLAN-Auto-Verbindung beim Dienststart, WLAN-Reconnect-Knopf, Hilfe in der App, Handbücher als PDF im Archiv | ✅ fertig (1.1.5) |
 | 10 | WLAN-Join im Betrieb jede Minute wiederholen, solange kein Bild ankommt (Kamera später einschaltbar) | ✅ fertig (1.1.6) |
 | 11 | Bildfehler aus der virtuellen Kamera: Dienst skaliert auf die Ringgröße, Filter prüft den Ring-Header und liefert schwarz statt eines versetzten Bildes | ✅ fertig (1.1.7) |
+| 12 | Stillstand behebt sich selbst: kommen minutenlang keine Frames, baut der Dienst die Sitzung selbst neu auf | ✅ fertig (1.1.8) |
+| 13 | Installer: `-WlanSsid` mit Leerzeichen nimmt Kamera 1 den Dienst nicht mehr, und `--if-index` überlebt die Dienst-Registrierung | ✅ fertig (1.1.9) |
+| 14 | Seitenverhältnis-treue Skalierung in den Ring (schwarze Balken statt gestrecktem Bild) | ✅ fertig (1.1.10) |
+| 15 | BLE-Kopplung läuft durch statt mit `error` abzubrechen | ✅ fertig (1.1.11) |
+| 16 | Adapterbindung überlebt den Neustart (Interface-GUID statt Adapternummer) | ✅ fertig (1.1.12) |
+| 17 | Zoom-Leiste und Objektivwahl (Weitwinkel 1–15×, Tele 4,5–22,5×), Tele-Fenster | ✅ fertig (1.1.13) |
+| 18 | Kamera vom PC steuern: Aufnahme, Deep Tracking, Live-Vorschau in der App und der Dateiname einer Aufnahme | ✅ fertig (1.1.14) |
 
 Die Phasen 0–5 sind gegen eine echte Luna Ultra verifiziert: BLE-Bootstrap und
 WLAN-Beitritt an der echten Hardware, danach Live-HEVC-Demux, Media-Foundation-Decode
@@ -193,7 +210,7 @@ kein Geometrie-Problem, sondern Doppelbetrieb.
 
 ```bash
 dotnet build
-dotnet test          # 88 Tests, inkl. echter HEVC-Roundtrip, mit ffprobe verifiziert
+dotnet test          # 239 Tests, inkl. echter HEVC-Roundtrip, mit ffprobe verifiziert
 ```
 
 ## Session-Hygiene (warum der Gimbal wach bleibt)

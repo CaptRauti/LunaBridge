@@ -3,6 +3,8 @@
 **English** | [Deutsch](README.de.md)
 
 Turn an **Insta360 Luna Ultra** into a **Windows webcam** — over Wi-Fi, no phone in the loop.
+Picture **and** camera control from the PC: gimbal, zoom and lens, exposure and white balance,
+**recording**, **deep tracking**, live preview.
 
 The camera's live preview is a reverse-engineered HEVC stream on the camera's own
 Wi-Fi AP (`192.168.42.1`, TCP `6666`, UCD2 framing). LunaBridge connects to that
@@ -57,6 +59,15 @@ example after the camera was off), and the **Help** button opens a quick guide i
 six steps to a picture, Wi-Fi help, troubleshooting — with a shortcut to the full manual, so it
 works in the camera WLAN where there is no internet.
 
+**Camera control from the PC (1.1.13/1.1.14):** the client drives the **camera** over the service, not
+over the camera's phone app. **Gimbal** (pan/tilt, with the live option above), a **zoom bar with lens
+choice** (wide 1–15×, tele 4.5–22.5×) and a **tele window** that crops the tele lens out of the stream
+(1.1.13). **Recording start/stop** runs **on the camera with the settings configured there** and the
+live picture keeps running while it records (measured: unchanged ~30 fps); the file stays on the
+camera's card and the app shows its name (1.1.14). **Deep tracking start/stop** works like pressing the
+joystick button on the camera, and the **live preview inside the app** shows the picture with the
+tracking rectangle drawn on top as a red box (1.1.14).
+
 The binaries are unsigned, so SmartScreen will warn once — expected.
 Step-by-step instructions, diagnostics and uninstall: [install guide (English)](packaging/install/README-INSTALL.en.md) · [Deutsch](packaging/install/README-INSTALL.md).
 Full operating manual (installation to uninstall, every window and message):
@@ -66,7 +77,7 @@ both ship in the release archive and next to the client in `help\`.
 Rebuilding the release archive yourself:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.1.5
+powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.1.14
 ```
 
 ## Two cameras, two adapters
@@ -134,6 +145,13 @@ carries a `192.168.42.0/24` route, so the main adapter keeps internet/LAN.
 | 9 | Wi-Fi auto-join at service start, Wi-Fi reconnect button, in-app help, manuals as PDF in the archive | ✅ done (1.1.5) |
 | 10 | Repeat the Wi-Fi join every minute while no picture arrives (camera can be switched on later) | ✅ done (1.1.6) |
 | 11 | Picture corruption from the virtual camera: the service scales to the ring size, the filter checks the ring header and returns black instead of a shifted picture | ✅ done (1.1.7) |
+| 12 | Stall heals itself: no frames for minutes, the service rebuilds the session on its own | ✅ done (1.1.8) |
+| 13 | Installer: `-WlanSsid` with spaces no longer breaks camera 1, and `--if-index` survives the service registration | ✅ done (1.1.9) |
+| 14 | Aspect-ratio preserving scaling into the ring (black bars instead of a stretched picture) | ✅ done (1.1.10) |
+| 15 | BLE pairing completes instead of aborting with `error` | ✅ done (1.1.11) |
+| 16 | Adapter binding survives a reboot (interface GUID instead of the adapter number) | ✅ done (1.1.12) |
+| 17 | Zoom bar and lens choice (wide 1–15×, tele 4.5–22.5×), tele window | ✅ done (1.1.13) |
+| 18 | Camera control from the PC: recording, deep tracking, live preview in the app, and the file name of a recording | ✅ done (1.1.14) |
 
 Phases 0–5 are verified against a real Luna Ultra: BLE bootstrap and Wi-Fi join on
 the real hardware, then live HEVC demux, Media Foundation decode (720p30) into the
@@ -181,7 +199,7 @@ geometry problem but double operation.
 
 ```bash
 dotnet build
-dotnet test          # 88 tests, incl. a real HEVC round trip verified with ffprobe
+dotnet test          # 239 tests, incl. a real HEVC round trip verified with ffprobe
 ```
 
 ## Session hygiene (why the gimbal stays awake)
