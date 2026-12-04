@@ -299,9 +299,9 @@ public static class LunaImageOptions
     public static readonly ImageChoice[] Programs =
     {
         new((int)ExposureProgram.Auto, "Auto"),
-        new((int)ExposureProgram.IsoPriority, "ISO-Prioritaet"),
-        new((int)ExposureProgram.ShutterPriority, "Verschluss-Prioritaet"),
-        new((int)ExposureProgram.Manual, "Manuell (ISO + Verschluss)"),
+        new((int)ExposureProgram.IsoPriority, "ISO priority"),
+        new((int)ExposureProgram.ShutterPriority, "shutter priority"),
+        new((int)ExposureProgram.Manual, "Manual (ISO + shutter)"),
     };
 
     private static int[] BuildThirdStops()
@@ -465,37 +465,37 @@ public static class LunaImageOptions
         // das Programm 3 sagt (gemessen 02.12.2026 - der alte Grund hier, "die Antwort nennt Typ 21 nicht",
         // war ein Fehlschluss). Was die Liste nicht kennt - etwa 4 -, wird weiter abgewiesen.
         if (!Programs.Any(p => p.Value == (int)s.Program) && (int)s.Program != AutoProgramInStillBank)
-        { problem = $"unbekanntes Belichtungsprogramm {(int)s.Program}"; return false; }
+        { problem = $"unknown exposure program {(int)s.Program}"; return false; }
 
         if (s.Iso != 0 && !IsoSteps.Contains(s.Iso))
-        { problem = $"ISO {s.Iso} steht nicht in der Liste der Kamera ({string.Join(", ", IsoSteps)})"; return false; }
+        { problem = $"ISO {s.Iso} is not in the camera list ({string.Join(", ", IsoSteps)})"; return false; }
 
         if (s.ShutterSeconds != 0 && !ShutterSteps.Any(v => Math.Abs(v - s.ShutterSeconds) <= v * 1e-6))
-        { problem = $"Verschlusszeit {ShutterLabel(s.ShutterSeconds) ?? s.ShutterSeconds.ToString()} steht nicht in der Liste"; return false; }
+        { problem = $"shutter {ShutterLabel(s.ShutterSeconds) ?? s.ShutterSeconds.ToString()} is not in the list"; return false; }
 
         if (!IsoCeilings.Contains(s.IsoCeiling))
-        { problem = $"ISO-Obergrenze {s.IsoCeiling} steht nicht in der Liste der Kamera"; return false; }
+        { problem = $"ISO ceiling {s.IsoCeiling} is not in the camera list"; return false; }
 
         if (!EvTenthsSteps.Contains(s.EvTenths))
-        { problem = $"EV {s.EvTenths / 10.0:0.#} liegt nicht auf der Drittelstufen-Skala"; return false; }
+        { problem = $"EV {s.EvTenths / 10.0:0.#} is not on the third-stop scale"; return false; }
 
         if (!KelvinSteps.Contains(s.Kelvin))
-        { problem = $"Weissabgleich {s.Kelvin} K steht nicht in der Liste"; return false; }
+        { problem = $"white balance {s.Kelvin} K is not in the list"; return false; }
 
         if (!Filters.Any(f => f.Value == s.Filter))
-        { problem = $"Filter {s.Filter} steht nicht in der Liste"; return false; }
+        { problem = $"filter {s.Filter} is not in the list"; return false; }
 
         if (!ColorModes.Any(c => c.Value == s.ColorMode))
-        { problem = $"Farbmodus {s.ColorMode} steht nicht in der Liste (Vivid und HDR speichert die Kamera nicht)"; return false; }
+        { problem = $"color mode {s.ColorMode} is not in the list (camera does not save Vivid and HDR)"; return false; }
 
         if (!SharpnessLevels.Any(v => v.Value == s.Sharpness))
-        { problem = $"Schaerfe {s.Sharpness} steht nicht in der Liste"; return false; }
+        { problem = $"sharpness {s.Sharpness} is not in the list"; return false; }
 
         if (!AfModes.Any(a => a.Value == s.AfMode))
-        { problem = $"Autofokus {s.AfMode} steht nicht in der Liste"; return false; }
+        { problem = $"autofocus {s.AfMode} is not in the list"; return false; }
 
         if (!Meterings.Any(m => m.Value == s.Metering))
-        { problem = $"Messmethode {s.Metering} steht nicht in der Liste"; return false; }
+        { problem = $"metering {s.Metering} is not in the list"; return false; }
 
         // Jedes Prioritaetsprogramm besitzt genau ein Feld: die Kamera speichert das Programm und laesst
         // das Feld des anderen Programms still liegen (gemessen: 1+Verschluss -> Verschluss bleibt auto,
@@ -504,27 +504,27 @@ public static class LunaImageOptions
         // genommen hat.
         if (s.Program == ExposureProgram.IsoPriority && s.ShutterSeconds > 0)
         {
-            problem = "ISO-Prioritaet haelt den Verschluss automatisch - die Kamera laesst den Verschluss liegen";
+            problem = "ISO priority keeps the shutter automatic - the camera leaves the shutter untouched";
             return false;
         }
 
         if (s.Program == ExposureProgram.ShutterPriority && s.Iso > 0)
         {
-            problem = "Verschluss-Prioritaet haelt den ISO automatisch - die Kamera laesst den ISO liegen";
+            problem = "shutter priority keeps the ISO automatic - the camera leaves the ISO untouched";
             return false;
         }
 
         if (s.Program == ExposureProgram.IsoPriority && s.Iso == 0)
-        { problem = "ISO-Prioritaet ohne ISO: die Kamera laesst das Programm liegen - erst einen ISO waehlen"; return false; }
+        { problem = "ISO priority without ISO: the camera leaves the program untouched - select an ISO first"; return false; }
 
         if (s.Program == ExposureProgram.ShutterPriority && s.ShutterSeconds == 0)
-        { problem = "Verschluss-Prioritaet ohne Verschluss: die Kamera laesst das Programm liegen - erst eine Zeit waehlen"; return false; }
+        { problem = "shutter priority without shutter: the camera leaves the program untouched - select a time first"; return false; }
 
         if (IsAutoProgram(s.Program) && s.Iso > 0)
-        { problem = "Auto mit festem ISO: die Kamera ignoriert das ISO - ISO-Prioritaet waehlen"; return false; }
+        { problem = "auto with fixed ISO: the camera ignores the ISO - select ISO priority"; return false; }
 
         if (IsAutoProgram(s.Program) && s.ShutterSeconds > 0)
-        { problem = "Auto mit festem Verschluss: die Kamera ignoriert das - Verschluss-Prioritaet waehlen"; return false; }
+        { problem = "auto with fixed shutter: the camera ignores it - select shutter priority"; return false; }
 
         problem = "";
         return true;
@@ -632,7 +632,7 @@ public static class LunaImageOptions
             if (pos > body.Length) break;
         }
 
-        if (seen.Count == 0) return "keine Option genannt";
+        if (seen.Count == 0) return "no option named";
         var text = new System.Text.StringBuilder();
         foreach (int n in seen)
         {
@@ -642,20 +642,20 @@ public static class LunaImageOptions
         return text.ToString();
     }
 
-    /// <summary>Deutscher Kurzname einer Optionsnummer - nur fuer das Protokoll, unbekannte bleiben nackt.</summary>
+    /// <summary>Kurzname einer Optionsnummer - nur fuer das Protokoll, unbekannte bleiben nackt.</summary>
     private static string OptionName(int type) => type switch
     {
-        SharpnessType => "Schaerfe",
+        SharpnessType => "sharpness",
         ExposureBiasType => "EV",
         FilterType => "Filter",
-        ExposureType => "Belichtung",
-        IsoTopLimitType => "ISO-Deckel",
-        ColorModeType => "Farbmodus",
-        WhiteBalanceType => "Weissabgleich",
-        MeteringType => "Messung",
+        ExposureType => "exposure",
+        IsoTopLimitType => "ISO ceiling",
+        ColorModeType => "color mode",
+        WhiteBalanceType => "white balance",
+        MeteringType => "metering",
         AfModeType => "AF",
-        FilterStrengthType => "Filterstaerke",
-        Iq3aModeType => "Betriebsart",
+        FilterStrengthType => "filter strength",
+        Iq3aModeType => "mode",
         _ => "?",
     };
 

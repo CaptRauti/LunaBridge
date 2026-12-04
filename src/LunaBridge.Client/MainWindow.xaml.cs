@@ -75,6 +75,12 @@ public partial class MainWindow : Window
     private static readonly Brush LampOff = new SolidColorBrush(Color.FromRgb(0x66, 0x66, 0x66));
     private static readonly Brush LampOn = new SolidColorBrush(Color.FromRgb(0xE0, 0x30, 0x20));
 
+    /// <summary>
+    /// Official NDI download page. The NDI Tools package includes the runtime and is free; the
+    /// button next to the NDI line opens it while the service reports the runtime as missing.
+    /// </summary>
+    private const string NdiDownloadUrl = "https://ndi.video/tools/download/";
+
     /// <summary>Eine steuerbare Kamera: eigener Kanal, eigener letzter Status.</summary>
     private sealed class CameraEntry(string label, string pipeName, string serviceName)
     {
@@ -310,6 +316,8 @@ public partial class MainWindow : Window
         if (cam.Status is not { } status)
         {
             if (cam.Client.IsConnected) StreamValue.Text = Loc.T("Val_NoImage");
+            NdiValue.Text = Loc.T("Val_NdiUnknown");
+            NdiDownloadBtn.Visibility = Visibility.Collapsed;
             return;
         }
 
@@ -317,6 +325,13 @@ public partial class MainWindow : Window
                          + (status.Fps > 0 ? Loc.F("Val_AtFps", status.Fps) : Loc.T("Val_NoImage"))
                          + Loc.F("Val_FramesWritten", status.Frames)
                          + (status.PendingReplies > 0 ? Loc.F("Val_PendingReplies", status.PendingReplies) : "");
+        // NDI-Ausgabe: den Zustand formuliert der Dienst selbst ("active (1 receiver)", "off",
+        // "runtime not found"). Ein aelterer Dienst ohne NDI-Feld liefert null - dann steht dort
+        // "unbekannt" und nicht faelschlich "aus".
+        NdiValue.Text = status.Ndi ?? Loc.T("Val_NdiUnknown");
+        // Der Download-Knopf erscheint nur, wenn NDI eingeschaltet ist und die Runtime fehlt -
+        // dann steht direkt daneben "runtime not found" und der Nutzer weiss, was zu tun ist.
+        NdiDownloadBtn.Visibility = status.NdiRuntimeMissing ? Visibility.Visible : Visibility.Collapsed;
         // Die Winkelzeile gehoert der letzten Messung: der Dienst liefert im Status (Stand heute)
         // keinen Winkel, und ihn jede Sekunde auf "nicht im Status" zurueckzusetzen loeschte genau
         // das Ergebnis von "Winkel lesen". Nur ein wirklich gelieferter Winkel ueberschreibt sie;
@@ -646,6 +661,22 @@ public partial class MainWindow : Window
     }
 
     // ---------------------------------------------------------------- befehle
+
+    /// <summary>
+    /// Opens the official NDI download page. The button is only visible while the service reports
+    /// that the NDI runtime is missing, so it sits right next to the "runtime not found" line.
+    /// </summary>
+    private void NdiDownloadBtn_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(NdiDownloadUrl) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, Loc.T("Btn_NdiDownload"), MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
 
     private async void Connect_Click(object sender, RoutedEventArgs e)
     {
@@ -1152,30 +1183,30 @@ public partial class MainWindow : Window
             // die Kamera ISO und Verschluss zugleich behaelt (gemessen 02.12.2026).
             if (iso > 0 && shutterSet)
             {
-                SelectChoice(ImageProgramBox, new ImageChoice((int)ExposureProgram.Manual, "Manuell (ISO + Verschluss)"));
+                SelectChoice(ImageProgramBox, new ImageChoice((int)ExposureProgram.Manual, "Manual (ISO + shutter)"));
                 return;
             }
 
             if (shutterTouched && shutterSet)
             {
-                SelectChoice(ImageProgramBox, new ImageChoice((int)ExposureProgram.ShutterPriority, "Verschluss-Prioritaet"));
+                SelectChoice(ImageProgramBox, new ImageChoice((int)ExposureProgram.ShutterPriority, "Shutter priority"));
                 SelectChoice(ImageIsoBox, new ImageChoice(0, Loc.T("Val_Auto")));
             }
             else if (!shutterTouched && iso > 0)
             {
-                SelectChoice(ImageProgramBox, new ImageChoice((int)ExposureProgram.IsoPriority, "ISO-Prioritaet"));
+                SelectChoice(ImageProgramBox, new ImageChoice((int)ExposureProgram.IsoPriority, "ISO priority"));
                 SelectChoice(ImageShutterBox, new ImageChoice(0, ShutterLabel(0)));
             }
             else if (shutterTouched && !shutterSet)
             {
                 // Verschluss zurueck auf Auto: bleibt der ISO, gilt ISO-Prioritaet, sonst gar nichts.
-                if (iso > 0) SelectChoice(ImageProgramBox, new ImageChoice((int)ExposureProgram.IsoPriority, "ISO-Prioritaet"));
+                if (iso > 0) SelectChoice(ImageProgramBox, new ImageChoice((int)ExposureProgram.IsoPriority, "ISO priority"));
                 else SelectChoice(ImageProgramBox, new ImageChoice((int)ExposureProgram.Auto, "Auto"));
             }
             else
             {
                 // ISO zurueck auf Auto: bleibt ein Verschluss, gilt Verschluss-Prioritaet, sonst gar nichts.
-                if (shutterSet) SelectChoice(ImageProgramBox, new ImageChoice((int)ExposureProgram.ShutterPriority, "Verschluss-Prioritaet"));
+                if (shutterSet) SelectChoice(ImageProgramBox, new ImageChoice((int)ExposureProgram.ShutterPriority, "Shutter priority"));
                 else SelectChoice(ImageProgramBox, new ImageChoice((int)ExposureProgram.Auto, "Auto"));
             }
         }
@@ -1348,10 +1379,10 @@ public partial class MainWindow : Window
             SelectChoice(ImageWbBox, new ImageChoice(s.Kelvin, s.Kelvin <= 0 ? Loc.T("Val_Auto") : $"{s.Kelvin} K"));
             SelectChoice(ImageIsoMaxBox, new ImageChoice(s.IsoCeiling, s.IsoCeiling <= 0 ? Loc.T("Val_Auto") : s.IsoCeiling.ToString(CultureInfo.InvariantCulture)));
             SelectChoice(ImageFilterBox, new ImageChoice(s.Filter, $"Filter {s.Filter}"));
-            SelectChoice(ImageColorBox, new ImageChoice(s.ColorMode, $"Modus {s.ColorMode}"));
-            SelectChoice(ImageSharpnessBox, new ImageChoice(s.Sharpness, $"Stufe {s.Sharpness}"));
+            SelectChoice(ImageColorBox, new ImageChoice(s.ColorMode, $"Mode {s.ColorMode}"));
+            SelectChoice(ImageSharpnessBox, new ImageChoice(s.Sharpness, $"Level {s.Sharpness}"));
             SelectChoice(ImageAfBox, new ImageChoice(s.AfMode, $"AF {s.AfMode}"));
-            SelectChoice(ImageMeteringBox, new ImageChoice(s.Metering, $"Messung {s.Metering}"));
+            SelectChoice(ImageMeteringBox, new ImageChoice(s.Metering, $"Metering {s.Metering}"));
 
             int ev = Math.Clamp(s.EvTenths, (int)ImageEvSlider.Minimum, (int)ImageEvSlider.Maximum);
             ImageEvSlider.Value = ev;
@@ -1826,9 +1857,9 @@ public partial class MainWindow : Window
         var text = new StringBuilder()
             .AppendLine("@echo off")
             .AppendLine(uninstall
-                ? "title LunaBridge - Deinstallation"
-                : "title LunaBridge - Update wird installiert")
-            .AppendLine("rem Wartet, bis die laufende LunaBridge-Oberflaeche beendet ist.")
+                ? "title LunaBridge - Uninstall"
+                : "title LunaBridge - installing update")
+            .AppendLine("rem Waits until the running LunaBridge UI has exited.")
             .AppendLine(":warten")
             .AppendLine($"tasklist /FI \"PID eq {pid}\" /NH 2>nul | findstr /C:\"{pid}\" >nul")
             .AppendLine("if not errorlevel 1 (")
@@ -1838,8 +1869,8 @@ public partial class MainWindow : Window
             .AppendLine(invoke)
             .AppendLine("echo.")
             .AppendLine(uninstall
-                ? "echo LunaBridge wurde entfernt."
-                : "echo Fertig. LunaBridge wurde aktualisiert.")
+                ? "echo LunaBridge was removed."
+                : "echo Done. LunaBridge was updated.")
             .AppendLine("pause >nul")
             .ToString();
 
@@ -2106,7 +2137,7 @@ public partial class MainWindow : Window
                 {
                     _ = Dispatcher.InvokeAsync(() =>
                     {
-                        Log($"Vorschau: Ringgeometrie hat gewechselt ({w}x{h} war der alte Ring) - Vorschau wird neu aufgesetzt.");
+                        Log($"Preview: ring geometry changed ({w}x{h} was the old ring) - preview is being restarted.");
                         if (PreviewChk.IsChecked == true) StartPreview();
                     });
                 }

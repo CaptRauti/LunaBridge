@@ -23,8 +23,8 @@ function W([string]$m) { $m | Out-File $out -Append -Encoding utf8 }
 
 "=== deploy-vcam-system $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') ===" | Out-File $out -Encoding utf8
 $elev = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-W "erhoeht: $elev"
-if (-not $elev) { W 'ABBRUCH: muss erhoeht laufen'; exit 1 }
+W "elevated: $elev"
+if (-not $elev) { W 'ABORT: must run elevated'; exit 1 }
 
 # 1) Dienste stoppen
 foreach ($name in $services) {
@@ -33,9 +33,9 @@ foreach ($name in $services) {
         if ($s.Status -ne 'Stopped') {
             Stop-Service $name -Force
             $s.WaitForStatus([System.ServiceProcess.ServiceControllerStatus]::Stopped, [TimeSpan]::FromSeconds(25))
-            W "$name gestoppt (war $($s.Status))"
-        } else { W "$name war bereits gestoppt" }
-    } catch { W "Stop-Fehler $name : $($_.Exception.Message)" }
+            W "$name stopped (was $($s.Status))"
+        } else { W "$name was already stopped" }
+    } catch { W "stop error $name : $($_.Exception.Message)" }
 }
 Start-Sleep -Seconds 2
 
@@ -43,9 +43,9 @@ Start-Sleep -Seconds 2
 foreach ($f in $files) {
     $from = if ($f -eq 'LunaBridgeVcamHost.dll') { $native } else { Join-Path $src $f }
     try { Copy-Item $from (Join-Path $dst $f) -Force -ErrorAction Stop }
-    catch { W "KOPIER-FEHLER $f : $($_.Exception.Message)" }
+    catch { W "COPY ERROR $f : $($_.Exception.Message)" }
 }
-W 'Dateien kopiert'
+W 'files copied'
 
 # 3) Startbefehl umstellen: --vcam-lifetime session -> system.
 #    ImagePath kommt roh aus der Registry, damit die Maskierung der Argumente
@@ -54,14 +54,14 @@ $key = 'HKLM:\SYSTEM\CurrentControlSet\Services'
 foreach ($name in $services) {
     try {
         $old = (Get-ItemProperty -Path (Join-Path $key $name) -Name ImagePath -ErrorAction Stop).ImagePath
-        if ($old -notmatch '--vcam-lifetime') { W "$name : kein --vcam-lifetime im ImagePath - unveraendert"; continue }
+        if ($old -notmatch '--vcam-lifetime') { W "$name : no --vcam-lifetime in ImagePath - unchanged"; continue }
         $new = $old -replace '--vcam-lifetime session', '--vcam-lifetime system'
-        if ($new -eq $old) { W "$name : ImagePath steht schon auf system" }
+        if ($new -eq $old) { W "$name : ImagePath already set to system" }
         else {
             Set-ItemProperty -Path (Join-Path $key $name) -Name ImagePath -Value $new -Type ExpandString
-            W "$name : ImagePath umgestellt (session -> system)"
+            W "$name : ImagePath changed (session -> system)"
         }
-    } catch { W "ImagePath-Fehler $name : $($_.Exception.Message)" }
+    } catch { W "ImagePath error $name : $($_.Exception.Message)" }
 }
 
 # 4) Dienste starten
@@ -70,13 +70,13 @@ foreach ($name in $services) {
         Start-Service $name
         Start-Sleep -Seconds 6
         W "$name : $((Get-Service $name).Status)"
-    } catch { W "Start-Fehler $name : $($_.Exception.Message)" }
+    } catch { W "start error $name : $($_.Exception.Message)" }
 }
 
 Start-Sleep -Seconds 3
-W "VcamHost im Ziel: $((Get-Item (Join-Path $dst 'LunaBridgeVcamHost.dll')).LastWriteTime.ToString('yyyy-MM-dd HH:mm:ss'))"
+W "VcamHost in target: $((Get-Item (Join-Path $dst 'LunaBridgeVcamHost.dll')).LastWriteTime.ToString('yyyy-MM-dd HH:mm:ss'))"
 try {
     $devs = & $ffmpeg -hide_banner -list_devices true -f dshow -i dummy 2>&1 | Select-String '"LunaBridge'
-    W "Kameras: $($devs -join ' | ')"
-} catch { W "Geräteliste fehlgeschlagen: $($_.Exception.Message)" }
-W '=== Ende ==='
+    W "cameras: $($devs -join ' | ')"
+} catch { W "device list failed: $($_.Exception.Message)" }
+W '=== end ==='

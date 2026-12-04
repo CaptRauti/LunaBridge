@@ -21,8 +21,8 @@ function W([string]$m) { $m | Out-File $out -Append -Encoding utf8 }
 
 "=== deploy-vcam-system $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') ===" | Out-File $out -Encoding utf8
 $elev = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-W "erhoeht: $elev"
-if (-not $elev) { W 'ABBRUCH: muss erhoeht laufen'; exit 1 }
+W "elevated: $elev"
+if (-not $elev) { W 'ABORT: must run elevated'; exit 1 }
 
 # 1) Dienste stoppen
 foreach ($name in $services) {
@@ -33,18 +33,18 @@ foreach ($name in $services) {
             Stop-Service $name -Force
             $s.WaitForStatus([System.ServiceProcess.ServiceControllerStatus]::Stopped, [TimeSpan]::FromSeconds(30))
         }
-        W "$name gestoppt (war $was)"
-    } catch { W "Stop-Fehler $name : $($_.Exception.Message)" }
+        W "$name stopped (was $was)"
+    } catch { W "stop error $name : $($_.Exception.Message)" }
 }
 Start-Sleep -Seconds 2
-W ("Dienste jetzt: " + ((Get-Service $services -ErrorAction SilentlyContinue | ForEach-Object { $_.Name + '=' + $_.Status }) -join ', '))
+W ("services now: " + ((Get-Service $services -ErrorAction SilentlyContinue | ForEach-Object { $_.Name + '=' + $_.Status }) -join ', '))
 
 # 2) Self-contained publizieren (siehe Kopfkommentar)
 $pub = 'C:\ProgramData\LunaBridge\publish-tmp'
 Remove-Item $pub -Recurse -Force -ErrorAction SilentlyContinue
 $log = & dotnet publish $proj -c Release -r win-x64 --self-contained true -o $pub --nologo -v minimal 2>&1
 W "publish exit=$LASTEXITCODE"
-if ($LASTEXITCODE -ne 0) { W ($log | Select-Object -Last 25 | Out-String); W 'ABBRUCH: publish fehlgeschlagen'; exit 1 }
+if ($LASTEXITCODE -ne 0) { W ($log | Select-Object -Last 25 | Out-String); W 'ABORT: publish failed'; exit 1 }
 
 # 3) Publish-Ergebnis uebernehmen
 $count = 0
@@ -59,7 +59,7 @@ Get-ChildItem $pub -Recurse -Force | ForEach-Object {
     }
 }
 Copy-Item $native (Join-Path $dst 'LunaBridgeVcamHost.dll') -Force
-W "publish uebernommen (Dateien: $count)"
+W "publish applied (files: $count)"
 Remove-Item $pub -Recurse -Force -ErrorAction SilentlyContinue
 
 # 4) ImagePath: --vcam-lifetime session -> system. Roh aus der Registry lesen, damit die
@@ -68,11 +68,11 @@ $key = 'HKLM:\SYSTEM\CurrentControlSet\Services'
 foreach ($name in $services) {
     try {
         $old = (Get-ItemProperty -Path (Join-Path $key $name) -Name ImagePath -ErrorAction Stop).ImagePath
-        if ($old -notmatch '--vcam-lifetime') { W "$name : kein --vcam-lifetime im ImagePath"; continue }
+        if ($old -notmatch '--vcam-lifetime') { W "$name : no --vcam-lifetime in ImagePath"; continue }
         $new = $old -replace '--vcam-lifetime session', '--vcam-lifetime system'
-        if ($new -eq $old) { W "$name : ImagePath steht schon auf system" }
+        if ($new -eq $old) { W "$name : ImagePath already set to system" }
         else { Set-ItemProperty -Path (Join-Path $key $name) -Name ImagePath -Value $new -Type ExpandString; W "$name : ImagePath session -> system" }
-    } catch { W "ImagePath-Fehler $name : $($_.Exception.Message)" }
+    } catch { W "ImagePath error $name : $($_.Exception.Message)" }
 }
 
 # 5) Dienste starten und Status abwarten
@@ -80,14 +80,14 @@ foreach ($name in $services) {
     try {
         Start-Service $name
         (Get-Service $name).WaitForStatus([System.ServiceProcess.ServiceControllerStatus]::Running, [TimeSpan]::FromSeconds(60))
-        W "$name laeuft"
-    } catch { W "Start-Fehler $name : $($_.Exception.Message) | Status=$((Get-Service $name -ErrorAction SilentlyContinue).Status)" }
+        W "$name running"
+    } catch { W "start error $name : $($_.Exception.Message) | Status=$((Get-Service $name -ErrorAction SilentlyContinue).Status)" }
 }
 
 Start-Sleep -Seconds 4
-W "VcamHost im Ziel: $((Get-Item (Join-Path $dst 'LunaBridgeVcamHost.dll')).LastWriteTime.ToString('yyyy-MM-dd HH:mm:ss'))"
+W "VcamHost in target: $((Get-Item (Join-Path $dst 'LunaBridgeVcamHost.dll')).LastWriteTime.ToString('yyyy-MM-dd HH:mm:ss'))"
 try {
     $devs = & $ffmpeg -hide_banner -list_devices true -f dshow -i dummy 2>&1 | Select-String '"LunaBridge'
-    W "Kameras: $($devs -join ' | ')"
-} catch { W "Geräteliste fehlgeschlagen: $($_.Exception.Message)" }
-W '=== Ende ==='
+    W "cameras: $($devs -join ' | ')"
+} catch { W "device list failed: $($_.Exception.Message)" }
+W '=== end ==='

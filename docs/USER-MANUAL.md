@@ -138,6 +138,7 @@ in the settings and is **not** written to the log.
 | **Head angle** | last read head position (`roll 0,0° · pitch 0,0° · yaw 0,0°`); before the first "Read angles" it reads `(not in status — query with "Read angles")` |
 | **Wi-Fi adapter** | the bound adapter + `ifIndex` — this is what tells two cameras apart; without a selection `(no Wi-Fi adapter selected — open settings)` |
 | **Camera** | paired camera (name/serial) or `(not paired)` |
+| **NDI** | NDI output state: `active (1 receiver)` / `active (waiting for receivers)` / `off` / `runtime not found` / `unknown`. While the runtime is missing, a **Download NDI runtime** button next to the line opens the official page (ndi.video). Details: §17. |
 
 ### Video
 
@@ -520,6 +521,52 @@ For a support request please attach **one** export ZIP and state:
 | `THIRD-PARTY.md` / `.en.md` | licences of the bundled third-party components |
 | `payload\` | programs, ffmpeg, virtual camera; `payload\client\help\` holds the PDFs the Help button opens |
 | `payload\checksums.sha256` | checksums of all package files (the installer verifies against it) |
+
+## 17. NDI output (OBS, vMix, DistroAV)
+
+Every service additionally announces its picture on the network as an **NDI source** — no extra
+software, no second stream from the camera. The source is called
+
+    MACHINENAME (LunaBridge)        camera 1
+    MACHINENAME (LunaBridge 2)      camera 2
+
+The name before the brackets is the Windows machine name; it comes from the NDI runtime, not from
+LunaBridge. That exact string is what you pick in OBS (DistroAV/NDI) or vMix.
+
+**Cost:** none, as long as nobody watches. With no receiver attached the service copies no frame at
+all and sends nothing; only once a receiver connects is the ring read. Watch the **NDI:** line in
+the main window:
+
+| Display | Meaning |
+|---|---|
+| `active (1 receiver)` | a receiver is attached, frames are flowing |
+| `active (waiting for receivers)` | the source is announced, nobody is watching |
+| `off` | NDI output disabled (`--no-ndi`) |
+| `runtime not found` | the NDI runtime is missing on this PC (free from ndi.video) |
+| `unknown` | the service is older than this feature |
+
+**Requirement:** the free NDI runtime (NDI 5 or 6, "NDI Runtime" from ndi.video) on the machine that
+runs the service. Without it LunaBridge keeps working unchanged — only the NDI line reports
+`runtime not found`. While that is the case, the main window shows a **Download NDI runtime** button
+next to the NDI line; it opens the official download page (ndi.video). NDI Tools include the runtime
+and are free.
+
+**Disable or rename** — like the virtual camera's name, an installation-time setting:
+
+```powershell
+.\install-lunabridge.ps1 -NoNdi                    # no NDI source
+.\install-lunabridge.ps1 -NdiName "Luna Studio"    # different source name
+```
+
+Without arguments NDI is **on** and carries the virtual camera's name (`--vcam-name`), i.e.
+`LunaBridge` or `LunaBridge 2`. The setting lives in the service registration; changing it later
+means running the install script again as administrator.
+
+**Two cameras, two sources:** camera 1 and camera 2 run as separate services with separate rings
+(`LunaBridgeFrames`, `LunaBridgeFrames2`) — which is why two independent NDI devices show up in OBS,
+each of which can be captured on its own.
+
+---
 
 ---
 

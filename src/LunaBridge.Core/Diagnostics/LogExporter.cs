@@ -62,7 +62,7 @@ public static class LogExporter
         {
             string output;
             try { output = runCommand(fileName, arguments); }
-            catch (Exception ex) { output = $"({fileName} {arguments}) nicht verfügbar: {ex.Message}"; }
+            catch (Exception ex) { output = $"({fileName} {arguments}) not available: {ex.Message}"; }
             AddText(name, $"$ {fileName} {arguments}\n\n{output}\n");
         }
 
@@ -113,12 +113,12 @@ public static class LogExporter
     {
         var sb = new StringBuilder();
         sb.AppendLine($"LunaBridge        : {LunaVersion.Current}");
-        sb.AppendLine($"VERSION-Datei     : {LunaVersion.VersionFilePath}");
-        sb.AppendLine($"Programmordner    : {bundle.AppDirectory}");
-        sb.AppendLine($"Betriebssystem    : {RuntimeInformation.OSDescription} ({RuntimeInformation.OSArchitecture})");
-        sb.AppendLine($"Laufzeit          : {RuntimeInformation.FrameworkDescription}");
-        sb.AppendLine($"Benutzer / Rechner: {Environment.UserName} @ {Environment.MachineName}");
-        sb.AppendLine($"Zeitpunkt         : {DateTime.Now:yyyy-MM-dd HH:mm:ss zzz}");
+        sb.AppendLine($"version file      : {LunaVersion.VersionFilePath}");
+        sb.AppendLine($"program folder    : {bundle.AppDirectory}");
+        sb.AppendLine($"operating system  : {RuntimeInformation.OSDescription} ({RuntimeInformation.OSArchitecture})");
+        sb.AppendLine($"runtime           : {RuntimeInformation.FrameworkDescription}");
+        sb.AppendLine($"user / machine    : {Environment.UserName} @ {Environment.MachineName}");
+        sb.AppendLine($"timestamp         : {DateTime.Now:yyyy-MM-dd HH:mm:ss zzz}");
         return sb.ToString();
     }
 
@@ -134,16 +134,16 @@ public static class LogExporter
             if (ni.NetworkInterfaceType is NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel)
                 continue;
             sb.AppendLine($"{ni.Name}  [ifIndex {NetworkAdapterService.IndexOf(ni)}]");
-            sb.AppendLine($"    Beschreibung : {ni.Description}");
-            sb.AppendLine($"    Typ / Status : {ni.NetworkInterfaceType} / {ni.OperationalStatus}");
+            sb.AppendLine($"    description  : {ni.Description}");
+            sb.AppendLine($"    type / status : {ni.NetworkInterfaceType} / {ni.OperationalStatus}");
             try
             {
                 foreach (var addr in ni.GetIPProperties().UnicastAddresses)
-                    sb.AppendLine($"    Adresse      : {addr.Address}");
+                    sb.AppendLine($"    address      : {addr.Address}");
                 var gw = ni.GetIPProperties().GatewayAddresses;
                 foreach (var g in gw) sb.AppendLine($"    Gateway      : {g.Address}");
             }
-            catch { sb.AppendLine("    Adresse      : (nicht lesbar)"); }
+            catch { sb.AppendLine("    address      : (not readable)"); }
             sb.AppendLine();
         }
         return sb.ToString();

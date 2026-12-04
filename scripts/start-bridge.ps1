@@ -19,27 +19,27 @@ function Get-Running([string]$n) { @(Get-Process $n -ErrorAction SilentlyContinu
 # 1) Service - nur EINE Instanz darf die Kamerasitzung halten
 $svc = Get-Running 'lunabridge-service'
 if ($svc.Count -eq 0) {
-    Write-Output "1/3 Service laeuft nicht -> sc start LunaBridge (braucht Admin)"
+    Write-Output "1/3 service not running -> sc start LunaBridge (needs admin)"
     sc.exe start LunaBridge | Out-Null
     Start-Sleep -Seconds 6
     $svc = Get-Running 'lunabridge-service'
 }
 if ($svc.Count -gt 1) {
-    Write-Output ("1/3 WARNUNG: " + $svc.Count + " Service-Instanzen (IDs " + (($svc | ForEach-Object Id) -join ', ') + ") - zwei Clients schliessen die Kameraseite. Nur eine behalten!")
+    Write-Output ("1/3 WARNING: " + $svc.Count + " service instances (IDs " + (($svc | ForEach-Object Id) -join ', ') + ") - two clients close the camera page. Keep only one!")
 } elseif ($svc.Count -eq 1) {
     Write-Output ("1/3 Service: PID " + $svc[0].Id)
 } else {
-    Write-Output "1/3 Service: FEHLT"
+    Write-Output "1/3 Service: MISSING"
 }
 
 # 2) Live-Control-GUI - verbindet nur auf Klick
 $cl = Get-Running 'LunaBridge.Client'
 if ($cl.Count -gt 0) {
-    Write-Output ("2/3 Client: PID " + $cl[0].Id + " - im Fenster 'Verbinden' -> 'Live anfordern' (macht die GUI nicht von selbst)")
+    Write-Output ("2/3 Client: PID " + $cl[0].Id + " - in the window 'Connect' -> 'Request live' (the GUI does not do this by itself)")
 } else {
     Start-Process $client -WorkingDirectory (Split-Path $client)
     Start-Sleep -Seconds 6
-    Write-Output "2/3 Client: gestartet - jetzt im Fenster 'Verbinden' -> 'Live anfordern' klicken"
+    Write-Output "2/3 Client: started - now click 'Connect' -> 'Request live' in the window"
 }
 
 # 3) VCamSample - der Konsument, der den Ring als virtuelle Kamera bereitstellt
@@ -50,10 +50,10 @@ if ($vc.Count -gt 0) {
     Start-Process $vcam -WorkingDirectory (Split-Path $vcam)
     Start-Sleep -Seconds 5
     $vc = Get-Running 'VCamSample'
-    if ($vc.Count -gt 0) { Write-Output ("3/3 VCamSample: gestartet PID " + $vc[0].Id) }
-    else { Write-Output "3/3 VCamSample: START FEHLGESCHLAGEN - Konsolenfenster pruefen" }
+    if ($vc.Count -gt 0) { Write-Output ("3/3 VCamSample: started PID " + $vc[0].Id) }
+    else { Write-Output "3/3 VCamSample: START FAILED - check console window" }
 } else {
-    Write-Output "3/3 VCamSample: EXE FEHLT ($vcam) - erst vcam-spike bauen"
+    Write-Output "3/3 VCamSample: EXE MISSING ($vcam) - build vcam-spike first"
 }
 
 # Beweis: Ring-/Verbindungsstatus ueber die Steuerpipe
@@ -66,6 +66,6 @@ try {
     Write-Output ("Status: " + $r.ReadLine())
     $c.Dispose()
 } catch {
-    Write-Output ("Steuerpipe nicht erreichbar: " + $_.Exception.Message)
+    Write-Output ("control pipe not reachable: " + $_.Exception.Message)
 }
-Write-Output "4/4 Consumer (OBS/Kamera-App) muss ein Bild zeigen - OBS-Statusleiste: '30.00 / 30.00 FPS'."
+Write-Output "4/4 consumer (OBS/camera app) must show a frame - OBS status bar: '30.00 / 30.00 FPS'."

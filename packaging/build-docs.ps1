@@ -31,7 +31,7 @@ $ErrorActionPreference = 'Stop'
 $RepoRoot = Split-Path $PSScriptRoot -Parent
 if (-not $OutDir) { $OutDir = Join-Path $RepoRoot 'docs' }
 
-function Fail([string]$Message) { Write-Host "FEHLER: $Message" -ForegroundColor Red; exit 1 }
+function Fail([string]$Message) { Write-Host "ERROR: $Message" -ForegroundColor Red; exit 1 }
 function Step([string]$Message) { Write-Host ''; Write-Host "== $Message" -ForegroundColor Cyan }
 
 # --- Werkzeuge finden ---------------------------------------------------------
@@ -44,7 +44,7 @@ foreach ($cand in @('python', 'py', 'python3')) {
     }
 }
 if (-not $python) {
-    Fail 'python mit dem Modul "markdown" nicht gefunden. Installieren mit:  pip install markdown'
+    Fail 'python with the module "markdown" not found. Install with:  pip install markdown'
 }
 
 $browser = $null
@@ -55,10 +55,10 @@ foreach ($cand in @(
         (Join-Path ${env:ProgramFiles(x86)} 'Google\Chrome\Application\chrome.exe'))) {
     if ($cand -and (Test-Path $cand)) { $browser = $cand; break }
 }
-if (-not $browser) { Fail 'Edge oder Chrome nicht gefunden (wird zum PDF-Drucken gebraucht).' }
+if (-not $browser) { Fail 'Edge or Chrome not found (needed for PDF printing).' }
 
 Write-Host "python : $python"
-Write-Host "Drucker: $browser" -ForegroundColor DarkGray
+Write-Host "printer: $browser" -ForegroundColor DarkGray
 
 # --- Dokumente -----------------------------------------------------------------
 # Name der PDF = so, wie sie im ZIP beim Nutzer liegen soll.
@@ -75,11 +75,11 @@ try {
     foreach ($d in $docs) {
         Step "PDF: $($d.Pdf)"
         $md = Join-Path $RepoRoot $d.Md
-        if (-not (Test-Path $md)) { Fail "Quelle fehlt: $md" }
+        if (-not (Test-Path $md)) { Fail "source missing: $md" }
 
         $html = Join-Path $tmp ([IO.Path]::GetFileNameWithoutExtension($d.Pdf) + '.html')
         & $python (Join-Path $PSScriptRoot 'md2html.py') $md $html $d.Title
-        if ($LASTEXITCODE -ne 0 -or -not (Test-Path $html)) { Fail "HTML-Erzeugung fehlgeschlagen: $md" }
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path $html)) { Fail "HTML generation failed: $md" }
 
         $pdf = Join-Path $OutDir $d.Pdf
         Remove-Item $pdf -ErrorAction SilentlyContinue
@@ -104,14 +104,14 @@ try {
         $ErrorActionPreference = $prevEap
 
         for ($i = 0; $i -lt 20 -and -not (Test-Path $pdf); $i++) { Start-Sleep -Milliseconds 500 }
-        if (-not (Test-Path $pdf)) { Fail "PDF wurde nicht geschrieben: $pdf" }
+        if (-not (Test-Path $pdf)) { Fail "PDF was not written: $pdf" }
         $size = (Get-Item $pdf).Length
-        if ($size -lt 20kb) { Fail "PDF ist verdaechtig klein ($size Bytes) - $pdf" }
+        if ($size -lt 20kb) { Fail "PDF is suspiciously small ($size bytes) - $pdf" }
         Write-Host ("  {0}  ({1:N0} kB)" -f $pdf, ($size / 1kb)) -ForegroundColor Green
     }
 } finally {
     Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }
 
-Step 'Fertig'
-Write-Host "PDFs liegen in: $OutDir"
+Step 'done'
+Write-Host "PDFs are in: $OutDir"

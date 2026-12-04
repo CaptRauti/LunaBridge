@@ -49,7 +49,7 @@ $VcamHostDll = 'LunaBridgeVcamHost.dll'
 function Step([string]$Text) { Write-Host "`n=== $Text ===" -ForegroundColor Cyan }
 function Fail([string]$Text) { throw $Text }
 
-Step 'Aufraeumen'
+Step 'cleanup'
 # Nur die Ordner leeren, die wirklich neu erzeugt werden - so kann man mit
 # -SkipNative -SkipPublish auch aus einem fertigen Payload neu packen.
 New-Item -ItemType Directory -Force -Path (Join-Path $Payload 'app'),
@@ -62,20 +62,20 @@ if (-not $SkipPublish) {
 }
 
 if (-not $SkipNative) {
-    Step 'Native Release x64 (Media-Source, VcamHost)'
+    Step 'native release x64 (media source, VcamHost)'
     foreach ($proj in @('native\LunaBridge.MediaSource\LunaBridgeMediaSource.vcxproj',
                         'native\LunaBridge.VcamHost\LunaBridgeVcamHost.vcxproj')) {
         $full = Join-Path $RepoRoot $proj
         Write-Host "  $proj"
         & $MsBuild $full -p:Configuration=Release -p:Platform=x64 -m -v:minimal -nologo
-        if ($LASTEXITCODE -ne 0) { Fail "MSBuild fehlgeschlagen fuer $proj (exit=$LASTEXITCODE)" }
+        if ($LASTEXITCODE -ne 0) { Fail "MSBuild failed for $proj (exit=$LASTEXITCODE)" }
     }
 
-    Step 'DirectShow-Filter (.ax)'
+    Step 'DirectShow filter (.ax)'
     Push-Location (Join-Path $RepoRoot 'native\LunaBridge.VirtualCam')
     try {
         & cmd /c build.bat
-        if ($LASTEXITCODE -ne 0) { Fail "build.bat fehlgeschlagen (exit=$LASTEXITCODE)" }
+        if ($LASTEXITCODE -ne 0) { Fail "build.bat failed (exit=$LASTEXITCODE)" }
     } finally { Pop-Location }
 }
 
@@ -92,12 +92,12 @@ if (-not $SkipPublish) {
             & dotnet publish $pair.P -c Release -r win-x64 --self-contained true `
                 -p:Version=$Version `
                 -o (Join-Path $Payload $pair.O) --nologo -v minimal
-            if ($LASTEXITCODE -ne 0) { Fail "dotnet publish fehlgeschlagen fuer $($pair.P)" }
+            if ($LASTEXITCODE -ne 0) { Fail "dotnet publish failed for $($pair.P)" }
         }
     } finally { Pop-Location }
 }
 
-Step 'Payload zusammenstellen'
+Step 'assemble payload'
 # Debug-Symbole und PDBs gehoeren nicht in ein Release.
 Get-ChildItem -Path $Payload -Recurse -Include '*.pdb', '*.xml', '*createdump.exe' |
     Remove-Item -Force -ErrorAction SilentlyContinue
@@ -107,7 +107,7 @@ Get-ChildItem -Path (Join-Path $Payload 'app') -Filter 'lunabridge-service*' |
 $filterSrc = Get-ChildItem -Path (Join-Path $RepoRoot 'native\LunaBridge.VirtualCam\build') `
                 -Filter 'lunabridge_virtualcam*.ax' | Sort-Object LastWriteTime -Descending |
                 Select-Object -First 1
-if (-not $filterSrc) { Fail 'keine .ax gefunden - native\LunaBridge.VirtualCam\build.bat ausfuehren' }
+if (-not $filterSrc) { Fail 'no .ax found - run native\LunaBridge.VirtualCam\build.bat' }
 
 # build.bat rotiert den Ausgabenamen, wenn die alte .ax noch geladen ist
 # (z. B. von OBS), und die frisch gebaute Datei unterscheidet sich von der
@@ -123,9 +123,9 @@ if (Test-Path $deployed) {
         for ($i = 0; $i -lt $a.Length; $i++) { if ($a[$i] -ne $b[$i]) { $diff++ } }
         if ($diff -le 8) {
             $chosen = Get-Item $deployed
-            Write-Host ("  frischer Bau {0} weicht in {1} Byte(n) ab (Build-Stempel) - es wird das nachgewiesene Binary uebernommen" -f $filterSrc.Name, $diff)
+            Write-Host ("  fresh build {0} differs in {1} byte(s) (build stamp) - the verified binary is used" -f $filterSrc.Name, $diff)
         } else {
-            Write-Host ("  ACHTUNG: frischer Bau weicht in {0} Bytes vom installierten ab - uebernommen wird der frische Bau" -f $diff) -ForegroundColor Yellow
+            Write-Host ("  NOTE: fresh build differs in {0} bytes from the installed one - the fresh build is used" -f $diff) -ForegroundColor Yellow
         }
     }
 }
@@ -137,7 +137,7 @@ $msDll = Join-Path $RepoRoot "native\LunaBridge.MediaSource\x64\Release\$MediaSo
 $vcHost = Join-Path $RepoRoot "native\LunaBridge.VcamHost\x64\Release\$VcamHostDll"
 foreach ($p in @(@{ S = $msDll; D = (Join-Path $Payload $MediaSourceDll) },
                  @{ S = $vcHost; D = (Join-Path $Payload 'app') })) {
-    if (-not (Test-Path $p.S)) { Fail "Quelle fehlt: $($p.S)" }
+    if (-not (Test-Path $p.S)) { Fail "source missing: $($p.S)" }
     Copy-Item $p.S $p.D -Force
     Write-Host "  $(Split-Path -Leaf $p.S) -> $($p.D)"
 }
@@ -151,7 +151,7 @@ $candidates = @(
         Select-Object -First 1 -ExpandProperty FullName)
 ) | Where-Object { $_ -and (Test-Path $_) }
 if ($candidates.Count -eq 0) {
-    Fail 'ffmpeg.exe nicht gefunden. Installieren mit:  winget install Gyan.FFmpeg   (oder ffmpeg.exe nach payload\bin\ legen)'
+    Fail 'ffmpeg.exe not found. Install with:  winget install Gyan.FFmpeg   (or place ffmpeg.exe into payload\bin\)'
 }
 Copy-Item ($candidates[0]) $ffDst -Force
 Write-Host "  ffmpeg: $($candidates[0]) -> $($ffDst)"
@@ -169,7 +169,7 @@ Set-Content -Path (Join-Path $StagingRoot 'VERSION') -Value $Version -Encoding A
 Set-Content -Path (Join-Path $Payload 'app\VERSION') -Value $Version -Encoding ASCII
 Set-Content -Path (Join-Path $Payload 'client\VERSION') -Value $Version -Encoding ASCII
 
-Step 'Handbuch (PDF)'
+Step 'manual (PDF)'
 # Die Anleitung liegt ZWEIMAL im Paket: im Wurzelverzeichnis (damit man sie schon vor der
 # Installation lesen kann) und neben dem Client unter help\ — von dort oeffnet sie der
 # Hilfe-Knopf im Programm (HelpWindow sucht help\Bedienungsanleitung.pdf bzw. help\User-Manual.pdf).
@@ -181,7 +181,7 @@ $manualEn = Join-Path $RepoRoot 'docs\User-Manual.pdf'
 $docsScript = Join-Path $PSScriptRoot 'build-docs.ps1'
 & $docsScript
 if (-not (Test-Path $manualDe) -or -not (Test-Path $manualEn)) {
-    Fail "Anleitung fehlt: $manualDe / $manualEn (build-docs.ps1 konnte sie nicht erzeugen)"
+    Fail "manual missing: $manualDe / $manualEn (build-docs.ps1 could not create it)"
 }
 $helpDir = Join-Path $Payload 'client\help'
 New-Item -ItemType Directory -Force -Path $helpDir | Out-Null
@@ -189,9 +189,9 @@ foreach ($pdf in @($manualDe, $manualEn)) {
     Copy-Item $pdf $StagingRoot -Force
     Copy-Item $pdf $helpDir -Force
 }
-Write-Host "  $((Split-Path $manualDe -Leaf)) + $((Split-Path $manualEn -Leaf)) -> Archivwurzel und payload\client\help"
+Write-Host "  $((Split-Path $manualDe -Leaf)) + $((Split-Path $manualEn -Leaf)) -> archive root and payload\client\help"
 
-Step 'Pruefsummen'
+Step 'checksums'
 $sums = Get-ChildItem -Path $Payload -Recurse -File |
         Where-Object { $_.Name -ne 'checksums.sha256' } |
         Sort-Object FullName |
@@ -200,9 +200,9 @@ $sums = Get-ChildItem -Path $Payload -Recurse -File |
             '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $rel
         }
 Set-Content -Path (Join-Path $Payload 'checksums.sha256') -Value $sums -Encoding ASCII
-Write-Host "  $($sums.Count) Dateien"
+Write-Host "  $($sums.Count) files"
 
-Step 'Archiv'
+Step 'archive'
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 $zip = Join-Path $OutDir "LunaBridge-$Version-win-x64.zip"
 if (Test-Path $zip) {
@@ -214,18 +214,18 @@ if (Test-Path $zip) {
         # gesperrtes Alt-Archiv darf den Bau nicht abbrechen. Deshalb weicht der Bau
         # auf einen eindeutigen Dateinamen aus.
         $zip = Join-Path $OutDir ("LunaBridge-$Version-win-x64-{0}.zip" -f [DateTime]::Now.ToString('HHmmss'))
-        Write-Warning "Altes Archiv gesperrt (anderer Prozess) - neues Archiv: $zip"
+        Write-Warning "old archive locked (another process) - new archive: $zip"
     }
 }
 Compress-Archive -Path (Join-Path $StagingRoot '*') -DestinationPath $zip -CompressionLevel Optimal
 $size = (Get-Item $zip).Length
 $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
-Write-Host ("`nFERTIG: {0}  ({1:N1} MB)" -f $zip, ($size / 1MB)) -ForegroundColor Green
+Write-Host ("`nDONE: {0}  ({1:N1} MB)" -f $zip, ($size / 1MB)) -ForegroundColor Green
 Write-Host ("SHA256: {0}" -f $hash)
 # Das Nachbar-Asset ist Pflicht, nicht Kuer: der Client laedt beim Selbst-Update genau
 # "<Archiv>.sha256" herunter und bricht ab, wenn es fehlt (UpdateChecker.VerifyAsync).
 # Deshalb gehoert es zu JEDEM Release hochgeladen - zusammen mit dem Archiv.
 $shaFile = "$zip.sha256"
 Set-Content -Path $shaFile -Value ("{0}  {1}" -f $hash, (Split-Path $zip -Leaf)) -Encoding ASCII
-Write-Host ("Pruefsumme: {0}" -f $shaFile)
-Write-Host ("Inhalt: {0} Dateien" -f (Get-ChildItem $StagingRoot -Recurse -File).Count)
+Write-Host ("checksum: {0}" -f $shaFile)
+Write-Host ("content: {0} files" -f (Get-ChildItem $StagingRoot -Recurse -File).Count)

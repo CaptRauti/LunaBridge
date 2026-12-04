@@ -70,7 +70,7 @@ public static class WlanAutoRetry
             catch (OperationCanceledException) { return; }
             catch (Exception ex)
             {
-                outcome = WlanJoinOutcome.Failed($"WARNUNG: {ex.Message}", ex.Message);
+                outcome = WlanJoinOutcome.Failed($"WARNING: {ex.Message}", ex.Message);
             }
 
             if (outcome.Ok || outcome.Full.Length == 0) { streak = 0; continue; }

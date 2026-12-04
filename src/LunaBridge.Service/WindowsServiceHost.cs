@@ -44,15 +44,15 @@ internal sealed class LunaBridgeWindowsService : ServiceBase
         RedirectConsole();
         _cts = new CancellationTokenSource();
         _engine = Task.Run(() => LunaBridgeEngine.RunAsync(_args, _cts.Token));
-        Console.WriteLine($"[svc  ] Dienst '{ServiceName}' gestartet (PID {Environment.ProcessId}), Log: {_logPath}");
+        Console.WriteLine($"[svc  ] service '{ServiceName}' started (PID {Environment.ProcessId}), log: {_logPath}");
     }
 
     protected override void OnStop()
     {
-        Console.WriteLine("[svc  ] Stop angefordert");
+        Console.WriteLine("[svc  ] stop requested");
         try { _cts?.Cancel(); } catch { }
         try { _engine?.Wait(TimeSpan.FromSeconds(15)); } catch { }
-        Console.WriteLine("[svc  ] beendet");
+        Console.WriteLine("[svc  ] stopped");
         try { _log?.Flush(); } catch { }
     }
 

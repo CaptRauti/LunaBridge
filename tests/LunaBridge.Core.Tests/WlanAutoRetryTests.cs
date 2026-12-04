@@ -33,8 +33,8 @@ public class WlanAutoRetryTests
         Assert.Contains("Luna Ultra 123456.OSC", text);
         Assert.Contains("WLAN 4", text);
         Assert.Contains("0.8 s", text);
-        Assert.Contains("Profil 'Luna Ultra 123456.OSC'", text);
-        Assert.DoesNotContain("WARNUNG", text);
+        Assert.Contains("profile 'Luna Ultra 123456.OSC'", text);
+        Assert.DoesNotContain("WARNING", text);
     }
 
     [Fact]
@@ -43,8 +43,8 @@ public class WlanAutoRetryTests
         var text = WlanConnectMessages.Describe(
             Result(WlanConnector.WlanConnectReason.NoProfile, detail: "Heimnetz, Luna.OSC"));
 
-        Assert.StartsWith("WARNUNG: kein gespeichertes Windows-Profil", text);
-        Assert.Contains("Gespeichert sind: Heimnetz, Luna.OSC", text);
+        Assert.StartsWith("WARNING: no saved Windows profile", text);
+        Assert.Contains("saved: Heimnetz, Luna.OSC", text);
         Assert.Contains(WlanConnectMessages.Hint, text);
     }
 
@@ -54,8 +54,8 @@ public class WlanAutoRetryTests
         var r = Result(WlanConnector.WlanConnectReason.NoProfile);
         var short_ = WlanConnectMessages.Shorten(r);
 
-        Assert.DoesNotContain("Hinweis:", short_);
-        Assert.DoesNotContain("WARNUNG", short_);
+        Assert.DoesNotContain("Note:", short_);
+        Assert.DoesNotContain("WARNING", short_);
         Assert.DoesNotContain("\n", short_);
         Assert.Contains("Luna Ultra 123456.OSC", short_);
         Assert.True(short_.Length < WlanConnectMessages.Describe(r).Length);
@@ -102,7 +102,7 @@ public class WlanAutoRetryTests
 
         Assert.Equal(3, attempts);
         Assert.Equal(new[] { 1, 2, 3 }, logged.Select(l => l.Attempt).ToArray());
-        Assert.All(logged, l => Assert.Contains("kein gespeichertes Windows-Profil", l.Short));
+        Assert.All(logged, l => Assert.Contains("no saved Windows profile", l.Short));
     }
 
     [Fact]

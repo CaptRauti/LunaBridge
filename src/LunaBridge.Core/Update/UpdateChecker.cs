@@ -129,7 +129,7 @@ public sealed class UpdateChecker
         var url = $"https://api.github.com/repos/{_repo}/releases/latest";
         using var resp = await _http.GetAsync(url, ct).ConfigureAwait(false);
         if (!resp.IsSuccessStatusCode)
-            throw new HttpRequestException($"GitHub antwortet {(int)resp.StatusCode} ({resp.ReasonPhrase})");
+            throw new HttpRequestException($"GitHub replied {(int)resp.StatusCode} ({resp.ReasonPhrase})");
 
         var json = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
         using var doc = JsonDocument.Parse(json);
@@ -168,7 +168,7 @@ public sealed class UpdateChecker
         }
 
         if (assetUrl is null)
-            throw new InvalidOperationException($"Release {tag} enthält kein win-x64-Archiv");
+            throw new InvalidOperationException($"release {tag} contains no win-x64 archive");
 
         return new UpdateInfo(
             version, tag, assetName!, assetUrl, shaUrl,

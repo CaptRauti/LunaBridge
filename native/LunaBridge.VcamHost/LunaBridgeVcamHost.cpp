@@ -80,19 +80,19 @@ extern "C" __declspec(dllexport) HRESULT __stdcall LunaBridgeVcamStart(
 {
     if (g_camera != nullptr)
     {
-        SetError(L"Kamera laeuft bereits");
+        SetError(L"camera already running");
         return S_FALSE;
     }
     if (friendlyName == nullptr || sourceId == nullptr)
     {
-        SetError(L"friendlyName/sourceId fehlen");
+        SetError(L"friendlyName/sourceId missing");
         return E_INVALIDARG;
     }
 
     auto pfn = ResolveCreateVirtualCamera();
     if (pfn == nullptr)
     {
-        SetError(L"mfsensorgroup.dll bzw. MFCreateVirtualCamera nicht gefunden");
+        SetError(L"mfsensorgroup.dll or MFCreateVirtualCamera not found");
         return E_NOTIMPL;
     }
 
@@ -105,7 +105,7 @@ extern "C" __declspec(dllexport) HRESULT __stdcall LunaBridgeVcamStart(
             g_comInitialized = true;
         else if (hrCom != RPC_E_CHANGED_MODE)
         {
-            SetError(L"CoInitializeEx fehlgeschlagen: 0x%08X", hrCom);
+            SetError(L"CoInitializeEx failed: 0x%08X", hrCom);
             return hrCom;
         }
     }
@@ -115,7 +115,7 @@ extern "C" __declspec(dllexport) HRESULT __stdcall LunaBridgeVcamStart(
         HRESULT hrMf = MFStartup(MF_VERSION);
         if (FAILED(hrMf))
         {
-            SetError(L"MFStartup fehlgeschlagen: 0x%08X", hrMf);
+            SetError(L"MFStartup failed: 0x%08X", hrMf);
             return hrMf;
         }
         g_mfStarted = true;
@@ -132,7 +132,7 @@ extern "C" __declspec(dllexport) HRESULT __stdcall LunaBridgeVcamStart(
         &g_camera);
     if (FAILED(hr))
     {
-        SetError(L"MFCreateVirtualCamera fehlgeschlagen: 0x%08X", hr);
+        SetError(L"MFCreateVirtualCamera failed: 0x%08X", hr);
         g_camera = nullptr;
         return hr;
     }
@@ -140,7 +140,7 @@ extern "C" __declspec(dllexport) HRESULT __stdcall LunaBridgeVcamStart(
     hr = g_camera->Start(nullptr);
     if (FAILED(hr))
     {
-        SetError(L"IMFVirtualCamera::Start fehlgeschlagen: 0x%08X", hr);
+        SetError(L"IMFVirtualCamera::Start failed: 0x%08X", hr);
         g_camera->Release();
         g_camera = nullptr;
         return hr;
@@ -176,7 +176,7 @@ extern "C" __declspec(dllexport) HRESULT __stdcall LunaBridgeVcamStop(void)
 
     HRESULT hr = g_camera->Remove();
     if (FAILED(hr))
-        SetError(L"IMFVirtualCamera::Remove fehlgeschlagen: 0x%08X", hr);
+        SetError(L"IMFVirtualCamera::Remove failed: 0x%08X", hr);
 
     g_camera->Release();
     g_camera = nullptr;

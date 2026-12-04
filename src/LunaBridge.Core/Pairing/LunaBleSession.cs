@@ -82,7 +82,7 @@ public sealed class LunaBleSession : IAsyncDisposable
         if (_initialized) return;
         if (_closed) throw new LunaBleProtocolException("the BLE session is already closed");
 
-        Report(PairingState.Connecting, "Verbinde über Bluetooth LE …");
+        Report(PairingState.Connecting, "connecting over Bluetooth LE ...");
         await _transport.ConnectAsync(cancellationToken).ConfigureAwait(false);
         var completed = await Task.WhenAny(
             _firstNotify.Task,
@@ -90,12 +90,12 @@ public sealed class LunaBleSession : IAsyncDisposable
         if (completed != _firstNotify.Task)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            throw new TimeoutException("die Kamera hat sich nicht über Bluetooth gemeldet (UCD2-Handshake)");
+            throw new TimeoutException("camera did not report over Bluetooth (UCD2 handshake)");
         }
 
         await _firstNotify.Task.ConfigureAwait(false);
         _initialized = true;
-        Report(PairingState.Authenticating, "BLE-Protokoll initialisiert, tausche Schlüssel (P-256) …");
+        Report(PairingState.Authenticating, "BLE protocol initialized, exchanging keys (P-256) ...");
     }
 
     /// <summary>The full ported flow: capability query, key exchange, authorization, encrypted Wi-Fi read.</summary>
@@ -104,11 +104,11 @@ public sealed class LunaBleSession : IAsyncDisposable
         await InitializeAsync(cancellationToken).ConfigureAwait(false);
 
         var deviceInfo = await SendCommandAsync(LunaBleCommand.GetOptions, LunaBleCodec.BuildGetOptionsRequest([48, 15, 11]),
-            "GetOptions(Geräteinfo)", cancellationToken).ConfigureAwait(false);
+            "GetOptions(device info)", cancellationToken).ConfigureAwait(false);
         ReadDeviceInfo(deviceInfo.Content);
         if (DeviceSerial is not null || DeviceModel is not null)
         {
-            Report(PairingState.Authenticating, $"Kamera: {DeviceModel ?? "Insta360"} · S/N {DeviceSerial ?? "unbekannt"}");
+            Report(PairingState.Authenticating, $"camera: {DeviceModel ?? "Insta360"} · S/N {DeviceSerial ?? "unknown"}");
         }
 
         // BE80 is shared with other Insta360 families and older devices; only a
@@ -116,44 +116,44 @@ public sealed class LunaBleSession : IAsyncDisposable
         if (DeviceModel is not null && !IsInsta360)
         {
             throw new LunaBleProtocolException(
-                $"das BLE-Gerät meldet sich als „{DeviceModel}“ — das ist keine Insta360-Kamera");
+                $"the BLE device identifies as \"{DeviceModel}\" — this is not an Insta360 camera");
         }
 
         var capability = await SendCommandAsync(LunaBleCommand.EncryptCapabilityQuery, [],
-            "Verschlüsselungsfähigkeit abfragen", cancellationToken).ConfigureAwait(false);
+            "query encryption capability", cancellationToken).ConfigureAwait(false);
         var schemes = LunaBleCodec.ParseEncryptCapabilityResponse(capability.Content);
         if (!schemes.Contains(3))
-            throw new LunaBleProtocolException($"die Kamera bietet kein Scheme 3 an (gemeldet: {string.Join(", ", schemes)})");
+            throw new LunaBleProtocolException($"camera does not offer scheme 3 (reported: {string.Join(", ", schemes)})");
 
         _cryptoSession?.Dispose();
         _cryptoSession = new LunaCryptoSession();
         var keyResponse = await SendCommandAsync(LunaBleCommand.EncryptKeyExchange,
             LunaBleCodec.BuildKeyExchangeRequest(_cryptoSession.PublicKey),
-            "Schlüsselaustausch (P-256)", cancellationToken).ConfigureAwait(false);
+            "key exchange (P-256)", cancellationToken).ConfigureAwait(false);
         var (errorCode, cameraKey) = LunaBleCodec.ParseKeyExchangeResponse(keyResponse.Content);
         if (cameraKey is null || cameraKey.Length != 65)
-            throw new LunaBleProtocolException($"kein gültiger Kamerapublickey im Schlüsselaustausch (Fehlercode {errorCode})");
+            throw new LunaBleProtocolException($"no valid camera public key in the key exchange (error code {errorCode})");
         _cryptoSession.Complete(cameraKey);
 
         await SendCommandAsync(LunaBleCommand.GetOptions, LunaBleCodec.BuildGetOptionsRequest(InitialOptionsA),
-            "GetOptions(Initialisierung A)", cancellationToken).ConfigureAwait(false);
+            "GetOptions(initialization A)", cancellationToken).ConfigureAwait(false);
         await SendCommandAsync(LunaBleCommand.GetOptions, LunaBleCodec.BuildGetOptionsRequest(InitialOptionsB),
-            "GetOptions(Initialisierung B)", cancellationToken).ConfigureAwait(false);
+            "GetOptions(initialization B)", cancellationToken).ConfigureAwait(false);
 
         var authorized = await CheckAuthorizationAsync(cancellationToken).ConfigureAwait(false);
         if (authorized is not true)
             throw new UnauthorizedAccessException(authorized is false
-                ? "die Kamera hat den Zugriff auf die WLAN-Daten abgelehnt"
-                : "Zeitüberschreitung beim Warten auf die Freigabe an der Kamera");
+                ? "camera denied access to the WLAN data"
+                : "timeout waiting for the approval on the camera");
 
-        Report(PairingState.ReadingWifiCredentials, "Lese WLAN-Zugangsdaten (verschlüsselt) …");
+        Report(PairingState.ReadingWifiCredentials, "reading WLAN credentials (encrypted) ...");
         var response = await SendEncryptedCommandAsync(LunaBleCommand.GetOptions,
             LunaBleCodec.BuildGetOptionsRequest([LunaBleOption.WifiInfo, LunaBleOption.WifiChannelList, LunaBleOption.WifiStatus]),
-            "GetOptions(WLAN-Info)", cancellationToken).ConfigureAwait(false);
+            "GetOptions(WLAN info)", cancellationToken).ConfigureAwait(false);
         var wifi = LunaBleCodec.ParseWifiInfo(response.Content);
-        if (wifi is null) throw new LunaBleProtocolException("die Kamera hat keine WLAN-Zugangsdaten geliefert");
+        if (wifi is null) throw new LunaBleProtocolException("camera did not deliver any WLAN credentials");
 
-        Report(PairingState.Paired, $"WLAN-Zugangsdaten gelesen (SSID {wifi.Ssid}).");
+        Report(PairingState.Paired, $"WLAN credentials read (SSID {wifi.Ssid}).");
         return wifi;
     }
 
@@ -181,14 +181,14 @@ public sealed class LunaBleSession : IAsyncDisposable
     {
         var response = await SendCommandAsync(LunaBleCommand.CheckAuthorization,
             LunaBleCodec.BuildCheckAuthorizationRequest(_authorizationId),
-            "Berechtigung prüfen", cancellationToken).ConfigureAwait(false);
+            "check permission", cancellationToken).ConfigureAwait(false);
         var status = LunaBleCodec.ParseCheckAuthorizationStatus(response.Content);
         if (status == LunaBleAuthorization.Success) return true;
         if (status != LunaBleAuthorization.Rejected) return null;
 
         await SendCommandAsync(LunaBleCommand.RequestAuthorization, LunaBleCodec.BuildRequestAuthorizationRequest(),
-            "WLAN-Freigabe anfordern", cancellationToken).ConfigureAwait(false);
-        Report(PairingState.AwaitingCameraApproval, "Bitte die Freigabe am Kameradisplay bestätigen …");
+            "request WLAN approval", cancellationToken).ConfigureAwait(false);
+        Report(PairingState.AwaitingCameraApproval, "confirm the approval on the camera display ...");
 
         var notification = await WaitForMessageAsync(
             message => message.Code is LunaBleCommand.AuthorizationResult or LunaBleCommand.AuthorizationCheckResult,
@@ -216,7 +216,7 @@ public sealed class LunaBleSession : IAsyncDisposable
             var frame = LunaBleCodec.BuildDirectMessageFrame(code, content, id, NextSequence());
             await _transport.SendAsync(frame, label, cancellationToken).ConfigureAwait(false);
             return await pending.ConfigureAwait(false)
-                ?? throw new TimeoutException($"keine BLE-Antwort auf {label} (cmd {code}, Nachricht {id}) innerhalb {ResponseTimeoutMs} ms");
+                ?? throw new TimeoutException($"no BLE reply to {label} (cmd {code}, message {id}) within {ResponseTimeoutMs} ms");
         }
         catch
         {
@@ -227,7 +227,7 @@ public sealed class LunaBleSession : IAsyncDisposable
 
     private async Task<LunaBleMessage> SendEncryptedCommandAsync(ushort code, byte[] content, string label, CancellationToken cancellationToken)
     {
-        var session = _cryptoSession ?? throw new LunaBleProtocolException("die verschlüsselte BLE-Session steht noch nicht");
+        var session = _cryptoSession ?? throw new LunaBleProtocolException("the encrypted BLE session is not ready yet");
         var id = NextMessageId();
         _pendingCodes[id] = code;
         var sequence = NextSequence();
@@ -240,7 +240,7 @@ public sealed class LunaBleSession : IAsyncDisposable
             await _transport.SendAsync(LunaBleCodec.BuildEncryptedMessageFrame(ciphertext, nonce, tag, sequence), label, cancellationToken)
                 .ConfigureAwait(false);
             return await pending.ConfigureAwait(false)
-                ?? throw new TimeoutException($"keine verschlüsselte BLE-Antwort auf {label} (Nachricht {id})");
+                ?? throw new TimeoutException($"no encrypted BLE reply to {label} (message {id})");
         }
         catch
         {

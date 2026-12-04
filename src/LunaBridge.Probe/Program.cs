@@ -213,7 +213,7 @@ if (!listenOnly)
     Console.WriteLine("Sending auth check (cmd 39)...");
     if (skipAuth)
     {
-        Console.WriteLine("  uebersprungen (--no-auth)");
+        Console.WriteLine("  skipped (--no-auth)");
     }
     else
     {
@@ -227,7 +227,7 @@ if (!listenOnly)
         // cmd 118 {1:5} is the prime suspect for hiding the camera's own OLED preview: with a
         // bare connection (--listen, no commands at all) the preview survives, so one of the
         // handshake commands has to be the culprit.
-        Console.WriteLine("  uebersprungen (--no-wake)");
+        Console.WriteLine("  skipped (--no-wake)");
     }
     else
     {
@@ -241,7 +241,7 @@ if (!listenOnly)
         // Coexistence probe: hold the session (auth + wake + heartbeat) without ever asking
         // for the video stream. If the camera keeps its own preview here, "connected" and
         // "streaming" are separable states and a switcher is possible.
-        Console.WriteLine("  uebersprungen (--no-live): Verbindung + Keepalive halten, Stream bleibt aus.");
+        Console.WriteLine("  skipped (--no-live): connection + keepalive held, stream stays off.");
     }
     else
     {
@@ -255,7 +255,7 @@ if (!listenOnly)
         // This runs one candidate feeder and logs every send, so survival past 30 s identifies it.
         var mode = keepAliveMode;
         var every = TimeSpan.FromSeconds(keepAliveSeconds);
-        Console.WriteLine($"Keep-alive aktiv: '{mode}' alle {keepAliveSeconds}s  (Watchdog liegt bei 30s)");
+        Console.WriteLine($"Keep-alive active: '{mode}' every {keepAliveSeconds}s  (watchdog is at 30s)");
         _ = Task.Run(async () =>
         {
             int n = 0;
@@ -265,7 +265,7 @@ if (!listenOnly)
                 {
                     await Task.Delay(every, cts.Token);
                     n++;
-                    Console.WriteLine($"  [keepalive #{n}] sende '{mode}'");
+                    Console.WriteLine($"  [keepalive #{n}] sending '{mode}'");
                     switch (mode)
                     {
                         case "118": Send(LunaCommands.WakeGimbal, (uint)(5000 + n), new byte[] { 0x08, 0x05 }); break;
@@ -273,12 +273,12 @@ if (!listenOnly)
                         case "1": Send(LunaCommands.StartLive, (uint)(5000 + n), liveBody); break;
                         case "129": Send(129, (uint)(5000 + n), Array.Empty<byte>()); break;
                         case "49": Send(49, (uint)(5000 + n), Array.Empty<byte>()); break;
-                        default: Console.WriteLine($"     (unbekannter Modus '{mode}')"); break;
+                        default: Console.WriteLine($"     (unknown mode '{mode}')"); break;
                     }
                 }
             }
             catch (OperationCanceledException) { }
-            catch (Exception ex) { Console.WriteLine($"  [keepalive] abgebrochen: {ex.Message}"); }
+            catch (Exception ex) { Console.WriteLine($"  [keepalive] cancelled: {ex.Message}"); }
         });
     }
 
@@ -289,12 +289,12 @@ if (!listenOnly)
         // he saw (it lands in the log next to the command that caused it).
         var steps = new (string label, ushort code, byte[] body)[]
         {
-            ("A: OPEN_OLED (cmd 49) - Kamera-Display an, Live laeuft weiter", 49, Array.Empty<byte>()),
-            ("B: Shooting-View erneut anmelden (cmd 118 {1:5}), Live laeuft weiter", 118, new byte[] { 0x08, 0x05 }),
+            ("A: OPEN_OLED (cmd 49) - camera display on, live keeps running", 49, Array.Empty<byte>()),
+            ("B: re-register Shooting View (cmd 118 {1:5}), live keeps running", 118, new byte[] { 0x08, 0x05 }),
             ("C: PREVIEW_MODE_SET {1:1} (cmd 128)", 128, new byte[] { 0x08, 0x01 }),
-            ("D: Live freigeben (cmd 2) - Kamera uebernimmt ihren Screen", LunaCommands.StopLive, Array.Empty<byte>()),
-            ("E: PREVIEW_MODE_GET (cmd 129) - reine Abfrage", 129, Array.Empty<byte>()),
-            ("F: Live anfordern (cmd 1) - PC-Stream an, OHNE Gimbal-Wake", LunaCommands.StartLive, liveBody),
+            ("D: release live (cmd 2) - camera takes back its screen", LunaCommands.StopLive, Array.Empty<byte>()),
+            ("E: PREVIEW_MODE_GET (cmd 129) - query only", 129, Array.Empty<byte>()),
+            ("F: request live (cmd 1) - PC stream on, WITHOUT gimbal wake", LunaCommands.StartLive, liveBody),
         };
 
         // Driven from a file, not stdin: a console launched from a shell has no usable stdin
@@ -305,21 +305,21 @@ if (!listenOnly)
         bool quit = false;
         try
         {
-            File.WriteAllText(inbox, "# A B C D E = senden | s = skip | q = Ende | !<code> [hexbody] | sonst = Beobachtung\n");
+            File.WriteAllText(inbox, "# A B C D E = send | s = skip | q = quit | !<code> [hexbody] | else = observation\n");
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"!! Steuerdatei {inbox} nicht schreibbar: {ex.Message}");
+            Console.WriteLine($"!! control file {inbox} not writable: {ex.Message}");
             quit = true;
         }
 
         Console.WriteLine();
-        Console.WriteLine("==== MANUELLER SCREEN-TEST ====");
-        Console.WriteLine($"  Steuerdatei: {inbox}");
-        Console.WriteLine("  A B C D E = Schritt senden | s = skip | q = Ende");
-        Console.WriteLine("  !<code> [hexbody] = freier Befehl, z.B.  !115   oder  !128 0801");
-        Console.WriteLine("  Jede andere Zeile landet als Beobachtung im Log.");
-        Console.WriteLine("  Ziel: welcher Buchstabe holt die Vorschau AUF DER KAMERA zurueck?");
+        Console.WriteLine("==== MANUAL SCREEN TEST ====");
+        Console.WriteLine($"  control file: {inbox}");
+        Console.WriteLine("  A B C D E = send step | s = skip | q = quit");
+        Console.WriteLine("  !<code> [hexbody] = free command, e.g.  !115   or  !128 0801");
+        Console.WriteLine("  Any other line is logged as an observation.");
+        Console.WriteLine("  Goal: which letter brings the preview back ON THE CAMERA?");
 
         var obs = new List<string>();
         int processed = 0;
@@ -330,7 +330,7 @@ if (!listenOnly)
             if (line.Length == 0 || line.StartsWith('#')) return;
             if (line.Equals("q", StringComparison.OrdinalIgnoreCase))
             {
-                Console.WriteLine("### Ende durch Operator");
+                Console.WriteLine("### end by operator");
                 quit = true;
                 return;
             }
@@ -360,16 +360,16 @@ if (!listenOnly)
                 var parts = line[1..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
                 if (parts.Length == 0 || !ushort.TryParse(parts[0], out code))
                 {
-                    Console.WriteLine("  !! Syntax: !<code> [hexbody]   z.B. !115   oder  !128 0801");
+                    Console.WriteLine("  !! Syntax: !<code> [hexbody]   e.g. !115   or  !128 0801");
                     return;
                 }
                 body = parts.Length > 1 ? Convert.FromHexString(parts[1]) : Array.Empty<byte>();
-                label = $"freier Befehl cmd {code} body {Convert.ToHexString(body)}";
+                label = $"free command cmd {code} body {Convert.ToHexString(body)}";
             }
             else
             {
                 obs.Add(line);
-                Console.WriteLine($"### BEOBACHTUNG notiert: {line}");
+                Console.WriteLine($"### OBSERVATION noted: {line}");
                 return;
             }
 
@@ -377,13 +377,13 @@ if (!listenOnly)
             {
                 Send(code, 900u + code, body);
                 Console.WriteLine();
-                Console.WriteLine($"===== GESENDET  {label}  (cmd {code}) =====");
-                Console.WriteLine("      >>> jetzt aufs Kamera-Display schauen");
+                Console.WriteLine($"===== SENT  {label}  (cmd {code}) =====");
+                Console.WriteLine("      >>> now look at the camera display");
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"  !! senden fehlgeschlagen: {ex.Message}");
-                Console.WriteLine("     Nach cmd 2 trennt die Kamera - danach geht nichts mehr raus.");
+                Console.WriteLine($"  !! send failed: {ex.Message}");
+                Console.WriteLine("     After cmd 2 the camera disconnects - nothing goes out after that.");
             }
         }
 
@@ -404,8 +404,8 @@ if (!listenOnly)
         }
 
         Console.WriteLine();
-        Console.WriteLine("==== FERTIG ====");
-        foreach (var o in obs) Console.WriteLine($"  Beobachtung: {o}");
+        Console.WriteLine("==== DONE ====");
+        foreach (var o in obs) Console.WriteLine($"  observation: {o}");
     }
 }
 
@@ -516,7 +516,7 @@ static async Task OscProbeAsync(string ip)
 
 static async Task BleScanAsync(int seconds)
 {
-    Console.WriteLine($"BLE-Scan {seconds}s (nach Name/Insta360/BE80 gefiltert hervorgehoben) …");
+    Console.WriteLine($"BLE scan {seconds}s (Name/Insta360/BE80 matches highlighted) …");
     var watcher = new Windows.Devices.Bluetooth.Advertisement.BluetoothLEAdvertisementWatcher
     {
         ScanningMode = Windows.Devices.Bluetooth.Advertisement.BluetoothLEScanningMode.Active
@@ -542,10 +542,10 @@ static async Task BleScanAsync(int seconds)
             reader.ReadBytes(bytes);
             return $"0x{m.CompanyId:X4}:{Convert.ToHexString(bytes).ToLowerInvariant()}";
         }));
-        Console.WriteLine($"  {a.BluetoothAddress:X12}  RSSI {a.RawSignalStrengthInDBm,4} dBm  \"{name}\"  dienste[{services}]"
-                          + (manufacturer.Length > 0 ? $"  hersteller[{manufacturer}]" : string.Empty)
-                          + $"  bloecke[{(a.Advertisement.DataSections.Count == 0 ? "-" : string.Join(",", a.Advertisement.DataSections.Select(s => $"0x{s.DataType:X2}:{s.Data.Length}")))}]"
-                          + (advertisesLuna ? "  <-- BE80" : looksLuna ? "  <-- Name passt" : string.Empty));
+        Console.WriteLine($"  {a.BluetoothAddress:X12}  RSSI {a.RawSignalStrengthInDBm,4} dBm  \"{name}\"  services[{services}]"
+                          + (manufacturer.Length > 0 ? $"  manufacturer[{manufacturer}]" : string.Empty)
+                          + $"  blocks[{(a.Advertisement.DataSections.Count == 0 ? "-" : string.Join(",", a.Advertisement.DataSections.Select(s => $"0x{s.DataType:X2}:{s.Data.Length}")))}]"
+                          + (advertisesLuna ? "  <-- BE80" : looksLuna ? "  <-- name matches" : string.Empty));
 
         seen[a.BluetoothAddress] = (name, a.RawSignalStrengthInDBm, looksLuna);
         if (looksLuna && candidate is null)
@@ -558,22 +558,22 @@ static async Task BleScanAsync(int seconds)
     await Task.Delay(TimeSpan.FromSeconds(seconds));
     watcher.Stop();
 
-    Console.WriteLine($"{seen.Count} Geräte gesehen.");
+    Console.WriteLine($"{seen.Count} devices seen.");
     if (candidate is { } found)
     {
-        Console.WriteLine($"Luna-Kandidat: \"{found.Name}\"  [{found.Address:X}]");
+        Console.WriteLine($"Luna candidate: \"{found.Name}\"  [{found.Address:X}]");
     }
     else
     {
-        Console.WriteLine("Keine Luna-Kamera im Funkbereich gefunden (Name, Dienst BE80 oder Hersteller-Kennung).");
+        Console.WriteLine("No Luna camera found in range (name, service BE80 or vendor ID).");
         Environment.ExitCode = 2;
     }
 }
 
 static async Task BlePairAsync(string? name, int seconds, int approvalSeconds, bool showCredentials)
 {
-    Console.WriteLine($"BLE-Pairing{(name is null ? string.Empty : $" (Name „{name}“)")}, "
-                      + $"Zeitlimit {seconds}s, Kamerafreigabe-Fenster {approvalSeconds}s …");
+    Console.WriteLine($"BLE pairing{(name is null ? string.Empty : $" (name \"{name}\")")}, "
+                      + $"timeout {seconds}s, camera approval window {approvalSeconds}s …");
     using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(seconds));
 
     // Scan for the whole window: the camera's BLE is quiet while its display sleeps,
@@ -586,30 +586,30 @@ static async Task BlePairAsync(string? name, int seconds, int approvalSeconds, b
         Console.WriteLine($"[{state}] {message}");
         if (state == PairingState.AwaitingCameraApproval)
         {
-            Console.WriteLine("        >>> Jetzt die Freigabe am Kameradisplay antippen. <<<");
+            Console.WriteLine("        >>> Now tap approve on the camera display. <<<");
         }
     };
 
     try
     {
         var credentials = await session.ReadWifiCredentialsAsync(cts.Token);
-        Console.WriteLine($"ERFOLG  Kamera: {session.DeviceModel ?? transport.DeviceName ?? "?"}  "
-                          + $"[{transport.BluetoothAddress:X}]  S/N {session.DeviceSerial ?? "unbekannt"}");
-        Console.WriteLine($"        WLAN-SSID: {credentials.Ssid}");
+        Console.WriteLine($"SUCCESS  camera: {session.DeviceModel ?? transport.DeviceName ?? "?"}  "
+                          + $"[{transport.BluetoothAddress:X}]  S/N {session.DeviceSerial ?? "unknown"}");
+        Console.WriteLine($"        WLAN SSID: {credentials.Ssid}");
         Console.WriteLine(showCredentials
-            ? $"        WLAN-Passwort: {credentials.Password}"
-            : $"        WLAN-Passwort: gelesen, {credentials.Password.Length} Zeichen (--show-credentials zeigt es)");
+            ? $"        WLAN password: {credentials.Password}"
+            : $"        WLAN password: read, {credentials.Password.Length} chars (--show-credentials shows it)");
     }
     catch (OperationCanceledException)
     {
         // The scan result separates "camera asleep" from "a different Luna device
         // is in range but never answers with UCD2".
-        Console.WriteLine($"ABBRUCH Zeitlimit {seconds}s erreicht — {transport.ScanSummary}.");
+        Console.WriteLine($"CANCELLED timeout {seconds}s reached — {transport.ScanSummary}.");
         Environment.ExitCode = 1;
     }
     catch (Exception ex)
     {
-        Console.WriteLine($"FEHLER {ex.GetType().Name}: {ex.Message}");
+        Console.WriteLine($"ERROR {ex.GetType().Name}: {ex.Message}");
         Environment.ExitCode = 1;
     }
 }

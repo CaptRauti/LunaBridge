@@ -307,7 +307,7 @@ public class LunaBleSessionTests
         await using var session = new LunaBleSession(camera);
 
         var error = await Assert.ThrowsAsync<LunaBleProtocolException>(() => session.ReadWifiCredentialsAsync());
-        Assert.Contains("Scheme 3", error.Message);
+        Assert.Contains("scheme 3", error.Message);
     }
 
     [Fact]

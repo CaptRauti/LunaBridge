@@ -215,7 +215,20 @@ public sealed record LunaStatus(
     /// opens the same ring read-only to show its own live preview - the ring is what makes a preview
     /// possible without a second stream request (the camera serves only one).
     /// </summary>
-    string? RingName = null);
+    string? RingName = null,
+    /// <summary>
+    /// NDI output of this service as one line for the UI: <c>active (1 receiver)</c>,
+    /// <c>active (waiting for receivers)</c>, <c>off</c> or <c>runtime not found</c>. Wording comes
+    /// from the service, which is the only side that knows whether the runtime loaded and how many
+    /// receivers are attached. Null from an older service without NDI output.
+    /// </summary>
+    string? Ndi = null,
+    /// <summary>
+    /// True when NDI output is switched on but the runtime could not be loaded - the one case
+    /// where the GUI offers the download link. False when NDI is off or running, and false from
+    /// an older service that does not know the field.
+    /// </summary>
+    bool NdiRuntimeMissing = false);
 
 /// <summary>JSON options shared by both ends; the format is newline-delimited JSON in UTF-8.</summary>
 public static class LunaControlJson

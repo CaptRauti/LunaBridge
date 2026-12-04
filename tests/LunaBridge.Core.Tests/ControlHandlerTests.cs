@@ -79,7 +79,7 @@ public class ControlHandlerTests
                 var reply = await call.Call();
                 Assert.NotNull(reply);
                 Assert.False(reply!.Ok);
-                Assert.Equal("nicht mit der Kamera verbunden", reply.Error);
+                Assert.Equal("not connected to the camera", reply.Error);
                 Assert.Null(reply.Detail);
             }
         }
@@ -103,22 +103,22 @@ public class ControlHandlerTests
             // out of range is rejected before the link is even asked
             var tooBig = await client.InjectAsync(70000);
             Assert.False(tooBig!.Ok);
-            Assert.Contains("außerhalb", tooBig.Error);
+            Assert.Contains("outside", tooBig.Error);
 
             // odd number of hex digits cannot be a body
             var oddHex = await client.InjectAsync(128, "080");
             Assert.False(oddHex!.Ok);
-            Assert.Contains("ungerade", oddHex.Error);
+            Assert.Contains("odd number", oddHex.Error);
 
             // non-hex characters are rejected too
             var badHex = await client.InjectAsync(128, "zz");
             Assert.False(badHex!.Ok);
-            Assert.Contains("gültiger Hex-Body", badHex.Error);
+            Assert.Contains("valid hex body", badHex.Error);
 
             // a well-formed inject with an offline link is a link problem, not a parse problem
             var offline = await client.InjectAsync(49, "08 01");
             Assert.False(offline!.Ok);
-            Assert.Equal("nicht mit der Kamera verbunden", offline.Error);
+            Assert.Equal("not connected to the camera", offline.Error);
         }
         finally
         {
@@ -154,7 +154,7 @@ public class ControlHandlerTests
             var reply = await client.SendAsync(new LunaRequest("fliegen"));
             Assert.NotNull(reply);
             Assert.False(reply!.Ok);
-            Assert.Contains("unbekannter Befehl", reply.Error);
+            Assert.Contains("unknown command", reply.Error);
         }
         finally
         {

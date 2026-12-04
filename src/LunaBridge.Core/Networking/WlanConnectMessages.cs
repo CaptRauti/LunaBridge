@@ -24,38 +24,38 @@ public static class WlanConnectMessages
 
     /// <summary>Was der Anwender tun kann, wenn der Join scheitert.</summary>
     public const string Hint =
-        "Hinweis: einmal manuell mit dem Kamera-WLAN verbinden (Windows-WLAN-Einstellungen) " +
-        "oder in der Oberflaeche 'WLAN verbinden' druecken.";
+        "Note: connect once manually to the camera WLAN (Windows WLAN settings) " +
+        "or press the WLAN connect button in the UI.";
 
     /// <summary>Die Zeile beim Start — mit Grund, Adapter und Hinweis.</summary>
     public static string Describe(WlanConnector.WlanConnectResult r) => r.Reason switch
     {
         WlanConnector.WlanConnectReason.AlreadyConnected =>
-            $"'{r.Ssid}' ist auf '{r.InterfaceName}' bereits verbunden.",
+            $"'{r.Ssid}' is already connected on '{r.InterfaceName}'.",
         WlanConnector.WlanConnectReason.Connected =>
-            $"'{r.Ssid}' auf '{r.InterfaceName}' verbunden " +
-            string.Create(CultureInfo.InvariantCulture, $"({r.Elapsed.TotalSeconds:0.0} s, Profil '{r.Profile}')."),
+            $"'{r.Ssid}' connected on '{r.InterfaceName}' " +
+            string.Create(CultureInfo.InvariantCulture, $"({r.Elapsed.TotalSeconds:0.0} s, profile '{r.Profile}')."),
         WlanConnector.WlanConnectReason.NoProfile =>
-            $"WARNUNG: kein gespeichertes Windows-Profil '{r.Profile}' (Adapter '{r.InterfaceName}'). " +
-            $"Gespeichert sind: {r.Detail}. {Hint}",
+            $"WARNING: no saved Windows profile '{r.Profile}' (adapter '{r.InterfaceName}'). " +
+            $"saved: {r.Detail}. {Hint}",
         WlanConnector.WlanConnectReason.NoInterface =>
-            $"WARNUNG: keine WLAN-Schnittstelle fuer den Join (gefunden: {r.Detail ?? "keine"}). {Hint}",
+            $"WARNING: no WLAN interface for the join (found: {r.Detail ?? "none"}). {Hint}",
         WlanConnector.WlanConnectReason.Timeout =>
-            $"WARNUNG: '{r.Ssid}' nach {Fmt(r.Elapsed)} s nicht verbunden " +
-            $"(Adapter '{r.InterfaceName}'). {Hint}",
+            $"WARNING: '{r.Ssid}' not connected after {Fmt(r.Elapsed)} s " +
+            $"(adapter '{r.InterfaceName}'). {Hint}",
         _ =>
-            $"WARNUNG: Verbindung nicht moeglich ({r.Reason}) - {r.Detail}. {Hint}",
+            $"WARNING: connection not possible ({r.Reason}) - {r.Detail}. {Hint}",
     };
 
     /// <summary>Die gedraengte Fassung fuer Wiederholungen: ein Grund, kein Hinweis.</summary>
     public static string Shorten(WlanConnector.WlanConnectResult r) => r.Reason switch
     {
         WlanConnector.WlanConnectReason.NoProfile =>
-            $"kein gespeichertes Windows-Profil '{r.Profile}' (Adapter '{r.InterfaceName}')",
+            $"no saved Windows profile '{r.Profile}' (adapter '{r.InterfaceName}')",
         WlanConnector.WlanConnectReason.NoInterface =>
-            $"keine WLAN-Schnittstelle fuer den Join (gefunden: {r.Detail ?? "keine"})",
+            $"no WLAN interface for the join (found: {r.Detail ?? "none"})",
         WlanConnector.WlanConnectReason.Timeout =>
-            $"'{r.Ssid}' nach {Fmt(r.Elapsed)} s nicht verbunden (Adapter '{r.InterfaceName}')",
-        _ => $"Verbindung nicht moeglich ({r.Reason}) - {r.Detail}",
+            $"'{r.Ssid}' not connected after {Fmt(r.Elapsed)} s (adapter '{r.InterfaceName}')",
+        _ => $"connection not possible ({r.Reason}) - {r.Detail}",
     };
 }

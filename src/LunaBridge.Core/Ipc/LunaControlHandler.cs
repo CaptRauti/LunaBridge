@@ -65,45 +65,45 @@ public sealed class LunaControlHandler
         LunaControlCommands.StopTrack => StopTrackAsync(request),
         LunaControlCommands.GetTrack => GetTrackAsync(),
 
-        LunaControlCommands.BackCenter => Ack(_link.GimbalBackCenterAsync(), "Kopf zentriert"),
-        LunaControlCommands.WakeHead => Ack(_link.WakeHeadAsync(), "Kopf geweckt"),
-        LunaControlCommands.AcquireLive => Ack(_link.AcquireLiveAsync(), "Live angefordert"),
-        LunaControlCommands.ReleasePreview => Ack(_link.ReleaseForCameraPreviewAsync(), "Vorschau freigegeben"),
-        LunaControlCommands.RestartLive => Ack(_link.RestartLiveAsync(), "Live neu angefordert"),
-        LunaControlCommands.StopLive => Ack(_link.StopLiveAsync(), "Live gestoppt"),
+        LunaControlCommands.BackCenter => Ack(_link.GimbalBackCenterAsync(), "head centered"),
+        LunaControlCommands.WakeHead => Ack(_link.WakeHeadAsync(), "head woken"),
+        LunaControlCommands.AcquireLive => Ack(_link.AcquireLiveAsync(), "live requested"),
+        LunaControlCommands.ReleasePreview => Ack(_link.ReleaseForCameraPreviewAsync(), "preview released"),
+        LunaControlCommands.RestartLive => Ack(_link.RestartLiveAsync(), "live requested again"),
+        LunaControlCommands.StopLive => Ack(_link.StopLiveAsync(), "live stopped"),
 
-        _ => Task.FromResult(new LunaResponse(false, $"unbekannter Befehl '{request.Command}'")),
+        _ => Task.FromResult(new LunaResponse(false, $"unknown command '{request.Command}'")),
     };
 
     private async Task<LunaResponse> SetAngleAsync(LunaRequest request)
     {
         if (request.Roll is null || request.Pitch is null || request.Yaw is null)
-            return new LunaResponse(false, "set-angle braucht roll, pitch und yaw");
+            return new LunaResponse(false, "set-angle needs roll, pitch and yaw");
         if (!_link.IsConnected)
-            return new LunaResponse(false, "nicht mit der Kamera verbunden");
+            return new LunaResponse(false, "not connected to the camera");
 
         bool accepted = await _link.SetGimbalAngleAsync(request.Roll.Value, request.Pitch.Value, request.Yaw.Value);
         if (!accepted)
-            return new LunaResponse(false, "Kamera hat den Winkel nicht angenommen");
+            return new LunaResponse(false, "camera did not accept the angle");
 
         // code=200 means "accepted", not "moved" - the read-back is the evidence (see LunaGimbal).
         // A sleeping head ignores SET_ANGLE and still reads 0.000, so report what actually came back.
         var angle = await _link.GetGimbalAngleAsync();
         return angle is { } a
             ? new LunaResponse(true, Roll: a.Roll, Pitch: a.Pitch, Yaw: a.Yaw,
-                               Detail: $"gesetzt, zurueckgelesen: {a}")
+                               Detail: $"set, read back: {a}")
             : new LunaResponse(true, Roll: request.Roll, Pitch: request.Pitch, Yaw: request.Yaw,
-                               Detail: "gesetzt (Ruecklesen ohne Antwort - Kopf evtl. im Standby)");
+                               Detail: "set (read back without a reply - head possibly in standby)");
     }
 
     private async Task<LunaResponse> GetAngleAsync()
     {
         if (!_link.IsConnected)
-            return new LunaResponse(false, "nicht mit der Kamera verbunden");
+            return new LunaResponse(false, "not connected to the camera");
         var angle = await _link.GetGimbalAngleAsync();
         return angle is { } a
             ? new LunaResponse(true, Roll: a.Roll, Pitch: a.Pitch, Yaw: a.Yaw, Detail: a.ToString())
-            : new LunaResponse(false, "keine Winkelantwort der Kamera");
+            : new LunaResponse(false, "no angle reply from the camera");
     }
 
     /// <summary>
@@ -120,14 +120,14 @@ public sealed class LunaControlHandler
     private async Task<LunaResponse> SetZoomAsync(LunaRequest request)
     {
         if (request.Zoom is not { } zoom)
-            return new LunaResponse(false, "set-zoom braucht zoom");
+            return new LunaResponse(false, "set-zoom needs zoom");
         var lens = LunaPhotography.ZoomFor(request.Lens);
         if (!LunaPhotography.IsZoomInRange(zoom, lens.Id))
             return new LunaResponse(false,
-                $"Zoom {zoom:0.##}x liegt ausserhalb {lens.Min:0.#}-{lens.Max:0.#}x " +
-                $"(Bereich des {lens.Id}-Objektivs; mit der Telelinse verschiebt sich das ganze Fenster)");
+                $"zoom {zoom:0.##}x is outside {lens.Min:0.#}-{lens.Max:0.#}x " +
+                $"({lens.Id} lens range; the tele lens shifts the whole window)");
         if (!_link.IsConnected)
-            return new LunaResponse(false, "nicht mit der Kamera verbunden");
+            return new LunaResponse(false, "not connected to the camera");
 
         _lensId = lens.Id;
 
@@ -141,12 +141,12 @@ public sealed class LunaControlHandler
         bool live = request.Live == true;
         bool ok = await _link.SetZoomAsync(cameraZoom, readBack: !live);
         if (!ok)
-            return new LunaResponse(false, $"Kamera hat Zoom {zoom:0.##}x nicht angenommen (Typ 53 fehlt in der Antwort)");
+            return new LunaResponse(false, $"camera did not accept zoom {zoom:0.##}x (type 53 missing from the reply)");
 
         double read = LunaPhotography.ToDisplayZoom(_link.LastZoom, lens.Id);
         string detail = live || double.IsNaN(read)
-            ? $"Zoom {zoom:0.##}x gesetzt"
-            : $"Zoom {zoom:0.##}x gesetzt, Kamera meldet {read:0.##}x";
+            ? $"zoom {zoom:0.##}x set"
+            : $"zoom {zoom:0.##}x set, camera reports {read:0.##}x";
         return new LunaResponse(true, Zoom: zoom, Detail: detail);
     }
 
@@ -167,9 +167,9 @@ public sealed class LunaControlHandler
     private async Task<LunaResponse> SetImageAsync(LunaRequest request)
     {
         if (request.Image is not { } image)
-            return new LunaResponse(false, "set-image braucht image");
+            return new LunaResponse(false, "set-image needs image");
         if (!_link.IsConnected)
-            return new LunaResponse(false, "nicht mit der Kamera verbunden");
+            return new LunaResponse(false, "not connected to the camera");
         if (!LunaImageOptions.Validate(image, out string problem))
             return new LunaResponse(false, problem);
 
@@ -177,12 +177,12 @@ public sealed class LunaControlHandler
         bool live = request.Live == true;
         if (!await _link.SetImageSettingsAsync(image, readBack: !live))
             return new LunaResponse(false,
-                $"Kamera hat die Bildeinstellungen nicht angenommen ({image.ExposureSummary()})");
+                $"camera did not accept the image settings ({image.ExposureSummary()})");
 
         var read = _link.LastImageSettings;
         string detail = read is null || live
-            ? $"Bild: {image.ExposureSummary()}"
-            : $"Bild gesetzt, Kamera meldet: {read.ExposureSummary()}";
+            ? $"image: {image.ExposureSummary()}"
+            : $"image set, camera reports: {read.ExposureSummary()}";
 
         // Beim Live-SET (Reglerziehen) darf die Antwort NICHT den zuletzt gelesenen Stand
         // zurueckgeben: der ist aelter als die Geste, und die Oberflaeche schreibt ihn sofort in
@@ -197,11 +197,11 @@ public sealed class LunaControlHandler
     private async Task<LunaResponse> GetImageAsync()
     {
         if (!_link.IsConnected)
-            return new LunaResponse(false, "nicht mit der Kamera verbunden");
+            return new LunaResponse(false, "not connected to the camera");
         var page = await _link.GetImageSettingsAsync();
         return page is null
-            ? new LunaResponse(false, "keine Bildseite von der Kamera erhalten")
-            : new LunaResponse(true, Image: page, Detail: $"Bild: {page.ExposureSummary()}");
+            ? new LunaResponse(false, "no image page received from the camera")
+            : new LunaResponse(true, Image: page, Detail: $"image: {page.ExposureSummary()}");
     }
 
     // ---- recording (cmd 4 / 5 / 15) ----------------------------------------
@@ -214,7 +214,7 @@ public sealed class LunaControlHandler
     private async Task<LunaResponse> StartRecordAsync(LunaRequest request)
     {
         if (!_link.IsConnected)
-            return new LunaResponse(false, "nicht mit der Kamera verbunden");
+            return new LunaResponse(false, "not connected to the camera");
         var mode = CaptureModeFor(request.Mode, out string? modeError);
         if (modeError is not null)
             return new LunaResponse(false, modeError);
@@ -222,9 +222,9 @@ public sealed class LunaControlHandler
         bool ok = await _link.StartCaptureAsync(mode);
         var snapshot = CaptureSnapshot();
         return ok
-            ? new LunaResponse(true, Capture: snapshot, Detail: $"Aufnahme laeuft ({snapshot?.Text})")
+            ? new LunaResponse(true, Capture: snapshot, Detail: $"recording running ({snapshot?.Text})")
             : new LunaResponse(false,
-                $"Kamera hat die Aufnahme nicht gestartet (Meldung: {snapshot?.Text ?? "keine Antwort"})",
+                $"camera did not start the recording (message: {snapshot?.Text ?? "no reply"})",
                 Capture: snapshot);
     }
 
@@ -235,29 +235,29 @@ public sealed class LunaControlHandler
     private async Task<LunaResponse> StopRecordAsync(LunaRequest request)
     {
         if (!_link.IsConnected)
-            return new LunaResponse(false, "nicht mit der Kamera verbunden");
+            return new LunaResponse(false, "not connected to the camera");
         var mode = CaptureModeFor(request.Mode, out string? modeError);
         if (modeError is not null)
             return new LunaResponse(false, modeError);
 
         bool ok = await _link.StopCaptureAsync(mode);
         var snapshot = CaptureSnapshot();
-        string file = _link.LastRecordFile is { } f ? $" gespeichert: {f}" : "";
+        string file = _link.LastRecordFile is { } f ? $" saved: {f}" : "";
         return ok
-            ? new LunaResponse(true, Capture: snapshot, Detail: $"Aufnahme gestoppt.{file}")
+            ? new LunaResponse(true, Capture: snapshot, Detail: $"recording stopped.{file}")
             : new LunaResponse(false,
-                $"Kamera meldet weiterhin eine laufende Aufnahme ({snapshot?.Text ?? "keine Antwort"})",
+                $"camera still reports an active recording ({snapshot?.Text ?? "no reply"})",
                 Capture: snapshot);
     }
 
     private async Task<LunaResponse> GetRecordAsync()
     {
         if (!_link.IsConnected)
-            return new LunaResponse(false, "nicht mit der Kamera verbunden");
+            return new LunaResponse(false, "not connected to the camera");
         var status = await _link.GetCaptureStatusAsync();
         var snapshot = CaptureSnapshot();
         return status is null
-            ? new LunaResponse(false, "keine Aufnahme-Rueckmeldung der Kamera", Capture: snapshot)
+            ? new LunaResponse(false, "no recording feedback from the camera", Capture: snapshot)
             : new LunaResponse(true, Capture: snapshot, Detail: snapshot?.Text);
     }
 
@@ -271,38 +271,38 @@ public sealed class LunaControlHandler
     private async Task<LunaResponse> StartTrackAsync(LunaRequest request)
     {
         if (!_link.IsConnected)
-            return new LunaResponse(false, "nicht mit der Kamera verbunden");
+            return new LunaResponse(false, "not connected to the camera");
 
         bool ok = await _link.StartDeepTrackAsync();
         var snapshot = TrackSnapshot();
         return ok
-            ? new LunaResponse(true, Track: snapshot, Detail: $"Tracking laeuft ({snapshot?.Text})")
+            ? new LunaResponse(true, Track: snapshot, Detail: $"tracking running ({snapshot?.Text})")
             : new LunaResponse(false,
-                $"Kamera hat kein Tracking gestartet ({snapshot?.Text ?? "keine Frames"}) - " +
-                "siehe Dienst-Log, welcher Befehl gesendet wurde", Track: snapshot);
+                $"camera did not start tracking ({snapshot?.Text ?? "no frames"}) - " +
+                "see the service log for which command was sent", Track: snapshot);
     }
 
     private async Task<LunaResponse> StopTrackAsync(LunaRequest request)
     {
         if (!_link.IsConnected)
-            return new LunaResponse(false, "nicht mit der Kamera verbunden");
+            return new LunaResponse(false, "not connected to the camera");
         bool ok = await _link.StopDeepTrackAsync();
         var snapshot = TrackSnapshot();
         return ok
-            ? new LunaResponse(true, Track: snapshot, Detail: "Tracking gestoppt")
-            : new LunaResponse(false, $"Tracking laeuft weiter ({snapshot?.Text})", Track: snapshot);
+            ? new LunaResponse(true, Track: snapshot, Detail: "tracking stopped")
+            : new LunaResponse(false, $"tracking still running ({snapshot?.Text})", Track: snapshot);
     }
 
     private async Task<LunaResponse> GetTrackAsync()
     {
         if (!_link.IsConnected)
-            return new LunaResponse(false, "nicht mit der Kamera verbunden");
+            return new LunaResponse(false, "not connected to the camera");
         var report = await _link.GetTrackReportAsync();
         var snapshot = TrackSnapshot();
         string detail = report is null
-            ? (snapshot?.Text ?? "keine Tracking-Antwort der Kamera")
-            : $"{report.State}{(report.EndReason != TrackEndReason.Unknown ? $" (Grund {report.EndReason})" : "")}" +
-              (report.DetectCount > 0 ? $", {report.DetectCount} Ziel(e)" : "");
+            ? (snapshot?.Text ?? "no tracking reply from the camera")
+            : $"{report.State}{(report.EndReason != TrackEndReason.Unknown ? $" (reason {report.EndReason})" : "")}" +
+              (report.DetectCount > 0 ? $", {report.DetectCount} target(s)" : "");
         return new LunaResponse(true, Track: snapshot, Detail: detail);
     }
 
@@ -332,41 +332,41 @@ public sealed class LunaControlHandler
         if (string.IsNullOrWhiteSpace(name)) return CaptureMode.Normal;
         if (Enum.TryParse<CaptureMode>(name, ignoreCase: true, out var mode) && mode != CaptureMode.Unknown)
             return mode;
-        error = $"unbekannter Aufnahmemodus '{name}' " +
-                $"(bekannt: {string.Join(", ", Enum.GetNames<CaptureMode>().Skip(1))})";
+        error = $"unknown recording mode '{name}' " +
+                $"(known: {string.Join(", ", Enum.GetNames<CaptureMode>().Skip(1))})";
         return CaptureMode.Unknown;
     }
 
     private async Task<LunaResponse> InjectAsync(LunaRequest request)
     {
         if (request.Code is not { } code)
-            return new LunaResponse(false, "inject braucht einen Befehlscode");
+            return new LunaResponse(false, "inject needs a command code");
         if (code is < 0 or > ushort.MaxValue)
-            return new LunaResponse(false, $"Befehlscode {code} liegt außerhalb 0..65535");
+            return new LunaResponse(false, $"command code {code} is outside 0..65535");
 
         byte[] body;
         try { body = ParseHex(request.Body); }
         catch (FormatException ex) { return new LunaResponse(false, ex.Message); }
 
         if (!_link.IsConnected)
-            return new LunaResponse(false, "nicht mit der Kamera verbunden");
+            return new LunaResponse(false, "not connected to the camera");
 
         var reply = await _link.SendRawAsync((ushort)code, body, TimeSpan.FromSeconds(3));
         return reply is null
-            ? new LunaResponse(false, $"cmd {code}: keine Antwort innerhalb 3s")
+            ? new LunaResponse(false, $"cmd {code}: no reply within 3s")
             : new LunaResponse(true,
-                Detail: $"cmd {code} Antwort {reply.Length} B: {Convert.ToHexString(reply)}");
+                Detail: $"cmd {code} reply {reply.Length} B: {Convert.ToHexString(reply)}");
     }
 
     /// <summary>Wraps an action that needs the camera: null <c>Task</c> result = not connected.</summary>
     private async Task<LunaResponse> Ack(Task<bool> action, string okText)
     {
         if (!_link.IsConnected)
-            return new LunaResponse(false, "nicht mit der Kamera verbunden");
+            return new LunaResponse(false, "not connected to the camera");
         bool ok = await action;
         return ok
             ? new LunaResponse(true, Detail: okText)
-            : new LunaResponse(false, $"{okText} — Kamera hat nicht bestätigt");
+            : new LunaResponse(false, $"{okText} — camera did not confirm");
     }
 
     /// <summary>Hex body, tolerant about separators ("0801", "08 01", "0x08,0x01").</summary>
@@ -376,9 +376,9 @@ public sealed class LunaControlHandler
         var clean = hex.Replace("0x", "", StringComparison.OrdinalIgnoreCase)
                        .Replace(" ", "").Replace(",", "").Replace("-", "");
         if (clean.Length % 2 != 0)
-            throw new FormatException($"Hex-Body '{hex}' hat eine ungerade Zeichenzahl");
+            throw new FormatException($"hex body '{hex}' has an odd number of characters");
         try { return Convert.FromHexString(clean); }
-        catch (FormatException) { throw new FormatException($"'{hex}' ist kein gültiger Hex-Body"); }
+        catch (FormatException) { throw new FormatException($"'{hex}' is not a valid hex body"); }
     }
 
     private static string Describe(LunaRequest request) => request.Command switch
@@ -386,10 +386,10 @@ public sealed class LunaControlHandler
         LunaControlCommands.SetAngle =>
             $"set-angle roll={request.Roll} pitch={request.Pitch} yaw={request.Yaw}",
         LunaControlCommands.SetZoom =>
-            $"set-zoom zoom={request.Zoom:0.##}{(request.Live == true ? " (live, ohne Ruecklesen)" : "")}",
+            $"set-zoom zoom={request.Zoom:0.##}{(request.Live == true ? " (live, without read back)" : "")}",
         LunaControlCommands.SetImage =>
-            $"set-image {(request.Image?.ExposureSummary() ?? "(leer)")}" +
-            $"{(request.Live == true ? " (live, ohne Ruecklesen)" : "")}",
+            $"set-image {(request.Image?.ExposureSummary() ?? "(empty)")}" +
+            $"{(request.Live == true ? " (live, without read back)" : "")}",
         LunaControlCommands.GetImage => "get-image",
         LunaControlCommands.StartRecord => $"start-record mode={request.Mode ?? "normal"}",
         LunaControlCommands.StopRecord => $"stop-record mode={request.Mode ?? "normal"}",
@@ -398,7 +398,7 @@ public sealed class LunaControlHandler
         LunaControlCommands.StopTrack => "stop-track",
         LunaControlCommands.GetTrack => "get-track",
         LunaControlCommands.Inject =>
-            $"inject cmd={request.Code} body={request.Body ?? "(leer)"}",
+            $"inject cmd={request.Code} body={request.Body ?? "(empty)"}",
         _ => request.Command,
     };
 }

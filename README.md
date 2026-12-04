@@ -17,6 +17,79 @@ need the Media Foundation virtual-camera path instead; see [Status](#status).
 > (Arashi Vision Inc.). "Insta360" and "Luna" are trademarks of Arashi Vision Inc.,
 > used here for identification only. No Insta360 SDK is used.
 
+<p align="center">
+  <img src="docs/images/lunabridge-client.png" alt="LunaBridge on Windows" width="640">
+</p>
+
+## Highlights
+
+**The Luna Ultra as a normal Windows webcam — over Wi-Fi, no phone in the loop.**
+The camera's live picture is republished as a virtual camera, so OBS, Teams, Zoom, the Windows
+Camera app and Chrome/Edge see it as an ordinary capture device.
+*Why you need it:* the Luna Ultra is a superb camera that otherwise only talks to Insta360's phone
+app. LunaBridge turns it into a camera the software you already use can pick up — no capture card,
+no HDMI, no phone.
+
+**Full camera control from the PC.**
+Gimbal (pan/tilt), a zoom bar with lens choice (wide 1–15×, tele 4.5–22.5×), a tele window,
+exposure and white balance, recording start/stop and deep tracking — all from the client.
+*Why you need it:* the head stands on a desk or a tripod, usually out of reach. Walking over to it —
+or grabbing the phone — for every framing change ruins the take.
+
+**Recording runs on the camera, not on the PC.**
+Start/stop from the client; the file lands on the camera's own card with the settings configured
+there, and the live picture keeps running (measured: unchanged ~30 fps).
+*Why you need it:* you keep the camera's own quality and stabilisation, the PC carries no extra
+capture load, and the file is where you expect it.
+
+**Deep tracking you can verify.**
+Start/stop works like pressing the joystick button on the camera, and the in-app live preview draws
+the tracking rectangle as a red box.
+*Why you need it:* you see whether the tracker has really locked onto your subject — before you
+record, not after.
+
+**NDI output — every camera its own NDI source.**
+Each service announces its picture on the network as an NDI source (`MACHINENAME (LunaBridge)`), so
+OBS (DistroAV), vMix and any other NDI receiver grab it directly — no virtual camera, no second
+stream from the camera, no extra software.
+*Why you need it:* NDI is the standard in live production, it gives you a second independent path to
+the picture on the same machine, and it costs nothing while nobody is watching — with no receiver
+attached the service copies no frame at all.
+
+**Two cameras, two adapters, two sources.**
+Every Luna Ultra gets its own Wi-Fi adapter and its own service — two virtual cameras and two NDI
+devices that can be captured independently.
+*Why you need it:* two angles without a switcher and without a second PC.
+
+**Wi-Fi that heals itself.**
+The service joins the camera's saved Wi-Fi profile by itself when it starts and repeats the join
+once a minute while no picture arrives.
+*Why you need it:* the camera may be switched on long after the PC — you don't have to babysit the
+link, and you get a clear note in the log instead of a silent black picture.
+
+**A session that heals itself.**
+If frames stop for minutes the service rebuilds the session on its own; if the head parks (flat,
+grey picture) it re-wakes it and restarts live.
+*Why you need it:* unattended operation — a stream that recovers instead of a black window you have
+to notice.
+
+**Help that works without internet.**
+The in-app **Help** button opens a six-step quick guide with Wi-Fi help and troubleshooting.
+*Why you need it:* while you are joined to the camera's Wi-Fi you have no internet — the help has to
+be local.
+
+**One file for support.**
+**Export logs (ZIP)** collects the GUI log, the settings, the status of both cameras, adapter and
+network facts and the service logs into a single file.
+*Why you need it:* one attachment instead of ten questions.
+
+**No .NET install, one UAC prompt.**
+The package carries its own runtime; `Install.cmd` needs a single UAC prompt.
+*Why you need it:* it runs on a clean Windows box.
+
+**Free and open.**
+Apache-2.0, no Insta360 SDK, no account, no telemetry.
+
 ## Download & install
 
 Windows 10 2004+ or Windows 11, 64-bit. **No .NET install needed** — the package
@@ -96,6 +169,22 @@ bound to.
 
 If two cameras share one adapter, pairing fails or the video link drops — every camera needs its
 own connection.
+
+## NDI output
+
+Each service also announces its picture as an **NDI source** on the network — no extra software, no
+second stream from the camera:
+
+    MACHINENAME (LunaBridge)      camera 1
+    MACHINENAME (LunaBridge 2)    camera 2
+
+The machine-name prefix comes from the NDI runtime, not from LunaBridge. Requires the free NDI
+runtime (NDI 5 or 6, from ndi.video) on the machine running the service; without it the service runs
+unchanged and the client's **NDI:** line reads `runtime not found` — a **Download NDI runtime**
+button next to that line opens the official page. With no receiver attached the
+service copies no frame and sends nothing — the ring is only read once a receiver connects.
+`--no-ndi` disables the output, `--ndi-name` renames it (installer: `-NoNdi`, `-NdiName`). Details:
+manual section 17.
 
 ## Why this is possible
 

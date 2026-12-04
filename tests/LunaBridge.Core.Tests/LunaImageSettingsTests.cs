@@ -381,7 +381,7 @@ public class LunaImageSettingsTests
         var s = new ImageSettings(Program: (ExposureProgram)program, Iso: 400);
 
         Assert.False(LunaImageOptions.Validate(s, out var problem));
-        Assert.Contains($"unbekanntes Belichtungsprogramm {program}", problem);
+        Assert.Contains($"unknown exposure program {program}", problem);
     }
 
     /// <summary>
@@ -394,7 +394,7 @@ public class LunaImageSettingsTests
     {
         Assert.False(LunaImageOptions.Validate(
             new ImageSettings(Program: ExposureProgram.IsoPriority, Iso: 400, ShutterSeconds: 0.02), out var p1));
-        Assert.Contains("Verschluss", p1);
+        Assert.Contains("shutter", p1);
 
         Assert.False(LunaImageOptions.Validate(
             new ImageSettings(Program: ExposureProgram.ShutterPriority, Iso: 400, ShutterSeconds: 0.02), out var p2));
@@ -402,7 +402,7 @@ public class LunaImageSettingsTests
 
         Assert.False(LunaImageOptions.Validate(
             new ImageSettings(ShutterSeconds: 0.02), out var p3));
-        Assert.Contains("Verschluss-Prioritaet", p3);
+        Assert.Contains("shutter priority", p3);
     }
 
     /// <summary>A priority program without its own field is refused by the camera, so it is refused here.</summary>
@@ -411,11 +411,11 @@ public class LunaImageSettingsTests
     {
         Assert.False(LunaImageOptions.Validate(
             new ImageSettings(Program: ExposureProgram.IsoPriority), out var p1));
-        Assert.Contains("ohne ISO", p1);
+        Assert.Contains("without ISO", p1);
 
         Assert.False(LunaImageOptions.Validate(
             new ImageSettings(Program: ExposureProgram.ShutterPriority), out var p2));
-        Assert.Contains("ohne Verschluss", p2);
+        Assert.Contains("without shutter", p2);
     }
 
     /// <summary>The two shapes the GUI actually sends have to pass.</summary>
@@ -469,7 +469,7 @@ public class LunaImageSettingsTests
         var full = LunaImageOptions.SetBody(new ImageSettings(
             Program: ExposureProgram.IsoPriority, Iso: 400, IsoCeiling: 3200, EvTenths: 7));
         string text = LunaImageOptions.DescribeTypes(full);
-        Assert.Contains("21 Belichtung", text);
+        Assert.Contains("21 exposure", text);
         Assert.Contains("7 EV", text);
         Assert.DoesNotContain("24", text);
 
@@ -478,6 +478,6 @@ public class LunaImageSettingsTests
         Assert.Equal("18 Filter", fragment);
 
         // Leerer Body: ehrlich nichts.
-        Assert.Equal("keine Option genannt", LunaImageOptions.DescribeTypes(ReadOnlySpan<byte>.Empty));
+        Assert.Equal("no option named", LunaImageOptions.DescribeTypes(ReadOnlySpan<byte>.Empty));
     }
 }

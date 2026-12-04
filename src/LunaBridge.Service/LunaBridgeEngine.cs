@@ -1,4 +1,5 @@
 using LunaBridge.Core.Ipc;
+using LunaBridge.Core.Ndi;
 using LunaBridge.Core.Link;
 using LunaBridge.Core.Networking;
 using LunaBridge.Core.Protocol;
@@ -52,6 +53,8 @@ internal static class LunaBridgeEngine
         string? wlanProfile = null;    // Windows-Profilname, wenn er vom SSID abweicht
         int wlanTimeoutMs = 20000;     // wie lange auf die Assoziation gewartet wird
         int wlanRetrySec = 60;         // Join im Betrieb wiederholen (0 = aus)
+        bool ndiOn = true;             // NDI-Ausgabe (Quelle im Netz); --no-ndi schaltet sie ab
+        string? ndiName = null;        // Quellname; leer = aus --vcam-name ableiten (Mehr-Kamera)
 
         for (int i = 0; i < args.Length; i++)
         {
@@ -91,6 +94,8 @@ internal static class LunaBridgeEngine
                 case "--vcam-access":
                     vcamAccess = args[++i].Equals("all", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
                     break;
+                case "--no-ndi": ndiOn = false; break;
+                case "--ndi-name": ndiName = args[++i]; break;
             }
         }
 
@@ -121,7 +126,7 @@ internal static class LunaBridgeEngine
         }
         else
         {
-            Console.WriteLine("[wlan ] automatische WLAN-Verbindung aus (--no-wlan)");
+            Console.WriteLine("[wlan ] automatic WLAN connection off (--no-wlan)");
         }
 
         using var ring = FrameRing.Create(ringName, width, height, width);
@@ -138,11 +143,28 @@ internal static class LunaBridgeEngine
         if (vcamOn)
         {
             vcam = new VirtualCameraHost(vcamName, vcamClsid, vcamLifetime, vcamAccess);
-            Console.WriteLine(vcam.TryStart(out var vcamMsg) ? $"[vcam] {vcamMsg}" : $"[vcam] WARNUNG: {vcamMsg}");
+            Console.WriteLine(vcam.TryStart(out var vcamMsg) ? $"[vcam] {vcamMsg}" : $"[vcam] WARNING: {vcamMsg}");
         }
         else
         {
-            Console.WriteLine("[vcam] virtuelle Kamera deaktiviert (--no-vcam)");
+            Console.WriteLine("[vcam] virtual camera disabled (--no-vcam)");
+        }
+
+        // NDI-Ausgabe: zweiter, unabhaengiger Konsument desselben Rings. Ohne Empfaenger wird
+        // nichts kopiert und nichts gesendet (Zero-Load); fehlt die NDI-Runtime, laeuft der
+        // Dienst unveraendert weiter. Der Quellname kommt aus --vcam-name, damit zwei Kameras
+        // auf einem Rechner als "LunaBridge" und "LunaBridge 2" auseinanderzuhalten sind.
+        NdiOutputWorker? ndi = null;
+        Task? ndiTask = null;
+        if (ndiOn)
+        {
+            var ndiSourceName = string.IsNullOrWhiteSpace(ndiName) ? vcamName : ndiName!;
+            ndi = NdiOutputWorker.Start(ring, ndiSourceName, cts.Token);
+            if (ndi is not null) ndiTask = ndi.RunAsync();
+        }
+        else
+        {
+            Console.WriteLine("[ndi ] output disabled (--no-ndi)");
         }
 
         using var decoder = new FfmpegHevcDecoder(width, height, ffmpegPath);
@@ -269,7 +291,7 @@ internal static class LunaBridgeEngine
             if (string.IsNullOrEmpty(injectPath)) return;
             long consumed = 0;
             try { if (File.Exists(injectPath)) consumed = new FileInfo(injectPath).Length; } catch { }
-            Console.WriteLine($"[inject] control file: {injectPath} (nur NEU angehaengte Zeilen werden gesendet)");
+            Console.WriteLine($"[inject] control file: {injectPath} (only NEWLY appended lines are sent)");
             while (!cts.IsCancellationRequested)
             {
                 try { await Task.Delay(500, cts.Token); } catch { break; }
@@ -292,7 +314,7 @@ internal static class LunaBridgeEngine
                     var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
                     if (!ushort.TryParse(parts[0], out var code))
                     {
-                        Console.WriteLine($"[inject] '{line}': keine Befehlsnummer - uebersprungen");
+                        Console.WriteLine($"[inject] '{line}': no command number - skipped");
                         continue;
                     }
                     byte[] body = Array.Empty<byte>();
@@ -301,15 +323,15 @@ internal static class LunaBridgeEngine
                         string hex = parts[1];
                         if (hex.Length % 2 != 0)
                         {
-                            Console.WriteLine($"[inject] '{line}': Hex-Body ungerade - uebersprungen");
+                            Console.WriteLine($"[inject] '{line}': hex body odd - skipped");
                             continue;
                         }
                         try { body = Convert.FromHexString(hex); }
-                        catch { Console.WriteLine($"[inject] '{line}': Hex-Body unlesbar - uebersprungen"); continue; }
+                        catch { Console.WriteLine($"[inject] '{line}': hex body unreadable - skipped"); continue; }
                     }
                     Console.WriteLine($"[inject] -> cmd {code}, body {body.Length} B");
                     bool ok = await link.TrySendAsync(code, body, TimeSpan.FromSeconds(3));
-                    Console.WriteLine($"[inject] cmd {code}: {(ok ? "bestaetigt (code=200)" : "keine/abweichende Antwort")}");
+                    Console.WriteLine($"[inject] cmd {code}: {(ok ? "confirmed (code=200)" : "no/differing reply")}");
                 }
             }
         });
@@ -368,12 +390,18 @@ internal static class LunaBridgeEngine
                     : null,
                 // The ring this service publishes - the WPF app opens it read-only for its own preview.
                 RingName: ringName,
+                // NDI output, worded by the service (see the record): "runtime not found" is a
+                // different situation from "off" and the client must not have to guess which.
+                Ndi: ndiOn ? ndi?.Status ?? "runtime not found" : "off",
+                // NDI gewuenscht, aber kein Sender -> die Runtime fehlt. Genau dann bietet die GUI
+                // den Download an; "off" (bewusst abgeschaltet) darf den Knopf nicht zeigen.
+                NdiRuntimeMissing: ndiOn && ndi is null,
                 Version: LunaVersion.Current),
                 // Every control round trip goes into the same log as the link traffic: when a button in the
                 // app does nothing, the first question is always "which command actually reached the camera".
                 log: line => Console.WriteLine(line));
             var server = new LunaControlServer(controlPipe, handler.HandleAsync);
-            Console.WriteLine($"[ctl ] control pipe '{server.PipeName}' bereit " +
+            Console.WriteLine($"[ctl ] control pipe '{server.PipeName}' ready " +
                               "(status, set-angle, get-angle, back-center, wake-head, acquire-live, " +
                               "release-preview, restart-live, stop-live, inject, start-record, stop-record, " +
                               "get-record, start-track, stop-track, get-track)");
@@ -389,9 +417,9 @@ internal static class LunaBridgeEngine
         // Sekunden erneut — aber nur, solange der Steuerkanal nicht steht. Laeuft das Bild, wird
         // nicht mal netsh gerufen.
         if (wlanConnect && wlanRetrySec > 0)
-            Console.WriteLine($"[wlan ] Wiederholung: alle {wlanRetrySec} s, solange kein Bild ankommt");
+            Console.WriteLine($"[wlan ] retry: every {wlanRetrySec} s while no frame arrives");
         else if (wlanConnect)
-            Console.WriteLine("[wlan ] WLAN-Wiederholung aus (--wlan-retry-sec 0)");
+            Console.WriteLine("[wlan ] WLAN retry off (--wlan-retry-sec 0)");
 
         var wlanRetryTask = Task.Run(() => WlanAutoRetry.RunAsync(
             TimeSpan.FromSeconds(Math.Max(0, wlanRetrySec)),
@@ -403,7 +431,7 @@ internal static class LunaBridgeEngine
             () => link.IsConnected,
             (attempt, outcome) => Console.WriteLine(attempt == 1
                 ? $"[wlan ] {outcome.Full}"
-                : $"[wlan ] Wiederholung #{attempt}: {outcome.Short}"),
+                : $"[wlan ] retry #{attempt}: {outcome.Short}"),
             cts.Token));
 
         // stats
@@ -434,12 +462,12 @@ internal static class LunaBridgeEngine
                     double srcAr = (double)link.StreamWidth / Math.Max(1, link.StreamHeight);
                     double dstAr = (double)width / Math.Max(1, height);
                     string bars = Math.Abs(srcAr - dstAr) < 0.01
-                        ? "ohne Balken (gleiches Seitenverhaeltnis)"
-                        : srcAr < dstAr ? "mit schwarzen Saeulen links/rechts"
-                                        : "mit schwarzen Balken oben/unten";
-                    Console.WriteLine($"[stat ] Hinweis: Kamera streamt {link.StreamWidth}x{link.StreamHeight}, " +
-                                      $"Ring/Filter sind {width}x{height} — ffmpeg skaliert seitenverhaeltnis-treu " +
-                                      $"{bars}, die Schaerfe folgt der Stream-Groesse.");
+                        ? "without bars (same aspect ratio)"
+                        : srcAr < dstAr ? "with black pillars left/right"
+                                        : "with black bars top/bottom";
+                    Console.WriteLine($"[stat ] note: camera streams {link.StreamWidth}x{link.StreamHeight}, " +
+                                      $"ring/filter are {width}x{height} — ffmpeg scales aspect-ratio-preserving " +
+                                      $"{bars}, sharpness follows the stream size.");
                 }
                 lastSeq = seq; lastAus = aus; lastT = t;
             }
@@ -448,7 +476,9 @@ internal static class LunaBridgeEngine
         try { await link.RunAsync(cts.Token); }
         catch (OperationCanceledException) { }
         cts.Cancel();
-        try { await Task.WhenAll(decodeTask, statsTask, stallTask, injectTask, wlanRetryTask, controlTask ?? Task.CompletedTask); } catch { }
+        try { await Task.WhenAll(decodeTask, statsTask, stallTask, injectTask, wlanRetryTask, ndiTask ?? Task.CompletedTask, controlTask ?? Task.CompletedTask); } catch { }
+        ndi?.Dispose();
+        NdiRuntime.Shutdown();
         vcam?.Dispose();
         Console.WriteLine($"stopped — {ring.PublishedSeq} frames written to '{ringName}'");
         return 0;
@@ -469,14 +499,14 @@ internal static class LunaBridgeEngine
         {
             if (announce)
                 Console.WriteLine(ifIndex is int old and > 0 && old != resolved
-                    ? $"[net ] Adapterbindung: --if-guid {ifGuid} -> ifIndex {resolved} (binPath nannte {old})"
-                    : $"[net ] Adapterbindung: --if-guid {ifGuid} -> ifIndex {resolved}");
+                    ? $"[net ] adapter binding: --if-guid {ifGuid} -> ifIndex {resolved} (binPath named {old})"
+                    : $"[net ] adapter binding: --if-guid {ifGuid} -> ifIndex {resolved}");
             return resolved;
         }
         if (announce)
             Console.WriteLine(ifIndex is int fallback and > 0
-                ? $"[net ] WARNUNG: kein Adapter mit GUID {ifGuid} - Rueckfall auf --if-index {fallback}"
-                : $"[net ] WARNUNG: kein Adapter mit GUID {ifGuid} und kein --if-index - Socket bleibt ungebunden");
+                ? $"[net ] WARNING: no adapter with GUID {ifGuid} - falling back to --if-index {fallback}"
+                : $"[net ] WARNING: no adapter with GUID {ifGuid} and no --if-index - socket stays unbound");
         return ifIndex;
     }
 
@@ -499,8 +529,8 @@ internal static class LunaBridgeEngine
         if (ifIndex is int missing and > 0 && adapter is null)
         {
             return WlanJoinOutcome.Failed(
-                $"WARNUNG: kein Adapter mit ifIndex {missing} - WLAN-Verbindung uebersprungen.",
-                $"kein Adapter mit ifIndex {missing}");
+                $"WARNING: no adapter with ifIndex {missing} - WLAN connection skipped.",
+                $"no adapter with ifIndex {missing}");
         }
 
         if (string.IsNullOrWhiteSpace(ssid))
@@ -514,8 +544,8 @@ internal static class LunaBridgeEngine
             catch (Exception ex)
             {
                 return WlanJoinOutcome.Failed(
-                    $"WARNUNG: gespeicherte Profile nicht lesbar: {ex.Message}",
-                    $"Profile nicht lesbar: {ex.Message}");
+                    $"WARNING: saved profiles not readable: {ex.Message}",
+                    $"profiles not readable: {ex.Message}");
             }
 
             var match = WlanConnector.MatchCameraProfile(profiles, adapter);
@@ -527,20 +557,20 @@ internal static class LunaBridgeEngine
                     .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
                 return cameras.Count == 0
                     ? WlanJoinOutcome.Failed(
-                        "kein gespeichertes Kamera-WLAN-Profil gefunden - die Kamera einmal in den " +
-                        "Windows-WLAN-Einstellungen verbinden, danach laeuft es hier automatisch.",
-                        "kein Kamera-WLAN-Profil gespeichert")
+                        "no saved camera WLAN profile found - connect the camera once in the " +
+                        "Windows WLAN settings, after that it runs automatically here.",
+                        "no camera WLAN profile saved")
                     : WlanJoinOutcome.Failed(
-                        $"mehrere Kamera-WLANs gespeichert ({string.Join(", ", cameras)}) - nicht eindeutig, " +
-                        "bitte dem Dienst die SSID mitgeben: --wlan-ssid \"<ssid>\".",
-                        $"mehrere Kamera-WLANs gespeichert ({string.Join(", ", cameras)})");
+                        $"multiple camera WLANs saved ({string.Join(", ", cameras)}) - not unique, " +
+                        "pass the SSID to the service: --wlan-ssid \"<ssid>\".",
+                        $"multiple camera WLANs saved ({string.Join(", ", cameras)})");
             }
 
             ssid = match;
         }
 
         if (verbose)
-            Console.WriteLine($"[wlan ] verbinde '{ssid}'{(adapter is null ? "" : $" auf '{adapter}'")} ...");
+            Console.WriteLine($"[wlan ] connecting '{ssid}'{(adapter is null ? "" : $" on '{adapter}'")} ...");
 
         WlanConnector.WlanConnectResult result;
         try
@@ -550,7 +580,7 @@ internal static class LunaBridgeEngine
         catch (OperationCanceledException) { throw; }
         catch (Exception ex)
         {
-            return WlanJoinOutcome.Failed($"WARNUNG: {ex.Message}", ex.Message);
+            return WlanJoinOutcome.Failed($"WARNING: {ex.Message}", ex.Message);
         }
 
         return WlanJoinOutcome.From(result);

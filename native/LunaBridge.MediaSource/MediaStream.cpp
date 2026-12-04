@@ -91,8 +91,8 @@ HRESULT MediaStream::Start(IMFMediaType* type)
 		WINTRACE(L"MediaStream::Start format: %s", GUID_ToStringW(_format).c_str());
 		UINT32 fw = 0, fh = 0;
 		MFGetAttributeSize(type, MF_MT_FRAME_SIZE, &fw, &fh);
-		VcamLog("MediaStream::Start format=%S  %ux%u  Zwischenpuffer aus dem Ring: %s",
-			GUID_ToStringW(_format).c_str(), fw, fh, _generator.RingFramesSeen() ? "ja" : "noch nicht");
+		VcamLog("MediaStream::Start format=%S  %ux%u  intermediate buffer from ring: %s",
+			GUID_ToStringW(_format).c_str(), fw, fh, _generator.RingFramesSeen() ? "yes" : "not yet");
 	}
 
 	// at this point, set D3D manager may have not been called
@@ -132,7 +132,7 @@ HRESULT MediaStream::SetD3DManager(IUnknown* manager)
 	RETURN_HR_IF_NULL(E_POINTER, manager);
 
 	// comment these 2 lines to force CPU usage
-	VcamLog("MediaStream::SetD3DManager -> D3D-Pfad aktiv (Samples kommen als D3D-Textur)");
+	VcamLog("MediaStream::SetD3DManager -> D3D path active (samples arrive as D3D texture)");
 	RETURN_IF_FAILED(_allocator->SetDirectXManager(manager));
 	RETURN_IF_FAILED(_generator.SetD3DManager(manager, NUM_IMAGE_COLS, NUM_IMAGE_ROWS));
 	return S_OK;

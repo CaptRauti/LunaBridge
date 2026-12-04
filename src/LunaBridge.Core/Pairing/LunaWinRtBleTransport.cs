@@ -81,7 +81,7 @@ public sealed class LunaWinRtBleTransport : ILunaBleTransport
                 // necessarily the camera, so blacklist it and try the next one. The
                 // name is blacklisted too — a rotating Bluetooth address would
                 // otherwise bring the same device back under a new address.
-                Trace($"{ex.Message} — nächstes Gerät");
+                Trace($"{ex.Message} — next device");
                 _candidates.Skip(address);
                 _candidates.SkipName(DeviceName ?? string.Empty);
             }
@@ -95,7 +95,7 @@ public sealed class LunaWinRtBleTransport : ILunaBleTransport
         _device = await BluetoothLEDevice.FromBluetoothAddressAsync(bluetoothAddress);
         if (_device is null)
         {
-            throw new IOException($"Bluetooth-Gerät {bluetoothAddress:X} ist nicht mehr erreichbar.");
+            throw new IOException($"Bluetooth device {bluetoothAddress:X} is no longer reachable.");
         }
 
         DeviceName = _device.Name;
@@ -104,24 +104,24 @@ public sealed class LunaWinRtBleTransport : ILunaBleTransport
         var services = await _device.GetGattServicesForUuidAsync(ServiceGuid, BluetoothCacheMode.Uncached);
         if (services.Status != GattCommunicationStatus.Success || services.Services.Count == 0)
         {
-            throw new IOException($"GATT-Dienst BE80 nicht verfügbar ({services.Status}). Kamera eingeschaltet und in Reichweite?");
+            throw new IOException($"GATT service BE80 not available ({services.Status}). Camera powered on and in range?");
         }
 
         _service = services.Services[0];
 
-        _writeCharacteristic = await RequireCharacteristicAsync(WriteGuid, "BE81 (Schreiben)");
-        _notifyCharacteristic = await RequireCharacteristicAsync(NotifyGuid, "BE82 (Benachrichtigungen)");
+        _writeCharacteristic = await RequireCharacteristicAsync(WriteGuid, "BE81 (write)");
+        _notifyCharacteristic = await RequireCharacteristicAsync(NotifyGuid, "BE82 (notifications)");
 
         _notifyCharacteristic.ValueChanged += OnValueChanged;
         var cccd = await _notifyCharacteristic.WriteClientCharacteristicConfigurationDescriptorAsync(
             GattClientCharacteristicConfigurationDescriptorValue.Notify);
         if (cccd != GattCommunicationStatus.Success)
         {
-            throw new IOException($"Benachrichtigungen auf BE82 konnten nicht aktiviert werden ({cccd}).");
+            throw new IOException($"could not enable notifications on BE82 ({cccd}).");
         }
 
         IsConnected = true;
-        Trace($"verbunden mit {DeviceName ?? "?"} ({bluetoothAddress:X})");
+        Trace($"connected to {DeviceName ?? "?"} ({bluetoothAddress:X})");
 
         // Only a device that actually speaks UCD2 is the camera; a family member
         // that merely advertises BE80 answers the GATT setup and then stays silent.
@@ -141,13 +141,13 @@ public sealed class LunaWinRtBleTransport : ILunaBleTransport
             timeout.CancelAfter(HandshakeTimeout);
             await using var registration = timeout.Token.Register(() => handshake.TrySetCanceled(timeout.Token));
             await handshake.Task.ConfigureAwait(false);
-            Trace("UCD2-Handshake empfangen");
+            Trace("UCD2 handshake received");
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             await TeardownAsync().ConfigureAwait(false);
             throw new LunaBleNotACameraException(
-                $"{DeviceName ?? "?"} ({bluetoothAddress:X}) sendet kein UCD2");
+                $"{DeviceName ?? "?"} ({bluetoothAddress:X}) does not send UCD2");
         }
         finally
         {
@@ -158,7 +158,7 @@ public sealed class LunaWinRtBleTransport : ILunaBleTransport
     public async Task SendAsync(byte[] frame, string label, CancellationToken cancellationToken = default)
     {
         var characteristic = _writeCharacteristic
-            ?? throw new InvalidOperationException("Nicht verbunden: zuerst ConnectAsync aufrufen.");
+            ?? throw new InvalidOperationException("not connected: call ConnectAsync first.");
 
         try
         {
@@ -167,7 +167,7 @@ public sealed class LunaWinRtBleTransport : ILunaBleTransport
         catch (IOException) when (frame.Length > DefaultChunk)
         {
             // Some hosts negotiate a smaller ATT MTU; retry the frame in default-sized chunks.
-            Trace($"{label}: Schreiben in {LunaBle.WriteMaxLength}-B-Blöcken abgelehnt — erneuter Versuch mit {DefaultChunk} B");
+            Trace($"{label}: writing in {LunaBle.WriteMaxLength}-B chunks rejected — retrying with {DefaultChunk} B");
             await WriteChunkedAsync(characteristic, frame, DefaultChunk, cancellationToken);
         }
 
@@ -189,7 +189,7 @@ public sealed class LunaWinRtBleTransport : ILunaBleTransport
             if (result.Status != GattCommunicationStatus.Success)
             {
                 throw new IOException(
-                    $"Schreiben auf BE81 fehlgeschlagen ({result.Status}, Protokollfehler {result.ProtocolError}, {count} B ab Offset {offset}).");
+                    $"write to BE81 failed ({result.Status}, protocol error {result.ProtocolError}, {count} B from offset {offset}).");
             }
         }
     }
@@ -199,7 +199,7 @@ public sealed class LunaWinRtBleTransport : ILunaBleTransport
         var result = await _service!.GetCharacteristicsForUuidAsync(uuid, BluetoothCacheMode.Uncached);
         if (result.Status != GattCommunicationStatus.Success || result.Characteristics.Count == 0)
         {
-            throw new IOException($"Charakteristik {role} fehlt ({result.Status}).");
+            throw new IOException($"characteristic {role} missing ({result.Status}).");
         }
 
         return result.Characteristics[0];
@@ -216,8 +216,8 @@ public sealed class LunaWinRtBleTransport : ILunaBleTransport
             {
                 var names = _candidates.Names;
                 var who = names.Count > 0 ? $" ({string.Join(", ", names)})" : string.Empty;
-                return $"{_candidates.Count} BE80-Gerät(e) in Reichweite{who}, "
-                     + $"{_candidates.SkippedCount} davon ohne UCD2-Protokoll";
+                return $"{_candidates.Count} BE80 device(s) in range{who}, "
+                     + $"{_candidates.SkippedCount} of them without UCD2 protocol";
             }
         }
     }
@@ -242,8 +242,8 @@ public sealed class LunaWinRtBleTransport : ILunaBleTransport
             {
                 if (_candidates.Add(args.BluetoothAddress, name, args.RawSignalStrengthInDBm))
                 {
-                    Trace($"gesehen: {name} [{args.BluetoothAddress:X}] RSSI {args.RawSignalStrengthInDBm} dBm"
-                          + (advertisesService ? " (Dienst BE80)" : string.Empty));
+                    Trace($"seen: {name} [{args.BluetoothAddress:X}] RSSI {args.RawSignalStrengthInDBm} dBm"
+                          + (advertisesService ? " (service BE80)" : string.Empty));
                 }
             }
         }
@@ -275,16 +275,16 @@ public sealed class LunaWinRtBleTransport : ILunaBleTransport
                     seen = _candidates.Count;
                 }
 
-                Trace($"Kamera gewählt: {best.Name} [{best.Address:X}] RSSI {best.Rssi} dBm"
-                      + (seen > 1 ? $" (von {seen} Kandidaten)" : string.Empty));
+                Trace($"camera selected: {best.Name} [{best.Address:X}] RSSI {best.Rssi} dBm"
+                      + (seen > 1 ? $" (of {seen} candidates)" : string.Empty));
                 return best.Address;
             }
 
-            var hint = string.IsNullOrEmpty(_nameFilter) ? string.Empty : $" mit dem Namen \u201e{_nameFilter}\u201c";
+            var hint = string.IsNullOrEmpty(_nameFilter) ? string.Empty : $" with the name \u201e{_nameFilter}\u201c";
             throw new IOException(
-                $"Keine Luna-Kamera{hint} gefunden ({_scanTimeout.TotalSeconds:0} s Scan: {ScanSummary}). " +
-                "Kameradisplay einschalten (weckt das BLE), eine Insta360-App am Handy trennen, "
-                + "Bluetooth am PC aktivieren, Abstand < 2 m.");
+                $"no Luna camera{hint} found ({_scanTimeout.TotalSeconds:0} s scan: {ScanSummary}). " +
+                "power on the camera display (wakes the BLE), disconnect an Insta360 app on the phone, "
+                + "enable Bluetooth on the PC, distance < 2 m.");
         }
         finally
         {
@@ -311,7 +311,7 @@ public sealed class LunaWinRtBleTransport : ILunaBleTransport
         if (sender.ConnectionStatus == BluetoothConnectionStatus.Disconnected && IsConnected)
         {
             IsConnected = false;
-            Faulted?.Invoke(new IOException("Bluetooth-Verbindung zur Kamera wurde getrennt."));
+            Faulted?.Invoke(new IOException("Bluetooth connection to the camera was disconnected."));
         }
     }
 
@@ -338,7 +338,7 @@ public sealed class LunaWinRtBleTransport : ILunaBleTransport
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                Trace($"Abmelden der Benachrichtigungen fehlgeschlagen: {ex.Message}");
+                Trace($"unsubscribing notifications failed: {ex.Message}");
             }
         }
 

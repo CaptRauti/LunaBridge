@@ -340,7 +340,7 @@ public class LunaZoomTests
 
             Assert.NotNull(reply);
             Assert.False(reply!.Ok);
-            Assert.Contains("ausserhalb", reply.Error);
+            Assert.Contains("outside", reply.Error);
         }
         finally
         {
@@ -361,17 +361,17 @@ public class LunaZoomTests
 
             // 20x is outside the wide window (refused, see the test above) but inside the tele one.
             // The camera is not connected here, so the answer is the link error - the point is that the
-            // RANGE GUARD let it through and the refusal no longer mentions "ausserhalb".
+            // RANGE GUARD let it through and the refusal no longer mentions "outside".
             var tele = await client.SetZoomAsync(20.0, lens: "tele");
             Assert.NotNull(tele);
             Assert.False(tele!.Ok);
-            Assert.DoesNotContain("ausserhalb", tele.Error);
+            Assert.DoesNotContain("outside", tele.Error);
 
             // Below the tele window, and the message names the tele window's bounds.
             var tooLow = await client.SetZoomAsync(1.0, lens: "tele");
             Assert.NotNull(tooLow);
             Assert.False(tooLow!.Ok);
-            Assert.Contains("ausserhalb", tooLow.Error);
+            Assert.Contains("outside", tooLow.Error);
             Assert.Contains("tele", tooLow.Error);
         }
         finally
@@ -419,7 +419,7 @@ public class LunaZoomTests
 
             Assert.NotNull(reply);
             Assert.False(reply!.Ok);
-            Assert.Contains("verbunden", reply.Error);
+            Assert.Contains("not connected", reply.Error);
         }
         finally
         {

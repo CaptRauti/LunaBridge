@@ -90,7 +90,7 @@ public static class WlanConnector
         };
 
         using var process = Process.Start(psi)
-            ?? throw new InvalidOperationException("netsh konnte nicht gestartet werden.");
+            ?? throw new InvalidOperationException("netsh could not be started.");
         var stdout = await process.StandardOutput.ReadToEndAsync(token).ConfigureAwait(false);
         var stderr = await process.StandardError.ReadToEndAsync(token).ConfigureAwait(false);
         await process.WaitForExitAsync(token).ConfigureAwait(false);
@@ -334,8 +334,8 @@ public static class WlanConnector
                     .FirstOrDefault(s => string.Equals(s.Name, target, StringComparison.OrdinalIgnoreCase));
                 if (now is null) continue;
 
-                lastState = $"{(now.IsConnected ? "verbunden" : "getrennt")}"
-                          + (now.Ssid is null ? "" : $" mit '{now.Ssid}'");
+                lastState = $"{(now.IsConnected ? "connected" : "disconnected")}"
+                          + (now.Ssid is null ? "" : $" with '{now.Ssid}'");
                 if (now.IsConnected && string.Equals(now.Ssid, ssid, StringComparison.OrdinalIgnoreCase))
                 {
                     return new WlanConnectResult(WlanConnectReason.Connected, target, now.Ssid,

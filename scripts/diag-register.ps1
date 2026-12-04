@@ -2,10 +2,10 @@
 $out = 'C:\ProgramData\LunaBridge\diag.txt'
 "=== diag $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') ===" | Out-File $out -Encoding utf8
 "whoami      : $(whoami)" | Out-File $out -Append -Encoding utf8
-"erhoeht     : $(([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator))" | Out-File $out -Append -Encoding utf8
+"elevated    : $(([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator))" | Out-File $out -Append -Encoding utf8
 
 $ax = 'C:\ProgramData\LunaBridge\lunabridge_virtualcam.ax'
-"ax vorhanden: $(Test-Path $ax)" | Out-File $out -Append -Encoding utf8
+"ax present: $(Test-Path $ax)" | Out-File $out -Append -Encoding utf8
 
 $p = Start-Process regsvr32.exe -ArgumentList @('/s', $ax) -Wait -PassThru -NoNewWindow
 "regsvr32 exit: $($p.ExitCode)  (0x$('{0:X8}' -f $p.ExitCode))" | Out-File $out -Append -Encoding utf8
@@ -19,7 +19,7 @@ foreach ($h in 'HKLM:\SOFTWARE\Classes', 'HKCU:\SOFTWARE\Classes') {
         $exists = Test-Path $k
         "$($pair[0]) $h -> $exists" | Out-File $out -Append -Encoding utf8
         if ($exists) {
-            "    Wert: $((Get-ItemProperty $k).'(default)')" | Out-File $out -Append -Encoding utf8
+            "    value: $((Get-ItemProperty $k).'(default)')" | Out-File $out -Append -Encoding utf8
         }
     }
 }
@@ -28,6 +28,6 @@ foreach ($h in 'HKLM:\SOFTWARE\Classes', 'HKCU:\SOFTWARE\Classes') {
 $cat = '{860BB310-5D01-11d0-BD3B-00A0C911CE86}'
 foreach ($h in 'HKLM:\SOFTWARE\Classes', 'HKCU:\SOFTWARE\Classes') {
     $k = "$h\CLSID\$cat\Instance\$filterClsid"
-    "Kategorie $h -> $(Test-Path $k)" | Out-File $out -Append -Encoding utf8
+    "category $h -> $(Test-Path $k)" | Out-File $out -Append -Encoding utf8
 }
-"=== Ende ===" | Out-File $out -Append -Encoding utf8
+"=== end ===" | Out-File $out -Append -Encoding utf8

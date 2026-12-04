@@ -412,7 +412,7 @@ public sealed class CameraLink : IAsyncDisposable
         }
         catch (OperationCanceledException)
         {
-            Log?.Invoke($"cmd {code}: keine Antwort innerhalb {t.TotalSeconds:0.#}s");
+            Log?.Invoke($"cmd {code}: no reply within {t.TotalSeconds:0.#}s");
             return null;
         }
         catch (Exception ex)
@@ -632,8 +632,8 @@ public sealed class CameraLink : IAsyncDisposable
             var accepted = LunaPhotography.ParseAcceptedTypes(payload).Contains(LunaPhotography.ZoomScaleType);
             if (!accepted)
             {
-                Log?.Invoke($"ZOOM {zoom:0.##}x: Kamera hat Typ 53 nicht bestaetigt " +
-                            $"(Body {Convert.ToHexString(payload.AsSpan(0, Math.Min(payload.Length, 32)))})");
+                Log?.Invoke($"ZOOM {zoom:0.##}x: camera did not confirm type 53 " +
+                            $"(body {Convert.ToHexString(payload.AsSpan(0, Math.Min(payload.Length, 32)))})");
                 return false;
             }
 
@@ -659,18 +659,18 @@ public sealed class CameraLink : IAsyncDisposable
             if (read is { } settled)
             {
                 Volatile.Write(ref _lastZoom, settled);
-                Log?.Invoke($"ZOOM gesetzt {zoom:0.##}x, zurueckgelesen {settled:0.##}x");
+                Log?.Invoke($"ZOOM set {zoom:0.##}x, read back {settled:0.##}x");
             }
             return true;
         }
         catch (OperationCanceledException)
         {
-            Log?.Invoke($"ZOOM: keine Antwort innerhalb {t.TotalSeconds:0.#}s");
+            Log?.Invoke($"ZOOM: no reply within {t.TotalSeconds:0.#}s");
             return false;
         }
         catch (Exception ex)
         {
-            Log?.Invoke($"ZOOM fehlgeschlagen: {ex.Message}");
+            Log?.Invoke($"ZOOM failed: {ex.Message}");
             return false;
         }
         finally { _pending.TryRemove(id, out _); }
@@ -701,12 +701,12 @@ public sealed class CameraLink : IAsyncDisposable
         }
         catch (OperationCanceledException)
         {
-            Log?.Invoke($"GET_ZOOM: keine Antwort innerhalb {t.TotalSeconds:0.#}s");
+            Log?.Invoke($"GET_ZOOM: no reply within {t.TotalSeconds:0.#}s");
             return null;
         }
         catch (Exception ex)
         {
-            Log?.Invoke($"GET_ZOOM fehlgeschlagen: {ex.Message}");
+            Log?.Invoke($"GET_ZOOM failed: {ex.Message}");
             return null;
         }
         finally { _pending.TryRemove(id, out _); }
@@ -739,7 +739,7 @@ public sealed class CameraLink : IAsyncDisposable
         // Mit festem ISO laesst SetBody die Obergrenze weg (sonst verwirft die Kamera die ganze
         // Belichtung und geht auf Auto) - der Bediener soll sehen, dass sein Wert deshalb nicht mitging.
         if (settings.Iso > 0 && settings.IsoCeiling > 0)
-            Log?.Invoke($"BILD: ISO-Obergrenze {settings.IsoCeiling} faellt weg - mit festem ISO verwirft die Kamera sonst die ganze Belichtung");
+            Log?.Invoke($"IMAGE: ISO ceiling {settings.IsoCeiling} dropped - with a fixed ISO the camera would otherwise discard the whole exposure");
 
         uint id = Interlocked.Increment(ref _nextId);
         var tcs = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -756,35 +756,35 @@ public sealed class CameraLink : IAsyncDisposable
             var accepted = LunaPhotography.ParseAcceptedTypes(payload);
             if (accepted.Count == 0 || !accepted.Exists(sent.Contains))
             {
-                Log?.Invoke($"BILD {settings.ExposureSummary()}: Kamera hat nichts davon bestaetigt " +
-                            $"(Body {Convert.ToHexString(payload.AsSpan(0, Math.Min(payload.Length, 32)))})");
+                Log?.Invoke($"IMAGE {settings.ExposureSummary()}: camera did not confirm any of it " +
+                            $"(body {Convert.ToHexString(payload.AsSpan(0, Math.Min(payload.Length, 32)))})");
                 return false;
             }
 
             if (!readBack)
             {
-                Log?.Invoke($"BILD gesetzt: {settings.ExposureSummary()} (bestaetigt [{string.Join(",", accepted)}])");
+                Log?.Invoke($"IMAGE set: {settings.ExposureSummary()} (confirmed [{string.Join(",", accepted)}])");
                 return true;
             }
 
             if (await SettleImageAsync(settings, t).ConfigureAwait(false) is { } settled)
             {
-                Log?.Invoke($"BILD gesetzt und zurueckgelesen: {settled.ExposureSummary()}");
+                Log?.Invoke($"IMAGE set and read back: {settled.ExposureSummary()}");
             }
             else
             {
-                Log?.Invoke($"BILD gesetzt ({settings.ExposureSummary()}), Ruecklesen lieferte nichts");
+                Log?.Invoke($"IMAGE set ({settings.ExposureSummary()}), read back returned nothing");
             }
             return true;
         }
         catch (OperationCanceledException)
         {
-            Log?.Invoke($"BILD: keine Antwort innerhalb {t.TotalSeconds:0.#}s");
+            Log?.Invoke($"IMAGE: no reply within {t.TotalSeconds:0.#}s");
             return false;
         }
         catch (Exception ex)
         {
-            Log?.Invoke($"BILD fehlgeschlagen: {ex.Message}");
+            Log?.Invoke($"IMAGE failed: {ex.Message}");
             return false;
         }
         finally { _pending.TryRemove(id, out _); }
@@ -852,18 +852,18 @@ public sealed class CameraLink : IAsyncDisposable
                 Volatile.Write(ref _imageSettingsStale, 0);
                 return s;
             }
-            Log?.Invoke("GET_IMAGE: Body nicht lesbar " +
-                        $"(Body {Convert.ToHexString(payload.AsSpan(0, Math.Min(payload.Length, 32)))})");
+            Log?.Invoke("GET_IMAGE: body not readable " +
+                        $"(body {Convert.ToHexString(payload.AsSpan(0, Math.Min(payload.Length, 32)))})");
             return null;
         }
         catch (OperationCanceledException)
         {
-            Log?.Invoke($"GET_IMAGE: keine Antwort innerhalb {t.TotalSeconds:0.#}s");
+            Log?.Invoke($"GET_IMAGE: no reply within {t.TotalSeconds:0.#}s");
             return null;
         }
         catch (Exception ex)
         {
-            Log?.Invoke($"GET_IMAGE fehlgeschlagen: {ex.Message}");
+            Log?.Invoke($"GET_IMAGE failed: {ex.Message}");
             return null;
         }
         finally { _pending.TryRemove(id, out _); }
@@ -964,7 +964,7 @@ public sealed class CameraLink : IAsyncDisposable
             if (file is not null)
             {
                 Volatile.Write(ref _lastRecordFile, file);
-                Log?.Invoke($"Aufnahme gespeichert: {file}");
+                Log?.Invoke($"recording saved: {file}");
             }
             await Task.Delay(300).ConfigureAwait(false);
             var status = await GetCaptureStatusAsync(t);
@@ -1108,7 +1108,7 @@ public sealed class CameraLink : IAsyncDisposable
             if (LunaPhotography.TryParseZoomScale(m.Payload, out var zoom))
             {
                 Volatile.Write(ref _lastZoom, zoom);
-                Log?.Invoke($"Kamera meldet Zoom {zoom:0.##}x (Option geaendert)");
+                Log?.Invoke($"camera reports zoom {zoom:0.##}x (option changed)");
                 seen = true;
             }
             if (LunaImageOptions.TryParse(m.Payload, out var image))
@@ -1124,19 +1124,19 @@ public sealed class CameraLink : IAsyncDisposable
                     // als Seite auszugeben liest sich im Log wie "Kamera meldet Auto", obwohl sie auf
                     // ISO-Vorrang steht (gemessen 02.12.2026) - das schickt die Fehlersuche in die
                     // falsche Richtung. Nur sagen, was wirklich dasteht: die genannten Optionen.
-                    Log?.Invoke($"Kamera meldet Bildoption geaendert ({LunaImageOptions.DescribeTypes(m.Payload)}) " +
-                                $"- Seite wird nachgelesen (body={Hex(m.Payload, 48)})");
+                    Log?.Invoke($"camera reports image option changed ({LunaImageOptions.DescribeTypes(m.Payload)}) " +
+                                $"- page is being read back (body={Hex(m.Payload, 48)})");
                     _ = Task.Run(async () =>
                     {
                         try { await GetImageSettingsAsync().ConfigureAwait(false); }
-                        catch (Exception ex) { Log?.Invoke($"Bildseite nachlesen fehlgeschlagen: {ex.Message}"); }
+                        catch (Exception ex) { Log?.Invoke($"reading image page back failed: {ex.Message}"); }
                         finally { Volatile.Write(ref _imageSettingsStale, 0); }
                     });
                 }
             }
             if (!seen)
             {
-                Log?.Invoke($"<- Option geaendert, Body {Hex(m.Payload, 32)}");
+                Log?.Invoke($"<- option changed, body {Hex(m.Payload, 32)}");
             }
         }
         else if (m.Code == LunaCommands.StreamInfo) // notification 8234
@@ -1180,7 +1180,7 @@ public sealed class CameraLink : IAsyncDisposable
             if (LunaCapture.TryParseStatus(m.Payload, out var status))
             {
                 Volatile.Write(ref _lastCapture, status);
-                Log?.Invoke($"Aufnahme: {status.Describe()} (8208)");
+                Log?.Invoke($"recording: {status.Describe()} (8208)");
                 CaptureChanged?.Invoke(status);
             }
         }
@@ -1188,21 +1188,21 @@ public sealed class CameraLink : IAsyncDisposable
         {
             if (LunaCapture.TryParseRecordStatus(m.Payload, out var rec))
             {
-                Log?.Invoke($"Aufnahme-Status {rec.State} mode={rec.CaptureMode} t={rec.TimeSeconds}s (8230)");
+                Log?.Invoke($"recording status {rec.State} mode={rec.CaptureMode} t={rec.TimeSeconds}s (8230)");
             }
         }
         else if (m.Code == LunaCapture.CaptureStopped) // notification 8201
         {
             var file = LunaCapture.TryParseStoppedFile(m.Payload);
-            Log?.Invoke("Aufnahme gestoppt" + (file is null ? $" (8201, body={Hex(m.Payload, 64)})" : $": {file}"));
+            Log?.Invoke("recording stopped" + (file is null ? $" (8201, body={Hex(m.Payload, 64)})" : $": {file}"));
         }
         else if (m.Code == LunaTracking.PtzTrackStateReport) // notification 8315
         {
             if (LunaTracking.TryParseReport(m.Payload, out var report))
             {
                 Log?.Invoke($"Tracking {report.State}" +
-                            (report.State == PtzTrackState.End ? $" (Grund {report.EndReason})" : "") +
-                            (report.DetectCount > 0 ? $" - {report.DetectCount} Ziel(e)" : ""));
+                            (report.State == PtzTrackState.End ? $" (reason {report.EndReason})" : "") +
+                            (report.DetectCount > 0 ? $" - {report.DetectCount} target(s)" : ""));
             }
         }
         else if (m.Code == LunaCommands.ResponseOk && LunaCapture.TryParseStoppedFile(m.Payload) is { } stoppedFile)
@@ -1215,7 +1215,7 @@ public sealed class CameraLink : IAsyncDisposable
             if (waiter is null)
             {
                 Volatile.Write(ref _lastRecordFile, stoppedFile);
-                Log?.Invoke($"Aufnahme gespeichert: {stoppedFile}");
+                Log?.Invoke($"recording saved: {stoppedFile}");
             }
             else
             {

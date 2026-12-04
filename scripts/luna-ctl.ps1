@@ -12,7 +12,7 @@ $pipe = New-Object System.IO.Pipes.NamedPipeClientStream(
 try {
     $pipe.Connect($TimeoutMs)
 } catch {
-    Write-Output "PIPE-FEHLER: $($_.Exception.Message)"
+    Write-Output "PIPE ERROR: $($_.Exception.Message)"
     exit 1
 }
 
@@ -24,7 +24,7 @@ $reader = New-Object System.IO.StreamReader($pipe, $utf8)
 try {
     $writer.WriteLine($Request)
     $line = $reader.ReadLine()
-    if ($null -eq $line) { Write-Output 'LEERE ANTWORT (Pipe geschlossen)' }
+    if ($null -eq $line) { Write-Output 'EMPTY RESPONSE (pipe closed)' }
     else { Write-Output $line }
 } finally {
     $writer.Dispose()

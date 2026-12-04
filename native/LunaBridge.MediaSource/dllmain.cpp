@@ -143,7 +143,7 @@ STDAPI DllGetClassObject(_In_ REFCLSID rclsid, _In_ REFIID riid, _Outptr_ LPVOID
 	{
 		wchar_t exe[MAX_PATH] = {};
 		GetModuleFileNameW(nullptr, exe, MAX_PATH);
-		VcamLog("DllGetClassObject: Anfrage von '%S' (PID %lu)", exe, GetCurrentProcessId());
+		VcamLog("DllGetClassObject: request from '%S' (PID %lu)", exe, GetCurrentProcessId());
 	}
 	RETURN_HR_IF_NULL(E_POINTER, ppv);
 	*ppv = nullptr;
@@ -151,14 +151,14 @@ STDAPI DllGetClassObject(_In_ REFCLSID rclsid, _In_ REFIID riid, _Outptr_ LPVOID
 	const VcamSource* source = FindSource(rclsid);
 	if (source == nullptr)
 	{
-		VcamLog("DllGetClassObject: unbekannter CLSID %S", GUID_ToStringW(rclsid).c_str());
+		VcamLog("DllGetClassObject: unknown CLSID %S", GUID_ToStringW(rclsid).c_str());
 		RETURN_HR(E_NOINTERFACE);
 	}
 
 	std::wstring ring = ReadRingNameOverride(rclsid);
 	if (ring.empty())
 		ring = source->defaultRing;
-	VcamLog("DllGetClassObject: Quelle '%S' (%S), Ring '%S'",
+	VcamLog("DllGetClassObject: source '%S' (%S), ring '%S'",
 		source->friendlyName, GUID_ToStringW(rclsid).c_str(), ring.c_str());
 
 	return winrt::make_self<ClassFactory>(rclsid, ring)->QueryInterface(riid, ppv);
@@ -191,7 +191,7 @@ STDAPI DllRegisterServer()
 		RETURN_IF_WIN32_ERROR(RegWriteKey(HKEY_LOCAL_MACHINE, clsidKey.c_str(), ringKey.put()));
 		RETURN_IF_WIN32_ERROR(RegWriteValue(ringKey.get(), L"RingName", source.defaultRing));
 
-		VcamLog("registriert: CLSID %S -> %S (Ring '%S')", id.c_str(), exePath.c_str(), source.defaultRing);
+		VcamLog("registered: CLSID %S -> %S (ring '%S')", id.c_str(), exePath.c_str(), source.defaultRing);
 	}
 	return S_OK;
 }

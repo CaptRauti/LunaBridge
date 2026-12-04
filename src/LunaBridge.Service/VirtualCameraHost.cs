@@ -78,23 +78,23 @@ internal sealed class VirtualCameraHost : IDisposable
             if (hr == SOk || hr == SFalse)
             {
                 _started = true;
-                message = $"virtuelle Kamera '{FriendlyName}' laeuft " +
+                message = $"virtual camera '{FriendlyName}' running " +
                           $"(lifetime={(Lifetime == 1 ? "System" : "Session")}, " +
                           $"access={(Access == 1 ? "AllUsers" : "CurrentUser")}, source={SourceClsid})";
                 return true;
             }
 
-            message = $"virtuelle Kamera konnte nicht starten: 0x{hr:X8} — {LastError()}";
+            message = $"virtual camera could not start: 0x{hr:X8} — {LastError()}";
             return false;
         }
         catch (DllNotFoundException)
         {
-            message = $"'{DllName}' nicht gefunden — native Artefakte nicht deployt?";
+            message = $"'{DllName}' not found — native artifacts not deployed?";
             return false;
         }
         catch (Exception ex)
         {
-            message = $"virtuelle Kamera: unerwarteter Fehler — {ex.Message}";
+            message = $"virtual camera: unexpected error — {ex.Message}";
             return false;
         }
     }
@@ -104,9 +104,9 @@ internal sealed class VirtualCameraHost : IDisposable
         try
         {
             var p = LunaBridgeVcamLastError();
-            return p == IntPtr.Zero ? "(kein Detail)" : Marshal.PtrToStringUni(p) ?? "(kein Detail)";
+            return p == IntPtr.Zero ? "(no detail)" : Marshal.PtrToStringUni(p) ?? "(no detail)";
         }
-        catch { return "(kein Detail)"; }
+        catch { return "(no detail)"; }
     }
 
     public void Dispose()
@@ -117,13 +117,13 @@ internal sealed class VirtualCameraHost : IDisposable
         {
             int hr = LunaBridgeVcamDetach();
             Console.WriteLine(hr == SOk
-                ? $"[vcam] Kamera abgetrennt (Geraet bleibt registriert: lifetime=" +
+                ? $"[vcam] camera detached (device stays registered: lifetime=" +
                   $"{(Lifetime == 1 ? "System" : "Session")})"
-                : $"[vcam] Abtrennen lieferte 0x{hr:X8}");
+                : $"[vcam] detach returned 0x{hr:X8}");
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"[vcam] Abtrennen fehlgeschlagen: {ex.Message}");
+            Console.WriteLine($"[vcam] detach failed: {ex.Message}");
         }
     }
 
@@ -137,13 +137,13 @@ internal sealed class VirtualCameraHost : IDisposable
         {
             int hr = LunaBridgeVcamStop();
             message = hr == SOk
-                ? "virtuelle Kamera aus der systemweiten Registrierung entfernt"
-                : $"Entfernen lieferte 0x{hr:X8}";
+                ? "virtual camera removed from the system-wide registration"
+                : $"remove returned 0x{hr:X8}";
             return hr == SOk;
         }
         catch (Exception ex)
         {
-            message = $"Entfernen fehlgeschlagen: {ex.Message}";
+            message = $"remove failed: {ex.Message}";
             return false;
         }
     }

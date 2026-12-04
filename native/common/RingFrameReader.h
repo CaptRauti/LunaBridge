@@ -119,12 +119,12 @@ public:
             const int score = ChooseBest(best, index);
             if (score >= 2)
             {
-                Adopt(best, index, "wird geschrieben");
+                Adopt(best, index, "is being written");
                 return true;
             }
             if (score >= 0 && timeoutMs == 0)
             {
-                Adopt(best, index, score == 0 ? "Autor nicht mehr aktiv" : "kein lebendiger Ring");
+                Adopt(best, index, score == 0 ? "writer no longer active" : "no live ring");
                 return m_base != NULL;
             }
             if (score >= 0) CloseCandidate(best);
@@ -293,10 +293,10 @@ private:
         if (m_log)
         {
             if (hadRing && oldIndex >= 0 && oldIndex != index)
-                m_log("Ring gewechselt: %S -> %S (Autor PID %d, %dx%d stride=%d, %d Slots, seq %lld, %s)",
+                m_log("ring switched: %S -> %S (writer PID %d, %dx%d stride=%d, %d Slots, seq %lld, %s)",
                       m_names[oldIndex].c_str(), m_names[index].c_str(), pid, geomW, geomH, geomStride, geomSlots, seq, reason);
             else
-                m_log("Ring offen: %S (Autor PID %d, %dx%d stride=%d, %d Slots, seq %lld, %s)",
+                m_log("ring open: %S (writer PID %d, %dx%d stride=%d, %d Slots, seq %lld, %s)",
                       m_names[index].c_str(), pid, geomW, geomH, geomStride, geomSlots, seq, reason);
         }
         return true;
@@ -330,7 +330,7 @@ private:
         {
             const DWORD stalledMs = now - m_lastChange;
             char reason[128];
-            _snprintf_s(reason, _TRUNCATE, "steht seit %lu ms ohne Fortschritt", stalledMs);
+            _snprintf_s(reason, _TRUNCATE, "stalled for %lu ms with no progress", stalledMs);
             if (Adopt(best, index, reason)) return;
         }
         CloseCandidate(best);
@@ -339,8 +339,8 @@ private:
         {
             m_stallLogged = true;
             if (m_log)
-                m_log("Ring steht seit %lu ms ohne Fortschritt (Name %S, seq %lld, Autor PID %d) "
-                      "- kein lebendiger Ring gefunden",
+                m_log("ring stalled for %lu ms with no progress (name %S, seq %lld, writer PID %d) "
+                      "- no live ring found",
                       (unsigned long)(now - m_lastChange), m_names[m_index >= 0 ? m_index : 0].c_str(), seq, hdr->writerPid);
         }
     }
@@ -359,8 +359,8 @@ private:
             if (!m_openFailLogged && m_log)
             {
                 m_openFailLogged = true;
-                m_log("Kein LunaBridge-Ring gefunden (Kandidaten %S, %S) - GetLastError=%lu "
-                      "(2 = anderer Namensraum, 5 = DACL)",
+                m_log("no LunaBridge ring found (candidates %S, %S) - GetLastError=%lu "
+                      "(2 = other namespace, 5 = DACL)",
                       m_names[0].c_str(), m_names[1].c_str(), GetLastError());
             }
             return false;

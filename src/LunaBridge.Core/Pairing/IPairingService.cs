@@ -39,7 +39,7 @@ public sealed class MockPairingService : IPairingService
     private readonly string _name;
     private readonly int _stepDelayMs;
 
-    public MockPairingService(string name = "Luna Ultra (simuliert)", int stepDelayMs = 350)
+    public MockPairingService(string name = "Luna Ultra (simulated)", int stepDelayMs = 350)
     {
         _name = name;
         _stepDelayMs = stepDelayMs;
@@ -50,13 +50,13 @@ public sealed class MockPairingService : IPairingService
     {
         (PairingState, string)[] steps =
         {
-            (PairingState.Scanning, "Suche BLE-Geräte (Service BE80) …"),
-            (PairingState.Found, $"Gefunden: {_name}"),
-            (PairingState.Connecting, "Verbinde über Bluetooth LE …"),
-            (PairingState.AwaitingCameraApproval, "Bitte die Verbindung am Kameradisplay bestätigen …"),
-            (PairingState.Authenticating, "Schlüsselaustausch (P-256 / AES-GCM) …"),
-            (PairingState.ReadingWifiCredentials, "Lese WLAN-Zugangsdaten (verschlüsselt) …"),
-            (PairingState.Paired, "Verbunden. WLAN-Zugangsdaten liegen vor."),
+            (PairingState.Scanning, "searching for BLE devices (service BE80) ..."),
+            (PairingState.Found, $"found: {_name}"),
+            (PairingState.Connecting, "connecting over Bluetooth LE ..."),
+            (PairingState.AwaitingCameraApproval, "confirm the connection on the camera display ..."),
+            (PairingState.Authenticating, "key exchange (P-256 / AES-GCM) ..."),
+            (PairingState.ReadingWifiCredentials, "reading WLAN credentials (encrypted) ..."),
+            (PairingState.Paired, "connected. WLAN credentials available."),
         };
 
         foreach (var (state, message) in steps)
@@ -70,5 +70,5 @@ public sealed class MockPairingService : IPairingService
     }
 
     public PairedCamera? PairedCamera { get; private set; } = new(
-        "Luna Ultra (simuliert)", "LN0-SIM-0001", "Insta360 Luna Ultra.OSC");
+        "Luna Ultra (simulated)", "LN0-SIM-0001", "Insta360 Luna Ultra.OSC");
 }

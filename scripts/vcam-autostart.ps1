@@ -30,12 +30,12 @@ function Write-Log([string]$Message) {
 
 $running = Get-Process -Name 'VCamSample' -ErrorAction SilentlyContinue
 if ($running) {
-    Write-Log "schon aktiv (PID $($running[0].Id)) - nichts zu tun"
+    Write-Log "already active (PID $($running[0].Id)) - nothing to do"
     exit 0
 }
 
 if (-not (Test-Path $Exe)) {
-    Write-Log "FEHLER: $Exe nicht gefunden"
+    Write-Log "ERROR: $Exe not found"
     exit 2
 }
 
@@ -46,8 +46,8 @@ Start-Sleep -Seconds 2
 
 $p = Get-Process -Name 'VCamSample' -ErrorAction SilentlyContinue
 if ($p) {
-    Write-Log "gestartet (PID $($p[0].Id), minimiert)"
+    Write-Log "started (PID $($p[0].Id), minimized)"
     exit 0
 }
-Write-Log 'FEHLER: Startkommando lief, aber kein Prozess danach'
+Write-Log 'ERROR: start command ran, but no process afterwards'
 exit 3

@@ -61,7 +61,7 @@ public class NetworkAdapterIdTests
             "--if-index", "4242",
         });
 
-        Assert.Contains("Rueckfall auf --if-index 4242", output);
+        Assert.Contains("falling back to --if-index 4242", output);
         // Der Rueckfall muss auch wirklich gebunden werden - nicht nur geloggt.
         Assert.Equal(4242, status?.NetworkInterfaceIndex);
     }

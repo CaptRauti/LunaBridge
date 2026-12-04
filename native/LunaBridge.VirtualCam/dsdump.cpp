@@ -64,19 +64,19 @@ public:
         {
             *ppv = static_cast<IUnknown*>(this);
             AddRef();
-            printf("      Kombi: IUnknown -> dieses Objekt\n");
+            printf("      combo: IUnknown -> this object\n");
             return S_OK;
         }
         const bool fromFilter = (riid == IID_IBaseFilter || riid == IID_IPersist ||
                                  riid == IID_IMediaFilter || riid == IID_IEnumPins);
         IUnknown* src = fromFilter ? m_filter : m_pin;
         const HRESULT hr = src->QueryInterface(riid, ppv);
-        printf("      Kombi: %08lX-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X -> %s 0x%08lX%s\n",
+        printf("      combo: %08lX-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X -> %s 0x%08lX%s\n",
             (unsigned long)riid.Data1, (unsigned)riid.Data2, (unsigned)riid.Data3,
             riid.Data4[0], riid.Data4[1], riid.Data4[2], riid.Data4[3],
             riid.Data4[4], riid.Data4[5], riid.Data4[6], riid.Data4[7],
             fromFilter ? "FILTER" : "PIN", (unsigned long)hr,
-            FAILED(hr) ? "  <== FEHLT" : "");
+            FAILED(hr) ? "  <== MISSING" : "");
         return hr;
     }
     STDMETHODIMP_(ULONG) AddRef() override { return (ULONG)InterlockedIncrement(&m_ref); }
@@ -103,12 +103,12 @@ public:
 
     STDMETHODIMP QueryInterface(REFIID riid, void** ppv) override
     {
-        printf("      Seite fragt %08lX-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X\n",
+        printf("      page queries %08lX-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X\n",
             (unsigned long)riid.Data1, (unsigned)riid.Data2, (unsigned)riid.Data3,
             riid.Data4[0], riid.Data4[1], riid.Data4[2], riid.Data4[3],
             riid.Data4[4], riid.Data4[5], riid.Data4[6], riid.Data4[7]);
         const HRESULT hr = m_inner->QueryInterface(riid, ppv);
-        printf("         -> 0x%08lX%s\n", (unsigned long)hr, FAILED(hr) ? "   <== FEHLT" : "");
+        printf("         -> 0x%08lX%s\n", (unsigned long)hr, FAILED(hr) ? "   <== MISSING" : "");
         return hr;
     }
     STDMETHODIMP_(ULONG) AddRef() override { return (ULONG)InterlockedIncrement(&m_ref); }
@@ -190,7 +190,7 @@ public:
 
     STDMETHODIMP OnStatusChange(DWORD) override
     {
-        printf("      Seite meldet: Werte geaendert\n");
+        printf("      page reports: values changed\n");
         return S_OK;
     }
     STDMETHODIMP GetLocaleID(LCID* pLocaleID) override
@@ -233,7 +233,7 @@ static HWND HostWindow()
 // unser Objekt hineingeben. Genau das tut der Dialog, bevor er sich zeigt.
 static void ProbePropertyPage(IUnknown* obj, const char* who, const GUID& pageClsid, const char* pageName)
 {
-    printf("-- Eigenschaftsseite %s an %s --\n", pageName, who);
+    printf("-- property page %s on %s --\n", pageName, who);
     IPropertyPage* page = NULL;
     HRESULT hr = CoCreateInstance(pageClsid, NULL, CLSCTX_INPROC_SERVER, IID_IPropertyPage, (void**)&page);
     printf("   CoCreateInstance hr=0x%08lX\n", (unsigned long)hr);
@@ -242,7 +242,7 @@ static void ProbePropertyPage(IUnknown* obj, const char* who, const GUID& pageCl
     PROPPAGEINFO info; ZeroMemory(&info, sizeof(info));
     if (SUCCEEDED(page->GetPageInfo(&info)))
     {
-        printf("   Seite: '%ls' (%lu x %lu)\n", info.pszTitle ? info.pszTitle : L"?",
+        printf("   page: '%ls' (%lu x %lu)\n", info.pszTitle ? info.pszTitle : L"?",
             (unsigned long)info.size.cx, (unsigned long)info.size.cy);
         if (info.pszTitle) CoTaskMemFree(info.pszTitle);
         if (info.pszDocString) CoTaskMemFree(info.pszDocString);
@@ -253,7 +253,7 @@ static void ProbePropertyPage(IUnknown* obj, const char* who, const GUID& pageCl
     printf("   SetPageSite hr=0x%08lX\n", (unsigned long)hr);
 
     hr = page->SetObjects(1, &obj);
-    printf("   SetObjects(unser Geraet) hr=0x%08lX\n", (unsigned long)hr);
+    printf("   SetObjects(our device) hr=0x%08lX\n", (unsigned long)hr);
 
     // Ab hier laeuft genau das, was der Dialog im Betrieb tut: Fenster
     // erzeugen, Werte lesen, Aenderungen annehmen.
@@ -262,7 +262,7 @@ static void ProbePropertyPage(IUnknown* obj, const char* who, const GUID& pageCl
     {
         RECT rc; SetRect(&rc, 0, 0, 600, 400);
         hr = page->Activate(host, &rc, FALSE);
-        printf("   Activate(verstecktes Fenster) hr=0x%08lX\n", (unsigned long)hr);
+        printf("   Activate(hidden window) hr=0x%08lX\n", (unsigned long)hr);
         if (SUCCEEDED(hr))
         {
             hr = page->Apply();
@@ -287,7 +287,7 @@ struct ILbKsControlDump : public IUnknown
 
 static void ProbeProcAmp(IUnknown* obj, const char* who)
 {
-    printf("== Videoeigenschaften an %s ==\n", who);
+    printf("== video properties on %s ==\n", who);
 
     // 1) Bietet das Objekt den Dialog an?
     ISpecifyPropertyPages* pages = NULL;
@@ -297,8 +297,8 @@ static void ProbeProcAmp(IUnknown* obj, const char* who)
     {
         CAUUID ids; ZeroMemory(&ids, sizeof(ids));
         HRESULT h = pages->GetPages(&ids);
-        printf("     GetPages hr=0x%08lX, Seiten=%lu\n", (unsigned long)h, (unsigned long)ids.cElems);
-        for (ULONG i = 0; i < ids.cElems; i++) PrintGuid("       Seite", ids.pElems[i]);
+        printf("     GetPages hr=0x%08lX, pages=%lu\n", (unsigned long)h, (unsigned long)ids.cElems);
+        for (ULONG i = 0; i < ids.cElems; i++) PrintGuid("       page", ids.pElems[i]);
         if (ids.pElems) CoTaskMemFree(ids.pElems);
         pages->Release();
     }
@@ -311,20 +311,20 @@ static void ProbeProcAmp(IUnknown* obj, const char* who)
     {
         long mn = 0, mx = 0, step = 0, def = 0, caps = 0, val = 0, fl = 0;
         HRESULT h = amp->GetRange(0, &mn, &mx, &step, &def, &caps);
-        printf("     GetRange(0) hr=0x%08lX %ld..%ld, Schritt %ld, Standard %ld, Fahnen 0x%lX\n",
+        printf("     GetRange(0) hr=0x%08lX %ld..%ld, step %ld, default %ld, flags 0x%lX\n",
             (unsigned long)h, mn, mx, step, def, (unsigned long)caps);
         h = amp->Get(0, &val, &fl);
-        printf("     Get(0)      hr=0x%08lX Wert %ld Fahnen 0x%lX\n", (unsigned long)h, val, (unsigned long)fl);
+        printf("     Get(0)      hr=0x%08lX value %ld flags 0x%lX\n", (unsigned long)h, val, (unsigned long)fl);
         const long orig = val;
         const long origFlags = fl;
         h = amp->Set(0, 200, 2);
         printf("     Set(0)=200  hr=0x%08lX\n", (unsigned long)h);
         h = amp->Get(0, &val, &fl);
-        printf("     Get(0)      hr=0x%08lX Wert %ld (erwartet 200)\n", (unsigned long)h, val);
+        printf("     Get(0)      hr=0x%08lX value %ld (expected 200)\n", (unsigned long)h, val);
         // Ausgangswert zurueckgeben, NICHT den Standard — die Diagnose darf die
         // Einstellungen des Nutzers nicht ueberschreiben.
         amp->Set(0, orig, origFlags ? origFlags : 2);
-        printf("     Set(0)=%ld  (Ausgangswert wiederhergestellt)\n", orig);
+        printf("     Set(0)=%ld  (original value restored)\n", orig);
         amp->Release();
     }
 
@@ -336,23 +336,23 @@ static void ProbeProcAmp(IUnknown* obj, const char* who)
     {
         DWORD sup = 0, got = 0;
         HRESULT h = ks->QuerySupported(kProcAmpSet, 1, &sup);
-        printf("     QuerySupported(Kontrast) hr=0x%08lX Zugriff=0x%lX\n", (unsigned long)h, (unsigned long)sup);
+        printf("     QuerySupported(contrast) hr=0x%08lX access=0x%lX\n", (unsigned long)h, (unsigned long)sup);
         LB_VIDEOPROCAMP_S v; ZeroMemory(&v, sizeof(v));
         h = ks->Get(kProcAmpSet, 1, NULL, 0, &v, sizeof(v), &got);
-        printf("     Get(Kontrast) hr=0x%08lX Wert %ld Fahnen 0x%lX (%lu Byte)\n",
+        printf("     Get(contrast) hr=0x%08lX value %ld flags 0x%lX (%lu bytes)\n",
             (unsigned long)h, v.Value, (unsigned long)v.Flags, (unsigned long)got);
         const long origKs = v.Value;
         LB_VIDEOPROCAMP_S s; ZeroMemory(&s, sizeof(s));
         s.Value = 90; s.Flags = 2;
         h = ks->Set(kProcAmpSet, 1, NULL, 0, &s, sizeof(s));
-        printf("     Set(Kontrast)=90 hr=0x%08lX\n", (unsigned long)h);
+        printf("     Set(contrast)=90 hr=0x%08lX\n", (unsigned long)h);
         ZeroMemory(&v, sizeof(v));
         h = ks->Get(kProcAmpSet, 1, NULL, 0, &v, sizeof(v), &got);
-        printf("     Get(Kontrast) hr=0x%08lX Wert %ld (erwartet 90)\n", (unsigned long)h, v.Value);
+        printf("     Get(contrast) hr=0x%08lX value %ld (expected 90)\n", (unsigned long)h, v.Value);
         s.Value = origKs; ks->Set(kProcAmpSet, 1, NULL, 0, &s, sizeof(s));
-        printf("     Set(Kontrast)=%ld (Ausgangswert wiederhergestellt)\n", origKs);
+        printf("     Set(contrast)=%ld (original value restored)\n", origKs);
         h = ks->QuerySupported(kProcAmpSet, 4, &sup);
-        printf("     QuerySupported(Schaerfe) hr=0x%08lX (erwartet: abgelehnt)\n", (unsigned long)h);
+        printf("     QuerySupported(sharpness) hr=0x%08lX (expected: rejected)\n", (unsigned long)h);
         ks->Release();
     }
 
@@ -366,18 +366,18 @@ static void ProbeProcAmp(IUnknown* obj, const char* who)
         LB_VIDEOPROCAMP_S out; ZeroMemory(&out, sizeof(out));
         ULONG br = 0;
         HRESULT h = kc->KsProperty(&prop, sizeof(prop), &out, sizeof(out), &br);
-        printf("     KsProperty(GET Saettigung) hr=0x%08lX Wert %ld (%lu Byte)\n",
+        printf("     KsProperty(GET saturation) hr=0x%08lX value %ld (%lu bytes)\n",
             (unsigned long)h, out.Value, (unsigned long)br);
         const long origSat = out.Value;
         prop.Flags = 2; out.Value = 140;
         h = kc->KsProperty(&prop, sizeof(prop), &out, sizeof(out), &br);
-        printf("     KsProperty(SET Saettigung=140) hr=0x%08lX\n", (unsigned long)h);
+        printf("     KsProperty(SET saturation=140) hr=0x%08lX\n", (unsigned long)h);
         prop.Flags = 1; ZeroMemory(&out, sizeof(out));
         h = kc->KsProperty(&prop, sizeof(prop), &out, sizeof(out), &br);
-        printf("     KsProperty(GET Saettigung) hr=0x%08lX Wert %ld (erwartet 140)\n", (unsigned long)h, out.Value);
+        printf("     KsProperty(GET saturation) hr=0x%08lX value %ld (expected 140)\n", (unsigned long)h, out.Value);
         prop.Flags = 2; out.Value = origSat;
         kc->KsProperty(&prop, sizeof(prop), &out, sizeof(out), &br);
-        printf("     KsProperty(SET Saettigung)=%ld (Ausgangswert wiederhergestellt)\n", origSat);
+        printf("     KsProperty(SET saturation)=%ld (original value restored)\n", origSat);
         kc->Release();
     }
     printf("\n");
@@ -561,7 +561,7 @@ int main()
     {
         printf("   CoCreateInstance OK\n");
         DumpPins(f, "  ");
-        ProbeProcAmp(f, "Filter (direkt erzeugt)");
+        ProbeProcAmp(f, "Filter (created directly)");
 
         // Im Betrieb haengt der Pin in einem Graphen und ist verbunden — die
         // Formatseite liest das Gegenueber (IPin::ConnectedTo). Ohne Verbindung
@@ -578,16 +578,16 @@ int main()
             if (pOut != NULL && pIn != NULL)
             {
                 graph->AddFilter(f, L"LunaBridge VirtualCam");
-                graph->AddFilter(nullRend, L"Null-Renderer");
+                graph->AddFilter(nullRend, L"Null Renderer");
                 hc = graph->ConnectDirect(pOut, pIn, NULL);
             }
-            printf("   Verbunden mit Null-Renderer hr=0x%08lX\n", (unsigned long)hc);
+            printf("   connected to null renderer hr=0x%08lX\n", (unsigned long)hc);
             if (pOut) pOut->Release();
             if (pIn) pIn->Release();
         }
-        ProbePropertyPage(f, "Filter (direkt erzeugt)", kPageVideoProcAmp, "VideoProcAmp {71F96464}");
-        ProbePropertyPage(f, "Filter (direkt erzeugt)", kPageCameraControl, "CameraControl {71F96465}");
-        ProbePropertyPage(f, "Filter (direkt erzeugt)", kPageVideoStreamConfig, "VideoStreamConfig {71F96467}");
+        ProbePropertyPage(f, "Filter (created directly)", kPageVideoProcAmp, "VideoProcAmp {71F96464}");
+        ProbePropertyPage(f, "Filter (created directly)", kPageCameraControl, "CameraControl {71F96465}");
+        ProbePropertyPage(f, "Filter (created directly)", kPageVideoStreamConfig, "VideoStreamConfig {71F96467}");
         // Der Formatdialog arbeitet auf dem Pin, nicht auf dem Filter.
         IUnknown* pin = FirstPin(f);
         if (pin != nullptr)
@@ -602,7 +602,7 @@ int main()
             }
             ProbePropertyPage(pin, "Pin", kPageVideoStreamConfig, "VideoStreamConfig {71F96467}");
             CLbSpy spy(pin);
-            ProbePropertyPage(&spy, "Pin (Protokoll)", kPageVideoStreamConfig, "VideoStreamConfig {71F96467}");
+            ProbePropertyPage(&spy, "Pin (log)", kPageVideoStreamConfig, "VideoStreamConfig {71F96467}");
             pin->Release();
         }
         f->Release();

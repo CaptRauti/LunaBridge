@@ -19,6 +19,10 @@
     <sys:String x:Key="Lb_Angle">Kopfwinkel:</sys:String>
     <sys:String x:Key="Lb_Adapter">WLAN-Karte:</sys:String>
     <sys:String x:Key="Lb_Camera">Kamera:</sys:String>
+    <sys:String x:Key="Lb_Ndi">NDI:</sys:String>
+    <sys:String x:Key="Val_NdiUnknown">unbekannt</sys:String>
+    <sys:String x:Key="Btn_NdiDownload">NDI-Runtime herunterladen</sys:String>
+    <sys:String x:Key="Tip_NdiDownload">Öffnet die offizielle NDI-Downloadseite (ndi.video). Die NDI Tools enthalten die Runtime und sind kostenlos.</sys:String>
 
     <!-- Hauptfenster: Bild -->
     <sys:String x:Key="Grp_Video">Bild</sys:String>

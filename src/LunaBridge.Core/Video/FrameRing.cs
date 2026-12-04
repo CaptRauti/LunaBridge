@@ -415,9 +415,9 @@ public sealed class FrameRing : IDisposable
             {
                 _stallLogged = true;
                 Console.Error.WriteLine(
-                    $"[FrameRing] '{Name}' steht seit {now - _lastChangeTicks} ms ohne Fortschritt " +
-                    $"(seq {_holdSeq}, Autor PID {_identityPid}) - kein besserer Ring gefunden " +
-                    $"(Kandidaten: {string.Join(", ", _candidates)})");
+                    $"[FrameRing] '{Name}' has made no progress for {now - _lastChangeTicks} ms " +
+                    $"(seq {_holdSeq}, author PID {_identityPid}) - no better ring found " +
+                    $"(candidates: {string.Join(", ", _candidates)})");
             }
             return;
         }
@@ -444,8 +444,8 @@ public sealed class FrameRing : IDisposable
         oldMmf.Dispose();
 
         Console.Error.WriteLine(
-            $"[FrameRing] Ring gewechselt: '{oldName}' -> '{Name}' (Autor PID {_identityPid}, " +
-            $"{Width}x{Height}, seq {_holdSeq}, stand {stallMs} ms)");
+            $"[FrameRing] ring switched: '{oldName}' -> '{Name}' (author PID {_identityPid}, " +
+            $"{Width}x{Height}, seq {_holdSeq}, stalled {stallMs} ms)");
     }
 
     public void Dispose()

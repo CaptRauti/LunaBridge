@@ -140,6 +140,7 @@ Das Passwort landet in den Einstellungen und wird **nicht** protokolliert.
 | **Kopfwinkel** | zuletzt gelesene Stellung (`roll 0,0° · pitch 0,0° · yaw 0,0°`); vor dem ersten „Winkel lesen“ steht dort `(nicht im Status — mit „Winkel lesen“ abfragen)` |
 | **WLAN-Karte** | der gebundene Adapter + `ifIndex` — das unterscheidet zwei Kameras; ohne Auswahl `(keine WLAN-Karte gewaehlt — Einstellungen oeffnen)` |
 | **Kamera** | gekoppelte Kamera (Name/Seriennummer) oder `(nicht gekoppelt)` |
+| **NDI** | Zustand der NDI-Ausgabe: `active (1 receiver)` / `active (waiting for receivers)` / `off` / `runtime not found` / `unbekannt`. Fehlt die Runtime, öffnet ein Knopf **NDI-Runtime herunterladen** neben der Zeile die offizielle Seite (ndi.video). Details: §17. |
 
 ### Bild
 
@@ -526,6 +527,53 @@ Für eine Support-Anfrage bitte **ein** Export-ZIP anhängen und darin nennen:
 | `THIRD-PARTY.md` / `.en.md` | Lizenzen der mitgelieferten Fremdkomponenten |
 | `payload\` | Programme, ffmpeg, virtuelle Kamera; `payload\client\help\` enthält die PDFs, die der Hilfe-Knopf öffnet |
 | `payload\checksums.sha256` | Prüfsummen aller Paketdateien (der Installer prüft dagegen) |
+
+## 17. NDI-Ausgabe (OBS, vMix, DistroAV)
+
+Jeder Dienst meldet sein Bild zusätzlich als **NDI-Quelle** im Netz an — ohne Zusatzsoftware und
+ohne einen zweiten Stream von der Kamera. Die Quelle heißt
+
+    RECHNERNAME (LunaBridge)        Kamera 1
+    RECHNERNAME (LunaBridge 2)      Kamera 2
+
+Der Name vor der Klammer ist der Windows-Rechnername; er kommt von der NDI-Runtime, nicht von
+LunaBridge. Genau diese Zeichenkette wählen Sie in OBS (DistroAV/NDI) oder vMix als Quelle aus.
+
+**Kosten:** keine, solange niemand zusieht. Ohne Empfänger kopiert der Dienst kein einziges Bild
+und sendet nichts; erst wenn ein Empfänger verbunden ist, wird der Ring gelesen. Abzulesen im
+Hauptfenster an der Zeile **NDI:**
+
+| Anzeige | Bedeutung |
+|---|---|
+| `active (1 receiver)` | ein Empfänger hängt dran, Bilder fließen |
+| `active (waiting for receivers)` | Quelle ist angemeldet, es sieht gerade niemand zu |
+| `off` | NDI-Ausgabe abgeschaltet (`--no-ndi`) |
+| `runtime not found` | NDI-Runtime fehlt auf dem PC (kostenlos von ndi.video) |
+| `unbekannt` | der Dienst ist älter als diese Funktion |
+
+**Voraussetzung:** die kostenlose NDI-Runtime (NDI 5 oder 6, „NDI Runtime“ von ndi.video) auf dem
+Rechner, auf dem der Dienst läuft. Fehlt sie, läuft LunaBridge unverändert weiter — nur die
+NDI-Zeile meldet dann `runtime not found`. Solange das so ist, zeigt das Hauptfenster neben der
+NDI-Zeile einen Knopf **NDI-Runtime herunterladen**; er öffnet die offizielle Downloadseite
+(ndi.video). Die NDI Tools enthalten die Runtime und sind kostenlos.
+
+**Abschalten oder umbenennen** — wie der Name der virtuellen Kamera eine Einstellung der
+Installation:
+
+```powershell
+.\install-lunabridge.ps1 -NoNdi                    # keine NDI-Quelle
+.\install-lunabridge.ps1 -NdiName "Luna Studio"    # anderer Quellname
+```
+
+Ohne Angabe ist NDI **an** und trägt den Namen der virtuellen Kamera (`--vcam-name`), also
+`LunaBridge` bzw. `LunaBridge 2`. Die Einstellung steckt in der Dienstregistrierung; nachträgliches
+Ändern braucht einen erneuten Lauf des Installationsskripts als Administrator.
+
+**Zwei Kameras, zwei Quellen:** Kamera 1 und Kamera 2 laufen als getrennte Dienste mit getrennten
+Ringen (`LunaBridgeFrames`, `LunaBridgeFrames2`) — deshalb erscheinen in OBS zwei unabhängige
+NDI-Geräte, die sich getrennt abgreifen lassen.
+
+---
 
 ---
 

@@ -26,7 +26,7 @@ namespace
 					value = degrees;
 				fclose(file);
 			}
-			VcamLog("Generate: Ring-Drehung %g Grad", value);
+			VcamLog("Generate: ring rotation %g degrees", value);
 		});
 		return value;
 	}
@@ -265,9 +265,9 @@ HRESULT FrameGenerator::Generate(IMFSample* sample, REFGUID format, IMFSample** 
 				_ringFrames++;
 				if (_ringFrames == 1)
 				{
-					VcamLog("Generate: Ring-Bild aktiv (%dx%d stride=%d) -> %S",
+					VcamLog("Generate: ring frame active (%dx%d stride=%d) -> %S",
 						ringWidth, ringHeight, ringStride, GUID_ToStringW(format).c_str());
-					WINTRACE(L"FrameGenerator: erster Ring-Frame %dx%d stride:%d -> %s",
+					WINTRACE(L"FrameGenerator: first ring frame %dx%d stride:%d -> %s",
 						ringWidth, ringHeight, ringStride, GUID_ToStringW(format).c_str());
 				}
 			}
@@ -277,9 +277,9 @@ HRESULT FrameGenerator::Generate(IMFSample* sample, REFGUID format, IMFSample** 
 				if (!loggedBitmapFail)
 				{
 					loggedBitmapFail = true;
-					VcamLog("Generate: Ring-Daten vorhanden, aber Bitmap/Copy scheitert "
+					VcamLog("Generate: ring data present, but bitmap/copy fails "
 						"(EnsureRingBitmap hr=0x%08X, CopyFromMemory hr=0x%08X, renderTarget=%s, %dx%d)",
-						(unsigned)hrBitmap, (unsigned)hrCopy, _renderTarget ? "ja" : "nein", ringWidth, ringHeight);
+						(unsigned)hrBitmap, (unsigned)hrCopy, _renderTarget ? "yes" : "no", ringWidth, ringHeight);
 				}
 			}
 		}
@@ -289,7 +289,7 @@ HRESULT FrameGenerator::Generate(IMFSample* sample, REFGUID format, IMFSample** 
 			if (!loggedNoRing)
 			{
 				loggedNoRing = true;
-				VcamLog("Generate: kein Ring-Frame (ReadFrame liefert false)");
+				VcamLog("Generate: no ring frame (ReadFrame returns false)");
 			}
 		}
 	}
@@ -307,7 +307,7 @@ HRESULT FrameGenerator::Generate(IMFSample* sample, REFGUID format, IMFSample** 
 			if (!loggedDrawRing)
 			{
 				loggedDrawRing = true;
-				VcamLog("Generate: zeichne Ring-Bild (%dx%d)", _width, _height);
+				VcamLog("Generate: drawing ring frame (%dx%d)", _width, _height);
 			}
 			// Die Luna-Quelle liefert das Bild um 180 Grad gedreht (Gimbal-Montage).
 			// Ueber C:\ProgramData\LunaBridge\rotation.txt (eine Zahl in Grad) auch
@@ -328,7 +328,7 @@ HRESULT FrameGenerator::Generate(IMFSample* sample, REFGUID format, IMFSample** 
 			if (!loggedDrawPattern)
 			{
 				loggedDrawPattern = true;
-				VcamLog("Generate: zeichne Testmuster");
+				VcamLog("Generate: drawing test pattern");
 			}
 
 		// draw some HSL blocks
@@ -415,13 +415,13 @@ HRESULT FrameGenerator::Generate(IMFSample* sample, REFGUID format, IMFSample** 
 			}
 			if (_endDrawFailures <= 3 || 0 == (_endDrawFailures % 300))
 			{
-				VcamLog("Generate: EndDraw fehlgeschlagen hr=0x%08X (#%llu, Ring-Frames %llu, Testmuster %llu)",
+				VcamLog("Generate: EndDraw failed hr=0x%08X (#%llu, ring frames %llu, test patterns %llu)",
 					(unsigned)hrEndDraw, _endDrawFailures, _ringFrames, _patternFrames);
 			}
 		}
 		else if (_endDrawFailures)
 		{
-			VcamLog("Generate: EndDraw wieder ok (%llu Fehlversuche uebersprungen)", _endDrawFailures);
+			VcamLog("Generate: EndDraw ok again (%llu failed attempts skipped)", _endDrawFailures);
 			_endDrawFailures = 0;
 		}
 	}

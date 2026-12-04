@@ -84,7 +84,7 @@ namespace
                     value = degrees;
                 fclose(file);
             }
-            CamLog("Bilddrehung: %g Grad", value);
+            CamLog("frame rotation: %g degrees", value);
         });
         return value;
     }
@@ -255,16 +255,16 @@ namespace
 
     const LbPropDesc kLbProps[] =
     {
-        { LB_VPAC_BRIGHTNESS,   "Helligkeit",    0, 255, 128, true  },
-        { LB_VPAC_CONTRAST,     "Kontrast",      0, 255, 128, true  },
-        { LB_VPAC_HUE,          "Farbton",       0, 255, 128, false },
-        { LB_VPAC_SATURATION,   "Saettigung",    0, 255, 128, true  },
-        { LB_VPAC_SHARPNESS,    "Schaerfe",      0, 255, 128, false },
-        { LB_VPAC_GAMMA,        "Gamma",         0, 255, 128, false },
-        { LB_VPAC_COLORENABLE,  "Farbe",         0, 255,   0, false },
-        { LB_VPAC_WHITEBALANCE, "Weissabgleich", 0, 255, 128, false },
-        { LB_VPAC_BACKLIGHT,    "Gegenlicht",    0, 255, 128, false },
-        { LB_VPAC_GAIN,         "Verstaerkung",  0, 255, 128, false },
+        { LB_VPAC_BRIGHTNESS,   "brightness",    0, 255, 128, true  },
+        { LB_VPAC_CONTRAST,     "contrast",      0, 255, 128, true  },
+        { LB_VPAC_HUE,          "hue",           0, 255, 128, false },
+        { LB_VPAC_SATURATION,   "saturation",    0, 255, 128, true  },
+        { LB_VPAC_SHARPNESS,    "sharpness",     0, 255, 128, false },
+        { LB_VPAC_GAMMA,        "gamma",         0, 255, 128, false },
+        { LB_VPAC_COLORENABLE,  "color",         0, 255,   0, false },
+        { LB_VPAC_WHITEBALANCE, "white balance", 0, 255, 128, false },
+        { LB_VPAC_BACKLIGHT,    "backlight",     0, 255, 128, false },
+        { LB_VPAC_GAIN,         "gain",          0, 255, 128, false },
     };
     const int kLbPropCount = _countof(kLbProps);
 
@@ -297,7 +297,7 @@ namespace
             FILE* f = fopen(Path(), "rb");
             if (f == nullptr)
             {
-                CamLog("ProcAmp: keine Datei, Regler auf Standard");
+                CamLog("ProcAmp: no file, controls at default");
                 return;
             }
             char line[128];
@@ -318,7 +318,7 @@ namespace
                 n++;
             }
             fclose(f);
-            CamLog("ProcAmp geladen (%d Wert(e)): Helligkeit %ld, Kontrast %ld, Saettigung %ld", n,
+            CamLog("ProcAmp loaded (%d value(s)): brightness %ld, contrast %ld, saturation %ld", n,
                 Value(LB_VPAC_BRIGHTNESS), Value(LB_VPAC_CONTRAST), Value(LB_VPAC_SATURATION));
         }
 
@@ -327,13 +327,13 @@ namespace
             FILE* f = fopen(Path(), "wb");
             if (f == nullptr)
             {
-                CamLog("ProcAmp: '%s' nicht schreibbar, Stand nur im Speicher", Path());
+                CamLog("ProcAmp: '%s' not writable, state kept in memory only", Path());
                 return;
             }
             for (int i = 0; i < kLbPropCount; i++)
                 if (kLbProps[i].implemented) fprintf(f, "%lu=%ld\n", kLbProps[i].id, (long)m_value[i]);
             fclose(f);
-            CamLog("ProcAmp gespeichert: %s", Path());
+            CamLog("ProcAmp saved: %s", Path());
         }
 
         static int SlotForId(ULONG id)
@@ -366,7 +366,7 @@ namespace
         const int slot = CLbProcAmp::SlotForId(id);
         if (slot < 0 || !kLbProps[slot].implemented)
         {
-            CamLog("%s Id %lu -> nicht unterstuetzt", who, id);
+            CamLog("%s Id %lu -> not supported", who, id);
             return E_PROP_ID_UNSUPPORTED;
         }
 
@@ -381,7 +381,7 @@ namespace
             // KSPROPERTY_DESCRIPTION (28 Byte) + Mitgliederliste (16) + ein
             // Eintrag als Schrittweite mit Grenzen (16) = 60 Byte.
             const ULONG descSize = 60;
-            CamLog("%s Id %lu (%s) BASICSUPPORT: Puffer %lu Byte", who, id, d.name, dataLen);
+            CamLog("%s Id %lu (%s) BASICSUPPORT: buffer %lu bytes", who, id, d.name, dataLen);
             if (data != nullptr && dataLen >= 28)
             {
                 BYTE* p = (BYTE*)data;
@@ -397,7 +397,7 @@ namespace
                     *(ULONG*)(p + 44) = 1;          // SteppingDelta
                     *(LONG*)(p + 52) = d.min;
                     *(LONG*)(p + 56) = d.max;
-                    CamLog("   -> Bereich %ld..%ld, Schritt 1", d.min, d.max);
+                    CamLog("   -> range %ld..%ld, step 1", d.min, d.max);
                 }
             }
             if (bytesReturned) *bytesReturned = descSize;
@@ -413,15 +413,15 @@ namespace
         }
         const bool haveFields = (fields != nullptr) && (payload >= 3 * sizeof(LONG));
 
-        CamLog("%s Id %lu (%s) %s: daten=%lu nutzteil=%lu", who, id, d.name,
-            wantSet ? "SET" : (wantGet ? "GET" : "SONSTIGES"), dataLen, payload);
+        CamLog("%s Id %lu (%s) %s: data=%lu payload=%lu", who, id, d.name,
+            wantSet ? "SET" : (wantGet ? "GET" : "OTHER"), dataLen, payload);
 
         if (wantSet)
         {
             if (!haveFields) return E_INVALIDARG;
             LONG v = LbClamp(((LONG*)fields)[0], d.min, d.max);
             amp.Store(slot, v);
-            CamLog("   -> gesetzt: %s = %ld", d.name, v);
+            CamLog("   -> set: %s = %ld", d.name, v);
             return S_OK;
         }
 
@@ -433,14 +433,14 @@ namespace
             out[1] = LB_VPAC_FLAGS_MANUAL;
             out[2] = LB_VPAC_FLAGS_MANUAL;
             if (bytesReturned) *bytesReturned = (ULONG)(3 * sizeof(LONG));
-            CamLog("   -> geliefert: %s = %ld (min %ld, max %ld, Standard %ld)",
+            CamLog("   -> delivered: %s = %ld (min %ld, max %ld, default %ld)",
                 d.name, out[0], d.min, d.max, d.def);
             return S_OK;
         }
 
         // Unbekannte Anforderung: protokollieren und nichts behaupten, statt
         // Werte zu liefern, die der Aufrufer falsch auslegt.
-        CamLog("   -> unbekannte Anforderung (Flaggen 0x%lX), keine Daten geliefert",
+        CamLog("   -> unknown request (flags 0x%lX), no data delivered",
             (unsigned long)kspFlags);
         return S_OK;
     }
@@ -498,7 +498,7 @@ namespace
                 return S_OK;
             }
             *ppv = nullptr;
-            CamLog("%s IAMVideoProcAmp: andere Schnittstelle angefragt -> abgelehnt", m_who);
+            CamLog("%s IAMVideoProcAmp: other interface requested -> rejected", m_who);
             return E_NOINTERFACE;
         }
         STDMETHODIMP_(ULONG) AddRef() override { return (ULONG)InterlockedIncrement(&m_ref); }
@@ -520,7 +520,7 @@ namespace
             if (pSteppingDelta) *pSteppingDelta = 1;
             if (pDefault) *pDefault = d.def;
             if (pCapsFlags) *pCapsFlags = LB_VPAC_FLAGS_MANUAL;
-            CamLog("%s IAMVideoProcAmp GetRange(%s) -> %ld..%ld, Schritt 1, Standard %ld",
+            CamLog("%s IAMVideoProcAmp GetRange(%s) -> %ld..%ld, step 1, default %ld",
                 m_who, d.name, d.min, d.max, d.def);
             return S_OK;
         }
@@ -532,7 +532,7 @@ namespace
             const LbPropDesc& d = kLbProps[slot];
             const LONG v = LbClamp(lValue, d.min, d.max);
             m_state->Store(slot, v);
-            CamLog("%s IAMVideoProcAmp Set(%s) = %ld (Flaggen %ld)", m_who, d.name, v, Flags);
+            CamLog("%s IAMVideoProcAmp Set(%s) = %ld (flags %ld)", m_who, d.name, v, Flags);
             return S_OK;
         }
 
@@ -565,8 +565,8 @@ namespace
             const LB_KSPROPERTY* p = (const LB_KSPROPERTY*)pInstanceData;
             id = p->Id;
             if (p->Flags) flags = p->Flags;
-            CamLog("   Instanzdaten: Satz %s, Id %lu, Flaggen %lu",
-                IsEqualGUID(p->Set, PROPSETID_LB_VIDEOPROCAMP) ? "ProcAmp" : "fremd", p->Id, p->Flags);
+            CamLog("   instance data: set %s, Id %lu, flags %lu",
+                IsEqualGUID(p->Set, PROPSETID_LB_VIDEOPROCAMP) ? "ProcAmp" : "foreign", p->Id, p->Flags);
         }
     }
 
@@ -602,11 +602,11 @@ namespace
         const int slot = CLbProcAmp::SlotForId(dwPropID);
         if (slot < 0 || !kLbProps[slot].implemented)
         {
-            CamLog("%s QuerySupported Id %lu -> nicht unterstuetzt", who, dwPropID);
+            CamLog("%s QuerySupported Id %lu -> not supported", who, dwPropID);
             return E_PROP_ID_UNSUPPORTED;
         }
         if (pTypeSupport) *pTypeSupport = LB_KSPROPERTY_SUPPORT_GET | LB_KSPROPERTY_SUPPORT_SET;
-        CamLog("%s QuerySupported(%s) -> lesen und schreiben", who, kLbProps[slot].name);
+        CamLog("%s QuerySupported(%s) -> read and write", who, kLbProps[slot].name);
         return S_OK;
     }
 
@@ -617,7 +617,7 @@ namespace
         const LB_KSPROPERTY* p = (const LB_KSPROPERTY*)property;
         if (!IsEqualGUID(p->Set, PROPSETID_LB_VIDEOPROCAMP))
         {
-            CamLog("%s KsProperty: fremder Satz -> abgelehnt", who);
+            CamLog("%s KsProperty: foreign set -> rejected", who);
             return E_PROP_SET_UNSUPPORTED;
         }
         return LbProcAmpKs(amp, who, p->Id, p->Flags, propertyData, dataLength, bytesReturned);
@@ -628,7 +628,7 @@ namespace
     HRESULT LbFillProcAmpPages(CAUUID* pPages)
     {
         if (pPages == nullptr) return E_POINTER;
-        CamLog("GetPages: \"Video-Proc-Verstaerker\" + \"Datenstromformat\" angeboten");
+        CamLog("GetPages: \"video proc amp\" + \"stream format\" offered");
         pPages->cElems = 2;
         pPages->pElems = (GUID*)CoTaskMemAlloc(2 * sizeof(GUID));
         if (pPages->pElems == nullptr) { pPages->cElems = 0; return E_OUTOFMEMORY; }
@@ -742,8 +742,8 @@ CLunaBridgeStream::CLunaBridgeStream(HRESULT* phr, CSource* pParent, LPCWSTR pPi
     // ein verwaister Ring (Dienst gerade gestoppt/installiert), wird nicht mehr
     // dieser, sondern der geschriebene genommen.
     m_ring.Open(1500);
-    CamLog("Stream angelegt: %dx%d@%d, Ring offen=%s, Drehung=%s",
-        kWidth, kHeight, kFps, m_ring.Header() ? "ja" : "nein", m_rotate180 ? "180" : "0");
+    CamLog("Stream created: %dx%d@%d, ring open=%s, rotation=%s",
+        kWidth, kHeight, kFps, m_ring.Header() ? "yes" : "no", m_rotate180 ? "180" : "0");
     if (phr) *phr = S_OK;
 }
 
@@ -782,19 +782,19 @@ HRESULT CLunaBridgeStream::FillBuffer(IMediaSample* pSample)
     {
         m_geometryMismatch = mismatch;
         if (mismatch)
-            CamLog("WARNUNG: Ring liefert %dx%d (Stride %d), dieser Filter kuendigt %dx%d (Stride %d) an - "
-                   "deshalb kommt schwarz statt eines versetzten Bildes. Behebung: Dienst mit "
-                   "--width %d --height %d starten (oder neu starten, falls der Ring von einer "
-                   "alten Instanz stammt).",
+            CamLog("warning: ring provides %dx%d (Stride %d), this filter advertises %dx%d (Stride %d) - "
+                   "so black is delivered instead of a shifted frame. Fix: start the service with "
+                   "--width %d --height %d (or restart it if the ring comes from an old "
+                   "instance).",
                 rw, rh, rs, kWidth, kHeight, kWidth, kWidth, kHeight);
         else
-            CamLog("Ring wieder %dx%d (Stride %d) - Bild kommt zurueck", rw, rh, rs);
+            CamLog("ring again %dx%d (Stride %d) - frame is back", rw, rh, rs);
     }
 
     if (haveFrame && !m_loggedFirstFrame)
     {
         m_loggedFirstFrame = true;
-        CamLog("Erstes Ring-Bild: %dx%d, Stride %d, Format %s, Zeitstempel %lld ms",
+        CamLog("first ring frame: %dx%d, Stride %d, format %s, timestamp %lld ms",
             rw, rh, rs, m_bRgb32 ? "RGB32" : "NV12", ts);
     }
 
@@ -913,7 +913,7 @@ HRESULT CLunaBridgeStream::CheckMediaType(const CMediaType* pmt)
 
     m_rgb32BottomUp = (pvih->bmiHeader.biHeight > 0);
     if (m_bRgb32 != isRgb32)
-        CamLog("Pin-Format: %s, Zeilenlage %s", isRgb32 ? "RGB32" : "NV12",
+        CamLog("pin format: %s, row order %s", isRgb32 ? "RGB32" : "NV12",
             m_rgb32BottomUp ? "bottom-up" : "top-down");
     m_bRgb32 = isRgb32;
     return S_OK;
@@ -948,7 +948,7 @@ STDMETHODIMP CLunaBridgeStream::NonDelegatingQueryInterface(REFIID riid, void** 
         return GetInterface(static_cast<IAMStreamConfig*>(this), ppv);
     if (riid == IID_IAMVideoCompression)
     {
-        CamLog("Pin: IAMVideoCompression angefragt (Formatdialog)");
+        CamLog("Pin: IAMVideoCompression requested (format dialog)");
         return GetInterface(static_cast<IAMVideoCompression*>(this), ppv);
     }
     if (riid == IID_IKsPropertySet)
@@ -959,7 +959,7 @@ STDMETHODIMP CLunaBridgeStream::NonDelegatingQueryInterface(REFIID riid, void** 
         return GetInterface(static_cast<ISpecifyPropertyPages*>(this), ppv);
     if (riid == IID_IAMVideoProcAmp)
     {
-        CamLog("Pin: IAMVideoProcAmp angefragt");
+        CamLog("Pin: IAMVideoProcAmp requested");
         return m_procAmpInterface ? m_procAmpInterface->QueryInterface(riid, ppv) : E_NOINTERFACE;
     }
     return CSourceStream::NonDelegatingQueryInterface(riid, ppv);
@@ -1114,19 +1114,19 @@ STDMETHODIMP CLunaBridgeStream::KsProperty(void* property, ULONG propertyLength,
 
 STDMETHODIMP CLunaBridgeStream::KsMethod(void*, ULONG, void*, ULONG, ULONG*)
 {
-    CamLog("Pin/ProcAmp: KsMethod angefragt -> nicht unterstuetzt");
+    CamLog("Pin/ProcAmp: KsMethod requested -> not supported");
     return E_NOTIMPL;
 }
 
 STDMETHODIMP CLunaBridgeStream::KsEvent(void*, ULONG, void*, ULONG, ULONG*)
 {
-    CamLog("Pin/ProcAmp: KsEvent angefragt -> nicht unterstuetzt");
+    CamLog("Pin/ProcAmp: KsEvent requested -> not supported");
     return E_NOTIMPL;
 }
 
 STDMETHODIMP CLunaBridgeStream::GetPages(CAUUID* pPages)
 {
-    CamLog("Pin: GetPages gefragt (Eigenschaftendialog)");
+    CamLog("Pin: GetPages requested (property dialog)");
     return LbFillProcAmpPages(pPages);
 }
 
@@ -1140,7 +1140,7 @@ CLbVideoProcAmp* CLunaBridgeStream::ProcAmpInterface()
 //---------------------------------------------------------------------------
 STDMETHODIMP CLunaBridgeStream::put_KeyFrameRate(long)
 {
-    CamLog("Pin/IAMVideoCompression: Schluesselbildrate -> abgelehnt (unkomprimiert)");
+    CamLog("Pin/IAMVideoCompression: key frame rate -> rejected (uncompressed)");
     return E_NOTIMPL;
 }
 
@@ -1211,7 +1211,7 @@ STDMETHODIMP CLunaBridgeStream::GetInfo(LPWSTR pszVersion, int* pcbVersion, LPWS
         *pcb = (i + 1) * (int)sizeof(WCHAR);
     };
     copyText(pszVersion, pcbVersion, L"1.0");
-    copyText(pszDescription, pcbDescription, L"LunaBridge NV12, unkomprimiert");
+    copyText(pszDescription, pcbDescription, L"LunaBridge NV12, uncompressed");
 
     if (pDefaultKeyFrameRate) *pDefaultKeyFrameRate = 0;
     if (pDefaultPFramesPerKey) *pDefaultPFramesPerKey = 0;
@@ -1255,7 +1255,7 @@ public:
             return S_OK;
         }
         *ppv = nullptr;
-        CamLog("%s: andere Schnittstelle angefragt -> abgelehnt", m_who);
+        CamLog("%s: other interface requested -> rejected", m_who);
         return E_NOINTERFACE;
     }
     STDMETHODIMP_(ULONG) AddRef() override { return (ULONG)InterlockedIncrement(&m_ref); }
@@ -1293,7 +1293,7 @@ private:
         IAMStreamConfig* p = Pin();
         if (p == nullptr)
         {
-            CamLog("%s: kein Pin vorhanden -> E_FAIL", m_who);
+            CamLog("%s: no pin available -> E_FAIL", m_who);
             return E_FAIL;
         }
         const HRESULT hr = (p->*method)(args...);
@@ -1383,12 +1383,12 @@ STDMETHODIMP CLunaBridgeFilter::NonDelegatingQueryInterface(REFIID riid, void** 
         return GetInterface(static_cast<ISpecifyPropertyPages*>(this), ppv);
     if (riid == IID_IAMVideoProcAmp)
     {
-        CamLog("Filter: IAMVideoProcAmp angefragt");
+        CamLog("Filter: IAMVideoProcAmp requested");
         return m_procAmpInterface ? m_procAmpInterface->QueryInterface(riid, ppv) : E_NOINTERFACE;
     }
     if (riid == IID_IAMStreamConfig)
     {
-        CamLog("Filter: IAMStreamConfig angefragt (Formatdialog)");
+        CamLog("Filter: IAMStreamConfig requested (format dialog)");
         CLbFilterStreamConfig* cfg = StreamConfigInterface();
         return cfg ? cfg->QueryInterface(riid, ppv) : E_NOINTERFACE;
     }
@@ -1399,8 +1399,8 @@ STDMETHODIMP CLunaBridgeFilter::NonDelegatingQueryInterface(REFIID riid, void** 
         // dann reichen wir an unseren Ausgangs-Pin weiter (der Dialog arbeitet
         // dort mit ConnectedTo/QueryAccept weiter).
         CamLog(riid == IID_IPin
-            ? "Filter: IPin angefragt (Formatdialog)"
-            : "Filter: IAMVideoCompression angefragt (Formatdialog)");
+            ? "Filter: IPin requested (format dialog)"
+            : "Filter: IAMVideoCompression requested (format dialog)");
         CBasePin* p = GetPin(0);
         return p ? p->QueryInterface(riid, ppv) : E_NOINTERFACE;
     }
@@ -1438,19 +1438,19 @@ STDMETHODIMP CLunaBridgeFilter::KsProperty(void* property, ULONG propertyLength,
 
 STDMETHODIMP CLunaBridgeFilter::KsMethod(void*, ULONG, void*, ULONG, ULONG*)
 {
-    CamLog("Filter/ProcAmp: KsMethod angefragt -> nicht unterstuetzt");
+    CamLog("Filter/ProcAmp: KsMethod requested -> not supported");
     return E_NOTIMPL;
 }
 
 STDMETHODIMP CLunaBridgeFilter::KsEvent(void*, ULONG, void*, ULONG, ULONG*)
 {
-    CamLog("Filter/ProcAmp: KsEvent angefragt -> nicht unterstuetzt");
+    CamLog("Filter/ProcAmp: KsEvent requested -> not supported");
     return E_NOTIMPL;
 }
 
 STDMETHODIMP CLunaBridgeFilter::GetPages(CAUUID* pPages)
 {
-    CamLog("Filter: GetPages gefragt (Eigenschaftendialog)");
+    CamLog("Filter: GetPages requested (property dialog)");
     return LbFillProcAmpPages(pPages);
 }
 
