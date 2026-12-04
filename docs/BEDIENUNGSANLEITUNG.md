@@ -78,7 +78,7 @@ Programm läuft vollständig aus `C:\ProgramData\LunaBridge`, auch die Verknüpf
 > Das ist erwartet.
 
 Der Installer ist mehrsprachig (deutsch/englisch, je nach Windows-Anzeigesprache) und
-wiederholbar: **über das ZIP erneut installieren ist der Update-Weg** (siehe §11).
+wiederholbar: **über das ZIP erneut installieren ist der Update-Weg** (siehe §12).
 
 ---
 
@@ -150,6 +150,22 @@ Das Passwort landet in den Einstellungen und wird **nicht** protokolliert.
   **offener Prüfpunkt** dieser Projektphase (die Android-App der Kamera kann beides zugleich;
   für LunaBridge ist es noch nicht gemessen). Details: §9.
 
+### Aufnahme & Tracking
+
+| Element | Wirkung |
+|---|---|
+| **Aufnahme starten** / **Aufnahme stoppen** | Aufnahme **in der Kamera** mit deren Aufnahmewerten — das Live-Bild läuft weiter. Die Zeile **Aufnahme:** zeigt `bereit`, `Aufnahme läuft: <Name>, <n> s` (Lampe rot) und nach dem Stopp `Aufnahme gespeichert: <Pfad>` — dieser Pfad liegt **auf der Kamera**, nicht auf dem PC. |
+| **Deep Tracking starten** / **Deep Tracking stoppen** | wie ein Tastendruck am Joystick der Kamera: sie sucht das Motiv selbst und hält es. Die Zeile **Deep Tracking:** zeigt `aus` oder `aktiv <Werte>`. |
+
+### Live-Vorschau in der App
+
+* **Vorschau zeigen** blendet das Kamerabild **im Fenster** ein (dieselbe Bildfolge wie in OBS, aber
+  ohne Übertragung nach außen). Die Vorschau liest denselben Bildspeicher wie die virtuelle Kamera,
+  deshalb laufen Stream, Vorschau und Aufnahme gleichzeitig; das Tracking-Rechteck wird rot
+  darübergezeichnet. Ohne Bild steht dort `noch kein Bildspeicher vom Dienst`.
+
+Aufnahme, Deep Tracking und Vorschau im Detail: §10.
+
 ### Erweitert (Dienst, Diagnose)
 
 | Knopf/Feld | Wirkung |
@@ -192,7 +208,7 @@ Fenster, **Automatisch scrollen** hält die neueste Zeile sichtbar.
 | Element | Wirkung |
 |---|---|
 | **Version** | installierte Fassung (aus der Datei `VERSION` neben der EXE). |
-| **Beim Start nach Updates suchen** / **Jetzt prüfen** | sucht die neueste Fassung auf GitHub und installiert sie auf Wunsch (§11). |
+| **Beim Start nach Updates suchen** / **Jetzt prüfen** | sucht die neueste Fassung auf GitHub und installiert sie auf Wunsch (§12). |
 | **Hilfe** | öffnet die Kurzanleitung in der App: sechs Schritte zum Bild, WLAN-Hilfe, Fehlersuche — dazu Knöpfe für diese Anleitung als PDF und für den Ordner, in dem sie liegt. Funktioniert ohne Internet, also auch im Kamera-WLAN. |
 | **Logs exportieren (ZIP)…** | sammelt GUI-Protokoll, Einstellungen, Kamera-Status, Adapter-/Netzangaben und die Dienst-Logs in **eine ZIP-Datei** — das ist der Anhang für eine Support-Anfrage. |
 | **Deinstallieren…** | entfernt Dienst und virtuelle Kamera; die Einstellungen in `C:\ProgramData\LunaBridge` bleiben erhalten. |
@@ -328,7 +344,7 @@ Die wichtigsten Schalter:
 | `--vcam-name`, `--vcam-clsid`, `--vcam-lifetime session|system`, `--vcam-access user|all` | virtuelle Kamera |
 | `--no-vcam` | nur Stream/Dekodierung, ohne virtuelle Kamera (Diagnose) |
 | `--log <Datei>` | Logdatei |
-| `--no-rewake` | Kopf-Aufwachautomatik aus (§10) |
+| `--no-rewake` | Kopf-Aufwachautomatik aus (§11) |
 | `--no-stall` / `--no-stall-wake` | Stillstands-Watchdog aus / nur ohne Wake-Leiter (§9) |
 | `--stall-rebuild <n>` | nach n erfolglosen Versuchen die TCP-Sitzung neu aufbauen (Standard 6 ≈ 30 s, `0` = aus) |
 | `--seconds <n>` | nach n Sekunden beenden (0 = laufen bleiben) — für Tests |
@@ -353,7 +369,7 @@ Ohne `--service` läuft dieselbe EXE als Konsolenprozess und ist für die GUI we
   Versuch, also nach rund 30 s) wird die **TCP-Sitzung verworfen und neu aufgebaut**. Nur eine neue
   Sitzung baut den Live-Pfad der Kamera wieder auf (gemessen am 01.12.2026: ein Stillstand von
   sechs Minuten endete, sobald eine frische Sitzung stand). Jede Stufe steht als `[stall]`-Zeile
-  im Log (§13), abschaltbar mit `--no-stall` / `--no-stall-wake` / `--stall-rebuild 0`.
+  im Log (§14), abschaltbar mit `--no-stall` / `--no-stall-wake` / `--stall-rebuild 0`.
 * Die Kamera parkt zusätzlich über ihren eigenen **Auto Power Off**-Timer, wenn keine Sitzung
   läuft — auf dem Gerät auf *Never* stellen, wenn der Kopf draußen bleiben soll.
 * **Offener Prüfpunkt:** ob Kamera-Display und Live-Bild **gleichzeitig** möglich sind. Belegt
@@ -364,7 +380,65 @@ Ohne `--service` läuft dieselbe EXE als Konsolenprozess und ist für die GUI we
 
 ---
 
-## 10. Alltag mit dem Kopf
+## 10. Aufnahme, Deep Tracking und Live-Vorschau
+
+Diese drei Funktionen bedienen die **Kamera**, nicht den PC. Sie laufen über den Dienst (§5,
+„Steuerkanal“) — die App der Kamera wird dafür **nicht** gebraucht. Bei zwei Kameras gilt immer die
+oben gewählte: erst die Kamera wählen, **Verbinden**, dann die Knöpfe benutzen.
+
+### Aufnahme
+
+| Element | Wirkung |
+|---|---|
+| **Aufnahme starten** | startet die Aufnahme **in der Kamera**; das Live-Bild läuft dabei weiter |
+| **Aufnahme stoppen** | beendet sie und meldet den Dateinamen; die Datei bleibt auf der Kamera |
+| **Aufnahme:** | Zustandszeile mit Lampe: `bereit` (Lampe grau), `Aufnahme läuft: <Name>, <n> s` (Lampe **rot**), nach dem Stopp `Aufnahme gespeichert: <Pfad>` (Lampe grau) |
+
+* **Die Aufnahme läuft in der Kamera, mit den dort eingestellten Werten** (Auflösung, Bildrate,
+  Format). LunaBridge sendet nur „aufnehmen“/„stoppen“ — in der App gibt es dafür **keine**
+  Einstellungen. Wer 4K oder eine andere Bildrate will, stellt das auf der Kamera ein.
+* **Live-Bild und Aufnahme schließen sich nicht aus** (gemessen am 04.12.2026: unverändert ~30 fps
+  bei laufender Aufnahme, Sitzung bleibt bestehen). Das Bild an OBS läuft also weiter.
+* **Die Datei liegt auf der Speicherkarte der Kamera, nicht auf dem PC.** Der angezeigte Pfad ist
+  `/DCIM/Camera01/VID_<Datum>_<Zeit>_<Nr>.mp4` — im Windows-Dateisystem gibt es ihn absichtlich
+  nicht. Herunterladen: Kamera per USB anschließen oder die App der Kamera benutzen.
+* **Der Dateiname kommt als eigene Meldung**, rund drei Sekunden **nach** dem Stopp-Befehl — nicht
+  als dessen Antwort. Bleibt die Zeile kurz leer, ist das kein Fehler.
+* Läuft keine Aufnahme, meldet der Stopp `Aufnahme läuft nicht (…)`; der Befehl ist dann
+  wirkungslos.
+
+### Deep Tracking
+
+| Element | Wirkung |
+|---|---|
+| **Deep Tracking starten** | wie **ein Tastendruck am Joystick** der Kamera: sie sucht das Motiv selbst und hält es |
+| **Deep Tracking stoppen** | beendet das Nachführen |
+| **Deep Tracking:** | `aus` oder `aktiv <Werte>` mit den von der Kamera gemeldeten Werten (`x=0,43 y=0,32 w=0,11 h=0,25`, alle 0…1, relativ zum Bild) |
+
+* **Erkennung, nicht Handauswahl.** Die Kamera sucht das Motiv per Objekt-/Gesichtserkennung. Ein
+  von Hand aufgezogenes Rechteck (Auswahl eines Ziels) ist etwas anderes und wird hier nicht benutzt.
+* **Nach dem Stoppen erkennt die Kamera weiter** und meldet ein Rechteck — sie **folgt dem Motiv
+  aber nicht mehr**. Die Zustandszeile steht dann wieder auf `aus`. Wer nur „es kommt ein Rechteck“
+  auswertet, hält ein beendetes Tracking für ein laufendes.
+* Direkt nach dem Verbinden kann der Start **zu früh** kommen; die Kamera lehnt ihn mit Begründung
+  ab (`Tracking greift nicht (…)`). Einfach erneut drücken.
+* Das verfolgte Rechteck erscheint als **roter Rahmen** in der Live-Vorschau (unten) — nur solange
+  das Tracking läuft.
+
+### Live-Vorschau in der App
+
+* **Vorschau zeigen** blendet das Kamerabild **im Fenster** ein (rund 230 px hoch) — zum Prüfen von
+  Bildausschnitt, Schärfe und Tracking, ohne nach OBS zu wechseln.
+* Die Vorschau liest **denselben Bildspeicher, den die virtuelle Kamera füllt**; sie fragt bei der
+  Kamera **kein zweites Bild** an (die Kamera würde eine zweite Anforderung verwerfen). Deshalb
+  laufen Stream, Vorschau und Aufnahme gleichzeitig.
+* Steht dort `noch kein Bildspeicher vom Dienst`, ist noch kein Bild gebaut — Vorschau und Stream
+  kommen zusammen. Das Bild wird nur angezeigt, **nicht** gespeichert und nicht nach außen gegeben;
+  was OBS/Teams bekommen, ist dieselbe Bildfolge.
+
+---
+
+## 11. Alltag mit dem Kopf
 
 * Schlafender Kopf: erst **Kopf wecken**, dann **Winkel lesen** — der **zurückgelesene Wert** ist
   der Beweis, nicht die Antwort auf den Befehl.
@@ -375,7 +449,7 @@ Ohne `--service` läuft dieselbe EXE als Konsolenprozess und ist für die GUI we
 
 ---
 
-## 11. Update
+## 12. Update
 
 * **Automatisch:** „Beim Start nach Updates suchen“ (Standard) prüft die Release-Seite auf GitHub.
   Ist eine neuere Fassung da, wird sie heruntergeladen, die **SHA256-Prüfsumme** verglichen, das
@@ -392,7 +466,7 @@ Ohne `--service` läuft dieselbe EXE als Konsolenprozess und ist für die GUI we
 
 ---
 
-## 12. Deinstallation
+## 13. Deinstallation
 
 * Über **Deinstallieren…** im Client (entfernt Dienst und virtuelle Kamera) **oder**
 * **`Uninstall.cmd`** aus dem entpackten ZIP **als Administrator** **oder**
@@ -403,7 +477,7 @@ und bleiben absichtlich erhalten — für eine restlose Entfernung diesen Ordner
 
 ---
 
-## 13. Logs, Diagnose, Support
+## 14. Logs, Diagnose, Support
 
 **`Diagnose.cmd`** (im ZIP) sammelt einen Statusbericht des PCs (Windows-Build, Dienste,
 Adapter, virtuelle Kamera) und legt ihn neben das Skript. **Logs exportieren (ZIP)…** im Client
@@ -417,7 +491,7 @@ Für eine Support-Anfrage bitte **ein** Export-ZIP anhängen und darin nennen:
 
 ---
 
-## 14. Fehlersuche
+## 15. Fehlersuche
 
 | Symptom | Wahrscheinliche Ursache | Abhilfe |
 |---|---|---|
@@ -430,14 +504,14 @@ Für eine Support-Anfrage bitte **ein** Export-ZIP anhängen und darin nennen:
 | Internet weg, solange Kamera läuft | Kamera auf dem einzigen WLAN-Adapter | **zweiten Adapter** verwenden (§2). |
 | Zweite Kamera liefert kein Bild | gleicher Adapter, gleicher Ring | eigener Adapter + eigener Dienst (§6). |
 | Virtuelle Kamera fehlt nach Update | Filter nicht registriert | `Install.cmd` erneut (Administrator). |
-| Bild versetzt, mehrfach doppelt, grau (OBS/Teams/Zoom) | Kamera-Stream und Ring hatten verschiedene Größe — der Filter ist fest auf 1280×720 gebaut | **Update einspielen** (§11): ab 1.1.7 skaliert der Dienst den Stream auf die Ringgröße (bis 1.1.8 gestreckt — siehe nächste Zeile). Passt der Ring trotzdem nicht, zeigt der Filter **schwarz** statt eines versetzten Bildes und `service.log` nennt beide Größen („WARNUNG: Ring liefert …“) — Log exportieren (§13). |
-| Bild steht, Steuerkanal antwortet, `frames=` in `service.log` steigt nicht | Kamera liefert auf dieser Sitzung kein Video — Live-Pfad in der Kamera hängt (kein WLAN-, Ring- oder Filterproblem) | Ab **1.1.8** wartet der Dienst rund 30 s und baut die TCP-Sitzung selbst neu auf (§9); vorher **Bild neu starten** oder Dienst neu starten. Prüfspur: `[stall]`-Zeilen im Log (§13). |
-| Bild in die Breite gezogen oder in die Höhe gestaucht (Seitenverhältnis verzogen, OBS/Teams/Zoom) | Die Kamera streamt nicht 16:9 (z. B. 4:3 oder hochkant), Ring und Filter sind aber fest auf 1280×720 gebaut. Bis **1.1.8** hat ffmpeg den Stream hart auf 1280×720 **gestreckt** | **Update auf 1.1.10** (§11): der Dienst skaliert seitenverhältnis-treu und füllt den Rest mit **schwarzen Balken** auf — das Bild ist dann korrekt, links/rechts (oder oben/unten) bleibt schwarz. Prüfspur: `[stat ] Hinweis: Kamera streamt WxH …` in `service.log` (§13). |
-| Alles unklar | — | **Logs exportieren (ZIP)…** und §13. |
+| Bild versetzt, mehrfach doppelt, grau (OBS/Teams/Zoom) | Kamera-Stream und Ring hatten verschiedene Größe — der Filter ist fest auf 1280×720 gebaut | **Update einspielen** (§12): ab 1.1.7 skaliert der Dienst den Stream auf die Ringgröße (bis 1.1.8 gestreckt — siehe nächste Zeile). Passt der Ring trotzdem nicht, zeigt der Filter **schwarz** statt eines versetzten Bildes und `service.log` nennt beide Größen („WARNUNG: Ring liefert …“) — Log exportieren (§14). |
+| Bild steht, Steuerkanal antwortet, `frames=` in `service.log` steigt nicht | Kamera liefert auf dieser Sitzung kein Video — Live-Pfad in der Kamera hängt (kein WLAN-, Ring- oder Filterproblem) | Ab **1.1.8** wartet der Dienst rund 30 s und baut die TCP-Sitzung selbst neu auf (§9); vorher **Bild neu starten** oder Dienst neu starten. Prüfspur: `[stall]`-Zeilen im Log (§14). |
+| Bild in die Breite gezogen oder in die Höhe gestaucht (Seitenverhältnis verzogen, OBS/Teams/Zoom) | Die Kamera streamt nicht 16:9 (z. B. 4:3 oder hochkant), Ring und Filter sind aber fest auf 1280×720 gebaut. Bis **1.1.8** hat ffmpeg den Stream hart auf 1280×720 **gestreckt** | **Update auf 1.1.10** (§12): der Dienst skaliert seitenverhältnis-treu und füllt den Rest mit **schwarzen Balken** auf — das Bild ist dann korrekt, links/rechts (oder oben/unten) bleibt schwarz. Prüfspur: `[stat ] Hinweis: Kamera streamt WxH …` in `service.log` (§14). |
+| Alles unklar | — | **Logs exportieren (ZIP)…** und §14. |
 
 ---
 
-## 15. Dateien im Paket
+## 16. Dateien im Paket
 
 | Datei | Zweck |
 |---|---|

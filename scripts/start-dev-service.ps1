@@ -1,15 +1,15 @@
 # Dev-Dienst (Kamera 1) aus bin\Debug starten, ohne die SCM-Dienste anzufassen.
 # Ausgabe in eine Logdatei, damit die Startzeilen pruefbar sind.
 #
-# Kamera 1 ist "Luna Ultra 9SVKRS.OSC" an Adapter E076D542-5CB9-4781-B498-A8702205FD78 - so startet auch
-# der installierte Dienst LunaBridge. Seit dem zweiten Dienst (LunaBridge2, Kamera 2
-# "Luna Ultra XXXXXX.OSC") sind ZWEI Kamera-WLANs gespeichert; ohne --wlan-ssid raet der Dienst nicht,
+# Kamera 1 ist "Luna Ultra XXXXXX.OSC" an Adapter E076D542-5CB9-4781-B498-A8702205FD78 (WLAN 3) - so
+# startet auch der installierte Dienst LunaBridge. Seit dem zweiten Dienst (LunaBridge2, Kamera 2
+# "Luna Ultra 9SVKRS.OSC", WLAN 4) sind ZWEI Kamera-WLANs gespeichert; ohne --wlan-ssid raet der Dienst nicht,
 # laesst den Adapter stehen und der Link kommt nie hoch ("mehrere Kamera-WLANs gespeichert ... nicht
 # eindeutig", connected=False - gemessen 03.12.2026). Darum SSID und Adapter-GUID hier fest.
 #
 # Der Aufruf kehrt zurueck, sobald der Dienst laeuft - er wartet NICHT auf dessen Ende.
 param(
-    [string]$WlanSsid = 'Luna Ultra 9SVKRS.OSC',
+    [string]$WlanSsid = 'Luna Ultra XXXXXX.OSC',
     [string]$IfGuid   = 'E076D542-5CB9-4781-B498-A8702205FD78'
 )
 

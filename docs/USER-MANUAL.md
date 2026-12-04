@@ -77,7 +77,7 @@ appears as well. There is no second location: the program runs entirely out of
 > "unknown publisher" on first start → **More info → Run anyway**. This is expected.
 
 The installer is bilingual (German/English, following the Windows display language) and repeatable:
-**installing from the ZIP again is the update path** (see §11).
+**installing from the ZIP again is the update path** (see §12).
 
 ---
 
@@ -147,6 +147,22 @@ in the settings and is **not** written to the log.
   LunaBridge build. Whether **both at once** is possible is an **open check point** of this project
   phase (the camera's Android app can do both; for LunaBridge it has not been measured yet). Details: §9.
 
+### Recording & tracking
+
+| Element | Effect |
+|---|---|
+| **Start recording** / **Stop recording** | recording **on the camera** with the settings made there — the live picture keeps running. The **Recording:** line shows `idle`, `recording <name>, <n> s` (lamp red) and after the stop `Recording saved: <path>` — that path is **on the camera**, not on the PC. |
+| **Start deep tracking** / **Stop deep tracking** | like one press on the camera's joystick: the camera looks for the subject itself and follows it. The **Deep tracking:** line shows `off` or `active <values>`. |
+
+### Live preview in the app
+
+* **Show preview** displays the camera picture **inside the window** (the same frames as in OBS, but
+  without sending anything out). The preview reads the same image memory as the virtual camera,
+  which is why stream, preview and recording run at the same time; the tracked box is drawn on top
+  in red. Without a picture it says `no image memory from the service yet`.
+
+Recording, deep tracking and preview in detail: §10.
+
 ### Advanced (service, diagnostics)
 
 | Button/field | Effect |
@@ -189,7 +205,7 @@ Every action and every service reply, including the Wi-Fi automation. **Clear** 
 | Element | Effect |
 |---|---|
 | **Version** | installed build (from the `VERSION` file next to the EXE). |
-| **Check for updates at startup** / **Check now** | looks for the newest build on GitHub and installs it on request (§11). |
+| **Check for updates at startup** / **Check now** | looks for the newest build on GitHub and installs it on request (§12). |
 | **Help** | opens the quick guide inside the app: six steps to a picture, Wi-Fi help, troubleshooting — plus buttons for this manual as a PDF and for the folder it lives in. Works without internet, i.e. also in the camera WLAN. |
 | **Export logs (ZIP)…** | collects GUI log, settings, camera status, adapter/network facts and the service logs into **one ZIP file** — that is the attachment for a support request. |
 | **Uninstall…** | removes service and virtual camera; the settings in `C:\ProgramData\LunaBridge` are kept. |
@@ -321,7 +337,7 @@ The main switches:
 | `--vcam-name`, `--vcam-clsid`, `--vcam-lifetime session|system`, `--vcam-access user|all` | virtual camera |
 | `--no-vcam` | stream/decode only, no virtual camera (diagnostics) |
 | `--log <file>` | log file |
-| `--no-rewake` | disable the head re-wake automation (§10) |
+| `--no-rewake` | disable the head re-wake automation (§11) |
 | `--no-stall` / `--no-stall-wake` | stall watchdog off / without the wake ladder (§9) |
 | `--stall-rebuild <n>` | after n failed attempts, rebuild the TCP session (default 6 ≈ 30 s, `0` = off) |
 | `--seconds <n>` | exit after n seconds (0 = keep running) — for tests |
@@ -345,7 +361,7 @@ Without `--service` the same EXE runs as a console process and stays controllabl
   (226/248/118), and from `--stall-rebuild` (default: the sixth attempt, i.e. after about 30 s) the
   **TCP session is dropped and rebuilt**. Only a new session rebuilds the camera's live path
   (measured 2026-12-01: a six-minute stall ended as soon as a fresh session was up). Every step is
-  logged as a `[stall]` line (§13); disable with `--no-stall` / `--no-stall-wake` /
+  logged as a `[stall]` line (§14); disable with `--no-stall` / `--no-stall-wake` /
   `--stall-rebuild 0`.
 * The camera additionally parks on its own **Auto Power Off** timer when no session is running —
   set that to *Never* on the device if the head must stay out.
@@ -358,7 +374,67 @@ Without `--service` the same EXE runs as a console process and stays controllabl
 
 ---
 
-## 10. Living with the head
+## 10. Recording, deep tracking and live preview
+
+These three controls drive the **camera**, not the PC. They go through the service (§5, “control
+channel”) — the camera's own app is **not** needed. With two cameras they always apply to the one
+selected at the top: select the camera, press **Connect**, then use the buttons.
+
+### Recording
+
+| Element | Effect |
+|---|---|
+| **Start recording** | starts the recording **on the camera**; the live picture keeps running |
+| **Stop recording** | ends it and reports the file name; the file stays on the camera |
+| **Recording:** | state line with a lamp: `idle` (lamp grey), `recording <name>, <n> s` (lamp **red**), after the stop `Recording saved: <path>` (lamp grey) |
+
+* **The recording runs on the camera, with the settings made there** (resolution, frame rate,
+  format). LunaBridge only sends “start”/“stop” — there are **no** recording settings in the app.
+  If you want 4K or a different frame rate, set it on the camera.
+* **Live picture and recording do not exclude each other** (measured 2026-12-04: unchanged ~30 fps
+  while recording, the session stays up). The picture going to OBS keeps running.
+* **The file is on the camera's memory card, not on the PC.** The path shown is
+  `/DCIM/Camera01/VID_<date>_<time>_<no>.mp4` — it deliberately does not exist in the Windows file
+  system. To get it: connect the camera by USB or use the camera's own app.
+* **The file name arrives as a separate message**, about three seconds **after** the stop command —
+  not as its answer. A briefly empty line is not an error.
+* With no recording running, the stop reports `Recording does not run (…)`; the command then does
+  nothing.
+
+### Deep tracking
+
+| Element | Effect |
+|---|---|
+| **Start deep tracking** | like **one press on the camera's joystick**: the camera looks for the subject itself and follows it |
+| **Stop deep tracking** | stops the following |
+| **Deep tracking:** | `off` or `active <values>` with the values reported by the camera (`x=0.43 y=0.32 w=0.11 h=0.25`, all 0…1, relative to the picture) |
+
+* **Detection, not manual selection.** The camera finds the subject by object/face detection.
+  Drawing a box by hand (picking a target) is a different thing and is not used here.
+* **After the stop the camera keeps detecting** and reports a box — but it **no longer follows the
+  subject**. The state line goes back to `off`. Reading “a box is coming” as “tracking is running”
+  gets a stopped tracking wrong.
+* Right after connecting, the start can come **too early**; the camera declines it with a reason
+  (`Tracking does not engage (…)`). Just press again.
+* The tracked box is drawn as a **red frame** in the live preview (below) — only while tracking
+  runs.
+
+### Live preview in the app
+
+* **Show preview** displays the camera picture **inside the window** (about 230 px high) — to check
+  framing, focus and tracking without switching to OBS.
+* The preview reads **the same image memory the virtual camera fills**; it makes **no second video
+  request** to the camera (the camera would discard a second request). That is why stream, preview
+  and recording run at the same time.
+* If it says `no image memory from the service yet`, no picture has been built yet — preview and
+  stream arrive together. The picture is only displayed, **not** saved and not sent anywhere; what
+  OBS/Teams receive is the same sequence of frames.
+* Service log lines stay **German** even in the English app (`service.log`), e.g.
+  `Aufnahme gestoppt. gespeichert: …`.
+
+---
+
+## 11. Living with the head
 
 * Sleeping head: press **Wake head** first, then **Read angles** — the **value read back** is the
   proof, not the reply to the command.
@@ -368,7 +444,7 @@ Without `--service` the same EXE runs as a console process and stays controllabl
 
 ---
 
-## 11. Update
+## 12. Update
 
 * **Automatic:** "Check for updates at startup" (default) checks the GitHub release page. If a
   newer build exists it is downloaded, its **SHA256 checksum** verified, the archive unpacked and the
@@ -384,7 +460,7 @@ Without `--service` the same EXE runs as a console process and stays controllabl
 
 ---
 
-## 12. Uninstall
+## 13. Uninstall
 
 * **Uninstall…** in the client (removes service and virtual camera) **or**
 * **`Uninstall.cmd`** from the unpacked ZIP **as administrator** **or**
@@ -395,7 +471,7 @@ purpose — for a complete removal delete that folder manually.
 
 ---
 
-## 13. Logs, diagnostics, support
+## 14. Logs, diagnostics, support
 
 **`Diagnose.cmd`** (in the ZIP) collects a status report of the PC (Windows build, services,
 adapters, virtual camera) and writes it next to the script. **Export logs (ZIP)…** in the client
@@ -409,7 +485,7 @@ For a support request please attach **one** export ZIP and state:
 
 ---
 
-## 14. Troubleshooting
+## 15. Troubleshooting
 
 | Symptom | Likely cause | Remedy |
 |---|---|---|
@@ -422,14 +498,14 @@ For a support request please attach **one** export ZIP and state:
 | Internet gone while the camera runs | camera on the only Wi-Fi adapter | use a **second adapter** (§2). |
 | Second camera delivers no picture | same adapter, same ring | own adapter + own service (§6). |
 | Virtual camera missing after an update | filter not registered | run `Install.cmd` again (administrator). |
-| Picture skewed, doubled several times, grey (OBS/Teams/Zoom) | camera stream and ring had different sizes — the filter is built for a fixed 1280×720 | **Install the update** (§11): from 1.1.7 the service scales the stream to the ring size (stretched until 1.1.8 — see the next row). If the ring still does not match, the filter shows **black** instead of a shifted picture and `service.log` names both sizes ("WARNUNG: Ring liefert …") — export the logs (§13). |
-| Picture stalls, control channel answers, `frames=` in `service.log` stops growing | camera delivers no video on this session — its live path is stuck (not a Wi-Fi, ring or filter problem) | From **1.1.8** the service waits about 30 s and rebuilds the TCP session itself (§9); before that **Restart video** or restart the service. Trace: `[stall]` lines in the log (§13). |
-| Picture stretched sideways or squeezed vertically (wrong aspect ratio in OBS/Teams/Zoom) | the camera does not stream 16:9 (e.g. 4:3 or portrait), while ring and filter are fixed at 1280×720. Up to **1.1.8** ffmpeg **stretched** the stream hard to 1280×720 | **Install 1.1.10** (§11): the service scales aspect-ratio preserving and pads the rest with **black bars** — the picture is then correct, with black at the sides (or top/bottom). Trace: `[stat ] Hinweis: Kamera streamt WxH …` in `service.log` (§13). |
-| Nothing is clear | — | **Export logs (ZIP)…** and §13. |
+| Picture skewed, doubled several times, grey (OBS/Teams/Zoom) | camera stream and ring had different sizes — the filter is built for a fixed 1280×720 | **Install the update** (§12): from 1.1.7 the service scales the stream to the ring size (stretched until 1.1.8 — see the next row). If the ring still does not match, the filter shows **black** instead of a shifted picture and `service.log` names both sizes ("WARNUNG: Ring liefert …") — export the logs (§14). |
+| Picture stalls, control channel answers, `frames=` in `service.log` stops growing | camera delivers no video on this session — its live path is stuck (not a Wi-Fi, ring or filter problem) | From **1.1.8** the service waits about 30 s and rebuilds the TCP session itself (§9); before that **Restart video** or restart the service. Trace: `[stall]` lines in the log (§14). |
+| Picture stretched sideways or squeezed vertically (wrong aspect ratio in OBS/Teams/Zoom) | the camera does not stream 16:9 (e.g. 4:3 or portrait), while ring and filter are fixed at 1280×720. Up to **1.1.8** ffmpeg **stretched** the stream hard to 1280×720 | **Install 1.1.10** (§12): the service scales aspect-ratio preserving and pads the rest with **black bars** — the picture is then correct, with black at the sides (or top/bottom). Trace: `[stat ] Hinweis: Kamera streamt WxH …` in `service.log` (§14). |
+| Nothing is clear | — | **Export logs (ZIP)…** and §14. |
 
 ---
 
-## 15. Files in the package
+## 16. Files in the package
 
 | File | Purpose |
 |---|---|
