@@ -123,6 +123,32 @@ function Invoke-Uninstall {
         Write-Log "Dienst $ServiceName war nicht installiert"
     }
 
+    # Virtuelle Kamera aus der systemweiten Registrierung austragen. Der Dienst meldet sie
+    # beim Stopp absichtlich NICHT mehr ab (sonst verliert OBS beim Dienst-Neustart seinen
+    # Pin), deshalb passiert das hier — vor dem Abmelden der Media-Source-CLSID, denn zum
+    # Entfernen braucht MFCreateVirtualCamera die noch registrierte Source.
+    $vcamHost = Join-Path $AppDir $VcamHostDll
+    if (Test-Path $vcamHost) {
+        try {
+            Add-Type -Namespace LunaBridgeUninstall -Name Vcam -MemberDefinition @'
+[DllImport("LunaBridgeVcamHost.dll", CharSet=CharSet.Unicode, CallingConvention=CallingConvention.StdCall)]
+public static extern int LunaBridgeVcamStart(string n, string s, int l, int a);
+[DllImport("LunaBridgeVcamHost.dll", CallingConvention=CallingConvention.StdCall)]
+public static extern int LunaBridgeVcamStop();
+'@ -ErrorAction Stop
+            Push-Location $AppDir
+            try {
+                # Start holt ein Handle auf die bestehende Kamera (kein Duplikat) ...
+                $hrStart = [LunaBridgeUninstall.Vcam]::LunaBridgeVcamStart($VcamFriendly, $MediaSourceClsid, 1, 1)
+                # ... Stop traegt sie aus der systemweiten Registrierung aus.
+                $hrRemove = [LunaBridgeUninstall.Vcam]::LunaBridgeVcamStop()
+            } finally { Pop-Location }
+            Write-Log ("virtuelle Kamera abgemeldet (Start=0x{0:X8}, Remove=0x{1:X8})" -f $hrStart, $hrRemove)
+        } catch {
+            Write-Log "virtuelle Kamera konnte nicht abgemeldet werden: $_" 'WARN'
+        }
+    }
+
     $ax = Join-Path $InstallDir $FilterAx
     if (Test-Path $ax) {
         Write-Log "DirectShow-Filter abgemeldet (exit=$(Invoke-Regsvr32 -Path $ax -Unregister))"
@@ -383,13 +409,14 @@ function Register-Service {
         Write-Log 'alte Dienstregistrierung entfernt'
     }
 
-    # --vcam-access all: die Kamera muss in der Benutzersitzung sichtbar sein, nicht in
-    # der LocalSystem-Sitzung des Dienstes. --vcam-lifetime session: die Kamera lebt,
-    # solange der Dienst laeuft (er laeuft dauerhaft).
+    # --vcam-access all + --vcam-lifetime system: die Kamera ist in jeder Benutzersitzung
+    # sichtbar (nicht nur in der LocalSystem-Sitzung des Dienstes) und bleibt registriert,
+    # wenn der Dienst neue startet. Mit 'session' stirbt das Geraet unter laufendem OBS
+    # und OBS friert auf dem letzten Bild ein. Abgemeldet wird sie bei der Deinstallation.
     $ffmpeg = Join-Path $BinDir 'ffmpeg.exe'
     # WLAN-Ziel: der Dienst verbindet dieses Netz beim Start selbst (Details: docs\BEDIENUNGSANLEITUNG.md).
     $wlanArg = if ($WlanSsid) { ' --wlan-ssid "{0}"' -f $WlanSsid } else { '' }
-    $binPath = '"{0}" --service --ip 192.168.42.1 --ffmpeg "{1}" --vcam-name {2} --vcam-lifetime session --vcam-access all{3}' `
+    $binPath = '"{0}" --service --ip 192.168.42.1 --ffmpeg "{1}" --vcam-name {2} --vcam-lifetime system --vcam-access all{3}' `
                 -f $exe, $ffmpeg, $VcamFriendly, $wlanArg
 
     # sc.exe legt einen binPath mit eigenen Anfuehrungszeichen nicht an: die von PowerShell erzeugte

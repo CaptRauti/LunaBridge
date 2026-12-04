@@ -133,127 +133,14 @@ static const REFERENCE_TIME kFrameLength = 10000000LL / kFps;
 static const int kNv12Bytes = kWidth * kHeight * 3 / 2;
 
 //---------------------------------------------------------------------------
-// Shared-memory ring reader (mirrors FrameRing.cs)
+// Shared-memory ring reader — gemeinsam mit LunaBridge.MediaSource, inklusive
+// Erkennung eines stehenden Rings (Dienst neu gestartet / verwaister Ring) und
+// selbsttaetigem Wechsel auf den Ring, der tatsaechlich geschrieben wird.
 //---------------------------------------------------------------------------
-#pragma pack(push, 1)
-struct RingHeader
-{
-    int magic;        // 0   0x3142524C 'LBR1'
-    int version;      // 4
-    int width;        // 8
-    int height;       // 12
-    int stride;       // 16
-    int frameBytes;   // 20
-    int slots;        // 24
-    int reserved;     // 28
-    __int64 writeSeq; // 32
-    __int64 timestampMs; // 40
-    __int64 frameIndex;  // 48
-};
-#pragma pack(pop)
+#include "../common/RingFrameReader.h"
 
-static const int kHeaderRegion = 4096;
-static const int kRingMagic = 0x3142524C;
-
-class FrameRingReader
-{
-public:
-    FrameRingReader() : m_hMap(NULL), m_base(NULL), m_viewSize(0) {}
-    ~FrameRingReader() { Close(); }
-
-    void Close()
-    {
-        if (m_base) { UnmapViewOfFile(m_base); m_base = NULL; }
-        if (m_hMap) { CloseHandle(m_hMap); m_hMap = NULL; }
-        m_viewSize = 0;
-    }
-
-    // Beide Namensraeume: ein Dienst (oder LocalService) erzeugt den Ring in Global\,
-    // ein von Hand gestarteter Benutzerprozess nur in seiner Sitzung. Reihenfolge
-    // global -> sitzungslokal deckt beide Faelle ab.
-    bool Open(DWORD timeoutMs)
-    {
-        const wchar_t* names[] = { L"Global\\LunaBridgeFrames", L"LunaBridgeFrames" };
-
-        DWORD start = GetTickCount();
-        for (;;)
-        {
-            for (int i = 0; i < _countof(names); i++)
-            {
-                Close();
-                HANDLE h = OpenFileMappingW(FILE_MAP_READ, FALSE, names[i]);
-                if (!h) continue;
-
-                // Validate the magic on a header-sized view, then map the whole
-                // region — m_base must point at real memory afterwards, otherwise
-                // ReadFrame would bail out on every call.
-                const RingHeader* probe = (const RingHeader*)MapViewOfFile(h, FILE_MAP_READ, 0, 0, sizeof(RingHeader));
-                if (!probe) { CloseHandle(h); continue; }
-
-                bool ours = (probe->magic == kRingMagic && probe->slots > 0 && probe->frameBytes > 0);
-                long long need = 0;
-                if (ours) need = (long long)kHeaderRegion + (long long)probe->frameBytes * probe->slots;
-                UnmapViewOfFile((LPCVOID)probe);
-
-                if (!ours) { CloseHandle(h); continue; } // exists but is not ours
-
-                m_hMap = h;
-                m_base = (const unsigned char*)MapViewOfFile(h, FILE_MAP_READ, 0, 0, (SIZE_T)need);
-                if (!m_base) { CloseHandle(h); m_hMap = NULL; continue; }
-                m_viewSize = (SIZE_T)need;
-                CamLog("Ring offen: %S", names[i]);
-                return true;
-            }
-
-            if (timeoutMs != INFINITE && GetTickCount() - start > timeoutMs) return false;
-            Sleep(250);
-        }
-    }
-
-    const RingHeader* Header() const { return (const RingHeader*)m_base; }
-
-    // Copy the newest complete frame; returns false when nothing was published yet.
-    bool ReadFrame(std::vector<unsigned char>& dest, __int64& timestampMs)
-    {
-        // Open() maps the whole region. Until the service creates the ring we
-        // just retry once per frame — cheap, and it survives a late start.
-        if (!m_base && !Open(0)) return false;
-        const RingHeader* hdr = Header();
-        if (hdr->magic != kRingMagic || hdr->slots <= 0 || hdr->frameBytes <= 0) return false;
-
-        long long viewNeeded = (long long)kHeaderRegion + (long long)hdr->frameBytes * hdr->slots;
-        if (viewNeeded <= 0) return false;
-        if (m_viewSize < (SIZE_T)viewNeeded)
-        {
-            // geometry changed under us — remap at the new size
-            Close();
-            if (!Open(0)) return false;
-            hdr = Header();
-            if (hdr->magic != kRingMagic || hdr->slots <= 0 || hdr->frameBytes <= 0) return false;
-        }
-
-        hdr = Header();
-        if (dest.size() < (size_t)hdr->frameBytes) dest.resize(hdr->frameBytes);
-
-        for (int attempt = 0; attempt < 16; attempt++)
-        {
-            __int64 s1 = hdr->writeSeq;
-            if (s1 == 0) return false;
-            int slot = (int)((s1 - 1) % hdr->slots);
-            const unsigned char* src = m_base + kHeaderRegion + (size_t)slot * hdr->frameBytes;
-            timestampMs = hdr->timestampMs;
-            memcpy(dest.data(), src, (size_t)hdr->frameBytes);
-            __int64 s2 = hdr->writeSeq;
-            if (s1 == s2) return true;
-        }
-        return false;
-    }
-
-private:
-    HANDLE m_hMap;
-    const unsigned char* m_base;
-    SIZE_T m_viewSize;
-};
+// Ring-Leser kommt aus ../common/RingFrameReader.h (gemeinsam mit der
+// Media-Foundation-Kamera).
 
 // BGRA conversion (BT.709 limited range), for consumers that ask for RGB32.
 static void Nv12ToBgra(const unsigned char* nv12, int w, int h, int stride, unsigned char* bgra)
@@ -827,7 +714,7 @@ public:
     CLbVideoProcAmp* ProcAmpInterface();
 
 private:
-    FrameRingReader m_ring;
+    RingFrameReader m_ring;
     CLbProcAmp* m_procAmp;
     CLbVideoProcAmp* m_procAmpInterface;
     std::vector<unsigned char> m_frame;
@@ -843,6 +730,7 @@ private:
 
 CLunaBridgeStream::CLunaBridgeStream(HRESULT* phr, CSource* pParent, LPCWSTR pPinName, CLbProcAmp* pProcAmp)
     : CSourceStream(L"LunaBridge", phr, pParent, pPinName),
+      m_ring(kRingName, &CamLog),
       m_procAmp(pProcAmp), m_procAmpInterface(nullptr),
       m_rotate180(false), m_loggedFirstFrame(false), m_geometryMismatch(false), m_bRgb32(false), m_rgb32BottomUp(true), m_rtNext(0), m_lastTick(0)
 {
@@ -850,7 +738,10 @@ CLunaBridgeStream::CLunaBridgeStream(HRESULT* phr, CSource* pParent, LPCWSTR pPi
     m_rotated.resize(kNv12Bytes);
     m_rotate180 = (ReadRotationDegrees() == 180.0f);
     if (m_procAmp) m_procAmpInterface = new CLbVideoProcAmp(m_procAmp, "Pin/ProcAmp");
-    m_ring.Open(0);
+    // Kurz auf einen lebendigen Ring warten: liegt beim Anlegen des Streams noch
+    // ein verwaister Ring (Dienst gerade gestoppt/installiert), wird nicht mehr
+    // dieser, sondern der geschriebene genommen.
+    m_ring.Open(1500);
     CamLog("Stream angelegt: %dx%d@%d, Ring offen=%s, Drehung=%s",
         kWidth, kHeight, kFps, m_ring.Header() ? "ja" : "nein", m_rotate180 ? "180" : "0");
     if (phr) *phr = S_OK;

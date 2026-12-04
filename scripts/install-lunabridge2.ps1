@@ -259,7 +259,7 @@ $wlanArg = if ($WlanSsid) { ' --wlan-ssid "{0}"' -f $WlanSsid } else { '' }
 # --if-guid neben --if-index: die GUID bindet (stabil ueber Reboots), der Index bleibt als Rueckfall.
 $IfGuidResolved = Resolve-IfGuid
 $guidArg = if ($IfGuidResolved) { ' --if-guid "{0}"' -f $IfGuidResolved } else { '' }
-$binPath = '"{0}" --service --ip 192.168.42.1 --if-index {1}{2}{3} --ffmpeg "{4}" --ring {5} --control-pipe {6} --vcam-name "{7}" --vcam-clsid {8} --vcam-lifetime session --vcam-access all --log "{9}"' `
+$binPath = '"{0}" --service --ip 192.168.42.1 --if-index {1}{2}{3} --ffmpeg "{4}" --ring {5} --control-pipe {6} --vcam-name "{7}" --vcam-clsid {8} --vcam-lifetime system --vcam-access all --log "{9}"' `
            -f $exe, $IfIndex, $guidArg, $wlanArg, $ffmpeg, $Ring, $ControlPipe, $VcamFriendly, $VcamClsid, $ServiceLog
 
 # sc.exe kann diesen binPath nicht anlegen: er enthaelt den Anzeigenamen der zweiten MF-Kamera

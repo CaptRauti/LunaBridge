@@ -42,7 +42,9 @@ internal static class LunaBridgeEngine
         bool vcamOn = true;
         string vcamName = VirtualCameraHost.DefaultFriendlyName;
         string vcamClsid = VirtualCameraHost.DefaultSourceClsid;
-        int vcamLifetime = 0;   // 0 = Session (stirbt mit diesem Prozess), 1 = System
+        int vcamLifetime = 1;   // 0 = Session (stirbt mit diesem Prozess), 1 = System
+                                //     System: Geraet ueberlebt einen Dienst-Neustart, sonst
+                                //     verliert OBS beim Neustart seinen Pin (Standbild).
         int vcamAccess = 1;     // 0 = CurrentUser, 1 = AllUsers (braucht Admin - der Dienst hat es)
         string controlPipe = LunaControlCommands.DefaultPipeName;  // pro Instanz eigener Kanal (Mehr-Kamera)
         bool wlanConnect = true;       // gespeichertes Kamera-WLAN beim Start verbinden

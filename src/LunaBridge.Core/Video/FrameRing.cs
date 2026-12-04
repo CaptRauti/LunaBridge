@@ -23,6 +23,17 @@ namespace LunaBridge.Core.Video;
 ///   32 long writeSeq    (incremented *after* a slot is fully written)
 ///   40 long timestampMs
 ///   48 long frameIndex
+///   56 int  writerPid       (0 = unbekannt, Ring von einer aelteren Version)
+///   64 long writerStartMs   (Unix ms beim Anlegen, 0 = unbekannt)
+///
+/// Leser beobachten den Ring, den sie halten. Bleibt er stehen (der schreibende
+/// Prozess wurde neu gestartet, oder das gehaltene Mapping zeigt auf einen
+/// verwaisten Ring einer frueheren Sitzung), oeffnen sie den Namen neu und
+/// wechseln auf den Ring, der tatsaechlich geschrieben wird. Ohne das zeigt ein
+/// Leser, der den Ring einmal geoeffnet hat, fuer immer das letzte Bild - genau
+/// der Befund "In OBS steht das Bild" vom 04.12.2026, wo OBS einen stehenden
+/// sitzungslokalen Ring hielt, waehrend der Dienst laengst nach
+/// Global\LunaBridgeFrames schrieb.
 /// </summary>
 public sealed class FrameRing : IDisposable
 {
@@ -49,34 +60,66 @@ public sealed class FrameRing : IDisposable
         yield return name;
     }
     private const int Magic = 0x3142524C; // 'LBR1'
-    private const int FormatVersion = 1;
+    private const int FormatVersion = 2;  // 2 = mit writerPid/writerStartMs
     private const int HeaderSize = 4096;
     private const int DefaultSlots = 4;
 
     // header offsets
     private const int OffMagic = 0, OffVersion = 4, OffWidth = 8, OffHeight = 12,
                       OffStride = 16, OffFrameBytes = 20, OffSlots = 24,
-                      OffWriteSeq = 32, OffTimestamp = 40, OffFrameIndex = 48;
+                      OffWriteSeq = 32, OffTimestamp = 40, OffFrameIndex = 48,
+                      OffWriterPid = 56, OffWriterStartMs = 64;
 
-    private readonly MemoryMappedFile _mmf;
-    private readonly MemoryMappedViewAccessor _acc;
+    // Lebendigkeitspruefung der Leser-Seite: so lange ohne Fortschritt gilt der Ring
+    // als stehend, und hoechstens so oft wird nach einem besseren Kandidaten gesucht.
+    private const long StallMs = 1500;
+    private const long ReprobeMs = 2000;
+
+    private MemoryMappedFile _mmf;
+    private MemoryMappedViewAccessor _acc;
+    private bool _ownsMapping = true;
     private readonly bool _isWriter;
+    private readonly string[] _candidates;  // Namen, die diese Instanz oeffnen darf (Reihenfolge = Vorliebe)
     private readonly IntPtr _creatorHandle; // haelt das vorab erzeugte Mapping mit permissiver DACL am Leben
     private byte[] _scratch = Array.Empty<byte>();
 
-    public string Name { get; }
-    public int Width { get; }
-    public int Height { get; }
-    public int Stride { get; }
-    public int FrameBytes { get; }
-    public int Slots { get; }
+    // Zustand des gehaltenen Rings
+    private int _index;              // Kandidat, der gerade gehalten wird
+    private int _identityPid;        // writerPid des gehaltenen Rings
+    private long _identityStartMs;   // writerStartMs des gehaltenen Rings
+    private long _holdSeq;           // zuletzt gesehener writeSeq
+    private long _lastChangeTicks;   // TickCount64 des letzten Fortschritts
+    private long _lastProbeTicks;    // TickCount64 der letzten Kandidatensuche
+    private bool _stallLogged;
+    private readonly long[] _probeSeq; // letzter writeSeq je Kandidat (erkennt "wird geschrieben")
+
+    public string Name { get; private set; }
+    public int Width { get; private set; }
+    public int Height { get; private set; }
+    public int Stride { get; private set; }
+    public int FrameBytes { get; private set; }
+    public int Slots { get; private set; }
 
     private FrameRing(string name, MemoryMappedFile mmf, MemoryMappedViewAccessor acc,
                       bool isWriter, int width, int height, int stride, int slots,
-                      IntPtr creatorHandle = default)
+                      string[] candidates, int index, IntPtr creatorHandle = default)
     {
         Name = name; _mmf = mmf; _acc = acc; _isWriter = isWriter;
         _creatorHandle = creatorHandle;
+        _candidates = candidates;
+        _index = index;
+        _probeSeq = new long[candidates.Length];
+        for (int i = 0; i < _probeSeq.Length; i++) _probeSeq[i] = -1;
+        SetGeometry(width, height, stride, slots);
+        _identityPid = acc.ReadInt32(OffWriterPid);
+        _identityStartMs = acc.ReadInt64(OffWriterStartMs);
+        _holdSeq = acc.ReadInt64(OffWriteSeq);
+        _lastChangeTicks = Environment.TickCount64;
+        _lastProbeTicks = _lastChangeTicks;
+    }
+
+    private void SetGeometry(int width, int height, int stride, int slots)
+    {
         Width = width; Height = height; Stride = stride; Slots = slots;
         FrameBytes = stride * height * 3 / 2;
     }
@@ -117,6 +160,9 @@ public sealed class FrameRing : IDisposable
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern IntPtr LocalFree(IntPtr hMem);
 
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr OpenProcess(uint dwDesiredAccess, bool bInheritHandle, int dwProcessId);
+
     /// <summary>
     /// Legt das Mapping mit einer DACL an, die jeden lokalen Kontoinhaber lesen
     /// laesst, und gibt ein offen zu haltendes Handle zurueck (IntPtr.Zero, wenn
@@ -150,9 +196,11 @@ public sealed class FrameRing : IDisposable
     {
         var size = RequiredSize(stride, height, slots);
         Exception? last = null;
+        var candidates = Candidates(name).ToArray();
 
-        foreach (var candidate in Candidates(name))
+        for (int i = 0; i < candidates.Length; i++)
         {
+            var candidate = candidates[i];
             IntPtr creatorHandle = IntPtr.Zero;
             try
             {
@@ -175,7 +223,7 @@ public sealed class FrameRing : IDisposable
 
                 var mmf = MemoryMappedFile.CreateOrOpen(candidate, size);
                 var acc = mmf.CreateViewAccessor(0, size);
-                var ring = new FrameRing(candidate, mmf, acc, true, width, height, stride, slots, creatorHandle);
+                var ring = new FrameRing(candidate, mmf, acc, true, width, height, stride, slots, candidates, i, creatorHandle);
                 acc.Write(OffMagic, Magic);
                 acc.Write(OffVersion, FormatVersion);
                 acc.Write(OffWidth, width);
@@ -186,6 +234,10 @@ public sealed class FrameRing : IDisposable
                 acc.Write(OffWriteSeq, 0L);
                 acc.Write(OffTimestamp, 0L);
                 acc.Write(OffFrameIndex, 0L);
+                // Identitaet des Rings: damit Leser erkennen, ob ein Name noch auf
+                // denselben Ring zeigt oder auf einen neuen (Dienst neu gestartet).
+                acc.Write(OffWriterPid, Environment.ProcessId);
+                acc.Write(OffWriterStartMs, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
                 ring._scratch = new byte[ring.FrameBytes];
                 return ring;
             }
@@ -202,19 +254,39 @@ public sealed class FrameRing : IDisposable
 
     /// <summary>Open an existing ring for reading. Throws if it is absent or malformed.
     /// Tries the global namespace first, then the session-local one.</summary>
-    public static FrameRing Open(string name)
+    public static FrameRing Open(string name) => OpenCandidates(Candidates(name).ToArray());
+
+    /// <summary>Wait until the ring exists (writer may still be starting).</summary>
+    public static FrameRing OpenWhenReady(string name, TimeSpan timeout)
+        => OpenCandidates(Candidates(name).ToArray(), timeout);
+
+    /// <summary>
+    /// Open one of exactly these names, in this order (Diagnose/Tests: laesst zwei
+    /// bekannte Ringe gegeneinander antreten - der Leser wechselt dann selbsttaetig
+    /// auf den geschriebenen).
+    /// </summary>
+    public static FrameRing OpenAny(params string[] candidates)
+        => OpenCandidates(candidates, TimeSpan.Zero);
+
+    private static FrameRing OpenCandidates(string[] candidates, TimeSpan timeout = default)
     {
+        var until = DateTime.UtcNow + timeout;
         Exception? last = null;
-        foreach (var candidate in Candidates(name))
+        while (true)
         {
-            try { return OpenExact(candidate); }
-            catch (Exception ex) { last = ex; }
+            for (int i = 0; i < candidates.Length; i++)
+            {
+                try { return OpenExact(candidates[i], candidates, i); }
+                catch (Exception ex) { last = ex; }
+            }
+            if (DateTime.UtcNow >= until) break;
+            Thread.Sleep(200);
         }
         throw new FileNotFoundException(
-            $"frame ring '{name}' not found (tried '{GlobalPrefix}{name}' and '{name}')", last);
+            $"frame ring '{string.Join("' / '", candidates)}' not found", last);
     }
 
-    private static FrameRing OpenExact(string name)
+    private static FrameRing OpenExact(string name, string[] candidates, int index)
     {
         var mmf = MemoryMappedFile.OpenExisting(name);
         var acc = mmf.CreateViewAccessor();
@@ -225,20 +297,7 @@ public sealed class FrameRing : IDisposable
         }
         int width = acc.ReadInt32(OffWidth), height = acc.ReadInt32(OffHeight);
         int stride = acc.ReadInt32(OffStride), slots = acc.ReadInt32(OffSlots);
-        return new FrameRing(name, mmf, acc, false, width, height, stride, slots);
-    }
-
-    /// <summary>Wait until the ring exists (writer may still be starting).</summary>
-    public static FrameRing OpenWhenReady(string name, TimeSpan timeout)
-    {
-        var until = DateTime.UtcNow + timeout;
-        Exception? last = null;
-        while (DateTime.UtcNow < until)
-        {
-            try { return Open(name); }
-            catch (Exception ex) { last = ex; Thread.Sleep(200); }
-        }
-        throw new TimeoutException($"frame ring '{name}' did not appear: {last?.Message}");
+        return new FrameRing(name, mmf, acc, false, width, height, stride, slots, candidates, index);
     }
 
     /// <summary>Writer: publish one NV12 frame (stride == Stride).</summary>
@@ -260,13 +319,15 @@ public sealed class FrameRing : IDisposable
     }
 
     /// <summary>Reader: copy the newest complete frame. Returns false before the first write
-    /// or when a torn frame was observed on every attempt.</summary>
+    /// or when a torn frame was observed on every attempt. Wechselt selbsttaetig auf den
+    /// Ring, der tatsaechlich geschrieben wird, wenn der gehaltene stehen bleibt.</summary>
     public bool TryReadLatest(byte[] dest, out long timestampMs, out long seq)
     {
-        if (dest.Length < FrameBytes) throw new ArgumentException("buffer too small", nameof(dest));
         timestampMs = 0; seq = 0;
+        if (!_isWriter) UpdateLiveness(_acc.ReadInt64(OffWriteSeq));
         for (int attempt = 0; attempt < 16; attempt++)
         {
+            if (dest.Length < FrameBytes) return false; // nach einem Wechsel ggf. zu klein
             long s1 = _acc.ReadInt64(OffWriteSeq);
             if (s1 == 0) return false;
             int slot = (int)((s1 - 1) % Slots);
@@ -279,11 +340,117 @@ public sealed class FrameRing : IDisposable
         return false;
     }
 
-    /// <summary>Reader: frame index currently published (monotonic).</summary>
+    /// <summary>Reader: frame index currently published (monotonic) of the held ring.</summary>
     public long PublishedSeq => _acc.ReadInt64(OffWriteSeq);
+
+    /// <summary>Name des gerade gehaltenen Rings (Diagnose).</summary>
+    public string CurrentName => Name;
+
+    // ------------------------------------------------------------------
+    // Lebendigkeit / Wechsel auf den tatsaechlich geschriebenen Ring
+    // ------------------------------------------------------------------
+
+    /// <summary>0 = Prozess existiert nicht mehr, 1 = unbekannt (kein PID oder kein
+    /// Zugriffsrecht: der Dienst laeuft als SYSTEM), 2 = lebt.</summary>
+    private static int WriterAlive(int pid)
+    {
+        if (pid <= 0) return 1;
+        const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+        var h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+        if (h != IntPtr.Zero) { CloseHandle(h); return 2; }
+        return 1; // ERROR_ACCESS_DENIED ist der Normalfall, wenn der Dienst als SYSTEM laeuft
+    }
+
+    private void UpdateLiveness(long seq)
+    {
+        long now = Environment.TickCount64;
+        if (seq != _holdSeq) { _holdSeq = seq; _lastChangeTicks = now; _stallLogged = false; return; }
+        if (seq == 0) return;
+        if (now - _lastChangeTicks < StallMs || now - _lastProbeTicks < ReprobeMs) return;
+        _lastProbeTicks = now;
+        TrySwitchToLive(now);
+    }
+
+    private void TrySwitchToLive(long now)
+    {
+        FrameRing? best = null;
+        int bestIndex = -1, bestScore = -1;
+
+        for (int i = 0; i < _candidates.Length; i++)
+        {
+            FrameRing? probe;
+            try { probe = OpenExact(_candidates[i], _candidates, i); }
+            catch { _probeSeq[i] = -1; continue; }
+
+            long probeSeq = probe._holdSeq;
+            int score;
+            if (i == _index)
+            {
+                // Gleicher Name: zeigt er noch auf unser Objekt oder auf ein neueres
+                // (Dienst neu gestartet, der alte Ring ist tot)? Und schreibt er wieder?
+                bool sameObject = probe._identityPid == _identityPid && probe._identityStartMs == _identityStartMs;
+                score = !sameObject ? 3 : (probeSeq != _probeSeq[i] ? 3 : 1);
+            }
+            else
+            {
+                bool writing = _probeSeq[i] >= 0 && probeSeq != _probeSeq[i];
+                int alive = WriterAlive(probe._identityPid);
+                score = writing ? 3 : (alive == 2 ? 2 : (alive == 0 ? 0 : 1));
+            }
+            _probeSeq[i] = probeSeq;
+
+            if (score > bestScore)
+            {
+                best?.Dispose();
+                best = probe; bestIndex = i; bestScore = score;
+            }
+            else probe.Dispose();
+        }
+
+        int currentScore = Math.Max(WriterAlive(_identityPid), 1);
+        if (best == null || bestScore <= currentScore || (bestIndex == _index && bestScore < 3))
+        {
+            best?.Dispose();
+            if (!_stallLogged)
+            {
+                _stallLogged = true;
+                Console.Error.WriteLine(
+                    $"[FrameRing] '{Name}' steht seit {now - _lastChangeTicks} ms ohne Fortschritt " +
+                    $"(seq {_holdSeq}, Autor PID {_identityPid}) - kein besserer Ring gefunden " +
+                    $"(Kandidaten: {string.Join(", ", _candidates)})");
+            }
+            return;
+        }
+
+        // Wechseln: der lebendige Ring wird uebernommen, der gehaltene geschlossen.
+        var oldName = Name;
+        var oldMmf = _mmf;
+        var oldAcc = _acc;
+        long stallMs = now - _lastChangeTicks;
+        _mmf = best._mmf; _acc = best._acc;
+        best._ownsMapping = false; // Besitz geht an diese Instanz
+        Name = best.Name;
+        _index = bestIndex;
+        SetGeometry(best.Width, best.Height, best.Stride, best.Slots);
+        _identityPid = best._identityPid;
+        _identityStartMs = best._identityStartMs;
+        _holdSeq = best._holdSeq;
+        _lastChangeTicks = now;
+        _lastProbeTicks = now;
+        _stallLogged = false;
+        best = null;
+
+        oldAcc.Dispose();
+        oldMmf.Dispose();
+
+        Console.Error.WriteLine(
+            $"[FrameRing] Ring gewechselt: '{oldName}' -> '{Name}' (Autor PID {_identityPid}, " +
+            $"{Width}x{Height}, seq {_holdSeq}, stand {stallMs} ms)");
+    }
 
     public void Dispose()
     {
+        if (!_ownsMapping) return; // Mapping wurde an einen Wechsel uebergeben
         _acc.Dispose();
         _mmf.Dispose();
         if (_creatorHandle != IntPtr.Zero)

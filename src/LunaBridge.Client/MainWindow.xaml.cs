@@ -2055,6 +2055,7 @@ public partial class MainWindow : Window
         _ = Task.Run(async () =>
         {
             long last = -1;
+            bool geometryChanged = false;
             try
             {
                 while (!cts.IsCancellationRequested)
@@ -2066,6 +2067,17 @@ public partial class MainWindow : Window
                     }
 
                     last = seq;
+
+                    // Nach einem Ringwechsel (Dienst neu gestartet, stehender Ring
+                    // ersetzt) kann die Geometrie eine andere sein. Dann passt der
+                    // Puffer nicht mehr - die Vorschau wird auf dem UI-Thread mit
+                    // der neuen Geometrie neu aufgesetzt, statt zu raten.
+                    if (ring.Width != w || ring.Height != h || ring.Stride != stride)
+                    {
+                        geometryChanged = true;
+                        break;
+                    }
+
                     Nv12.ToBgra32(nv12, w, h, stride, bgra);
 
                     // Der WriteableBitmap gehoert dem UI-Thread. Das await haelt den Loop an, bis er
@@ -2090,6 +2102,14 @@ public partial class MainWindow : Window
             {
                 // Den Ring gibt der Loop frei: er haelt ihn noch, waehrend er auf den UI-Thread wartet.
                 ring.Dispose();
+                if (geometryChanged)
+                {
+                    _ = Dispatcher.InvokeAsync(() =>
+                    {
+                        Log($"Vorschau: Ringgeometrie hat gewechselt ({w}x{h} war der alte Ring) - Vorschau wird neu aufgesetzt.");
+                        if (PreviewChk.IsChecked == true) StartPreview();
+                    });
+                }
             }
         });
     }

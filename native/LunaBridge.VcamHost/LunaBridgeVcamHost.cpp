@@ -6,10 +6,16 @@
 // function. Here the header (thirdparty/sdkinc/mfvirtualcamera.h) defines the interface
 // and the compiler does the counting.
 //
-// The camera lifetime is tied to THIS process (MFVirtualCameraLifetime_Session), so the
-// DLL must be loaded by the process that should own the camera — the LunaBridge service.
-// The service runs as LocalSystem and therefore also holds SeCreateGlobalPrivilege, which
+// Preferred lifetime is MFVirtualCameraLifetime_System: the camera stays registered when
+// the service process restarts, so running consumers (OBS) keep their DirectShow pin
+// instead of freezing on the last frame. The DLL is still loaded by the service, because
+// the service runs as LocalSystem and therefore also holds SeCreateGlobalPrivilege, which
 // is what lets it create the Global\LunaBridgeFrames mapping the media source reads.
+//
+// LunaBridgeVcamDetach() (what a service stop does) only lets go of the camera and leaves
+// it registered. LunaBridgeVcamStop() unregisters it (uninstall) and operates on a handle,
+// so a later process must call LunaBridgeVcamStart() first — MFCreateVirtualCamera with an
+// existing name returns that camera and does NOT create a duplicate.
 
 #include <windows.h>
 #include <mfapi.h>
@@ -144,7 +150,23 @@ extern "C" __declspec(dllexport) HRESULT __stdcall LunaBridgeVcamStart(
     return S_OK;
 }
 
-/// Stop and unregister the camera.
+/// Stop serving and let go of the camera WITHOUT unregistering it.
+/// This is what a plain service stop does: with MFVirtualCameraLifetime_System the device
+/// stays in the system-wide camera list, so consumers keep their pin through a service
+/// restart and simply pick up the new ring. Removing it here is exactly the bug that made
+/// OBS freeze on its last frame.
+extern "C" __declspec(dllexport) HRESULT __stdcall LunaBridgeVcamDetach(void)
+{
+    if (g_camera == nullptr)
+        return S_FALSE;
+
+    g_camera->Release();
+    g_camera = nullptr;
+    SetError(L"");
+    return S_OK;
+}
+
+/// Stop and unregister the camera (uninstall path).
 /// Deliberately does NOT call Shutdown(): VCamSample's own note says that causes two
 /// Shutdown calls into the media source and then Remove() no longer works.
 extern "C" __declspec(dllexport) HRESULT __stdcall LunaBridgeVcamStop(void)

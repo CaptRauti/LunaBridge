@@ -38,6 +38,9 @@ internal sealed class VirtualCameraHost : IDisposable
     private static extern int LunaBridgeVcamStop();
 
     [DllImport(DllName, CallingConvention = CallingConvention.StdCall)]
+    private static extern int LunaBridgeVcamDetach();
+
+    [DllImport(DllName, CallingConvention = CallingConvention.StdCall)]
     private static extern int LunaBridgeVcamIsRunning();
 
     [DllImport(DllName, CharSet = CharSet.Unicode, CallingConvention = CallingConvention.StdCall)]
@@ -112,14 +115,36 @@ internal sealed class VirtualCameraHost : IDisposable
         _started = false;
         try
         {
-            int hr = LunaBridgeVcamStop();
+            int hr = LunaBridgeVcamDetach();
             Console.WriteLine(hr == SOk
-                ? "[vcam] virtuelle Kamera abgemeldet"
-                : $"[vcam] Abmelden lieferte 0x{hr:X8}");
+                ? $"[vcam] Kamera abgetrennt (Geraet bleibt registriert: lifetime=" +
+                  $"{(Lifetime == 1 ? "System" : "Session")})"
+                : $"[vcam] Abtrennen lieferte 0x{hr:X8}");
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"[vcam] Abmelden fehlgeschlagen: {ex.Message}");
+            Console.WriteLine($"[vcam] Abtrennen fehlgeschlagen: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Unregister the camera for good — uninstall only. A service stop must NOT call this:
+    /// the device is supposed to survive a restart (see Dispose).
+    /// </summary>
+    public bool RemoveDevice(out string message)
+    {
+        try
+        {
+            int hr = LunaBridgeVcamStop();
+            message = hr == SOk
+                ? "virtuelle Kamera aus der systemweiten Registrierung entfernt"
+                : $"Entfernen lieferte 0x{hr:X8}";
+            return hr == SOk;
+        }
+        catch (Exception ex)
+        {
+            message = $"Entfernen fehlgeschlagen: {ex.Message}";
+            return false;
         }
     }
 }
