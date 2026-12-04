@@ -58,6 +58,13 @@ public sealed class LunaControlHandler
         LunaControlCommands.GetImage => GetImageAsync(),
         LunaControlCommands.Inject => InjectAsync(request),
 
+        LunaControlCommands.StartRecord => StartRecordAsync(request),
+        LunaControlCommands.StopRecord => StopRecordAsync(request),
+        LunaControlCommands.GetRecord => GetRecordAsync(),
+        LunaControlCommands.StartTrack => StartTrackAsync(request),
+        LunaControlCommands.StopTrack => StopTrackAsync(request),
+        LunaControlCommands.GetTrack => GetTrackAsync(),
+
         LunaControlCommands.BackCenter => Ack(_link.GimbalBackCenterAsync(), "Kopf zentriert"),
         LunaControlCommands.WakeHead => Ack(_link.WakeHeadAsync(), "Kopf geweckt"),
         LunaControlCommands.AcquireLive => Ack(_link.AcquireLiveAsync(), "Live angefordert"),
@@ -197,6 +204,139 @@ public sealed class LunaControlHandler
             : new LunaResponse(true, Image: page, Detail: $"Bild: {page.ExposureSummary()}");
     }
 
+    // ---- recording (cmd 4 / 5 / 15) ----------------------------------------
+
+    /// <summary>
+    /// Start a recording on the camera while the stream keeps running. The verdict is the camera's own
+    /// read-back (<see cref="CameraLink.LastCaptureStatus"/>), never the <c>code=200</c>: an accepted
+    /// command is not a running recording.
+    /// </summary>
+    private async Task<LunaResponse> StartRecordAsync(LunaRequest request)
+    {
+        if (!_link.IsConnected)
+            return new LunaResponse(false, "nicht mit der Kamera verbunden");
+        var mode = CaptureModeFor(request.Mode, out string? modeError);
+        if (modeError is not null)
+            return new LunaResponse(false, modeError);
+
+        bool ok = await _link.StartCaptureAsync(mode);
+        var snapshot = CaptureSnapshot();
+        return ok
+            ? new LunaResponse(true, Capture: snapshot, Detail: $"Aufnahme laeuft ({snapshot?.Text})")
+            : new LunaResponse(false,
+                $"Kamera hat die Aufnahme nicht gestartet (Meldung: {snapshot?.Text ?? "keine Antwort"})",
+                Capture: snapshot);
+    }
+
+    /// <summary>
+    /// Stop the recording. The camera answers with the file it wrote - that string is the evidence a
+    /// recording really happened, and it goes into <see cref="LunaResponse.Detail"/>.
+    /// </summary>
+    private async Task<LunaResponse> StopRecordAsync(LunaRequest request)
+    {
+        if (!_link.IsConnected)
+            return new LunaResponse(false, "nicht mit der Kamera verbunden");
+        var mode = CaptureModeFor(request.Mode, out string? modeError);
+        if (modeError is not null)
+            return new LunaResponse(false, modeError);
+
+        bool ok = await _link.StopCaptureAsync(mode);
+        var snapshot = CaptureSnapshot();
+        string file = _link.LastRecordFile is { } f ? $" gespeichert: {f}" : "";
+        return ok
+            ? new LunaResponse(true, Capture: snapshot, Detail: $"Aufnahme gestoppt.{file}")
+            : new LunaResponse(false,
+                $"Kamera meldet weiterhin eine laufende Aufnahme ({snapshot?.Text ?? "keine Antwort"})",
+                Capture: snapshot);
+    }
+
+    private async Task<LunaResponse> GetRecordAsync()
+    {
+        if (!_link.IsConnected)
+            return new LunaResponse(false, "nicht mit der Kamera verbunden");
+        var status = await _link.GetCaptureStatusAsync();
+        var snapshot = CaptureSnapshot();
+        return status is null
+            ? new LunaResponse(false, "keine Aufnahme-Rueckmeldung der Kamera", Capture: snapshot)
+            : new LunaResponse(true, Capture: snapshot, Detail: snapshot?.Text);
+    }
+
+    // ---- deep tracking (cmd 246 / 230 / 231 / 239) -------------------------
+
+    /// <summary>
+    /// Turn deep tracking on. The camera's acknowledgement says nothing here - tracking is visible in
+    /// the <c>0x85</c> stream samples, so the answer is built from those
+    /// (<see cref="CameraLink.IsTracking"/>).
+    /// </summary>
+    private async Task<LunaResponse> StartTrackAsync(LunaRequest request)
+    {
+        if (!_link.IsConnected)
+            return new LunaResponse(false, "nicht mit der Kamera verbunden");
+
+        bool ok = await _link.StartDeepTrackAsync();
+        var snapshot = TrackSnapshot();
+        return ok
+            ? new LunaResponse(true, Track: snapshot, Detail: $"Tracking laeuft ({snapshot?.Text})")
+            : new LunaResponse(false,
+                $"Kamera hat kein Tracking gestartet ({snapshot?.Text ?? "keine Frames"}) - " +
+                "siehe Dienst-Log, welcher Befehl gesendet wurde", Track: snapshot);
+    }
+
+    private async Task<LunaResponse> StopTrackAsync(LunaRequest request)
+    {
+        if (!_link.IsConnected)
+            return new LunaResponse(false, "nicht mit der Kamera verbunden");
+        bool ok = await _link.StopDeepTrackAsync();
+        var snapshot = TrackSnapshot();
+        return ok
+            ? new LunaResponse(true, Track: snapshot, Detail: "Tracking gestoppt")
+            : new LunaResponse(false, $"Tracking laeuft weiter ({snapshot?.Text})", Track: snapshot);
+    }
+
+    private async Task<LunaResponse> GetTrackAsync()
+    {
+        if (!_link.IsConnected)
+            return new LunaResponse(false, "nicht mit der Kamera verbunden");
+        var report = await _link.GetTrackReportAsync();
+        var snapshot = TrackSnapshot();
+        string detail = report is null
+            ? (snapshot?.Text ?? "keine Tracking-Antwort der Kamera")
+            : $"{report.State}{(report.EndReason != TrackEndReason.Unknown ? $" (Grund {report.EndReason})" : "")}" +
+              (report.DetectCount > 0 ? $", {report.DetectCount} Ziel(e)" : "");
+        return new LunaResponse(true, Track: snapshot, Detail: detail);
+    }
+
+    /// <summary>The capture snapshot the UI shows, from the camera's last report.</summary>
+    private LunaCaptureState? CaptureSnapshot() => _link.LastCaptureStatus is { } s
+        ? new LunaCaptureState(s.IsCapturing, s.State.ToString(), s.CaptureTimeSeconds, _link.LastRecordFile)
+        : null;
+
+    /// <summary>The tracking snapshot the UI shows, from the last <c>0x85</c> sample. Raw numbers, not a
+    /// formatted string - the preview draws its box straight from them.</summary>
+    private LunaTrackState? TrackSnapshot() => new(
+        _link.IsTracking,
+        _link.LastTrackData?.State.ToString(),
+        _link.LastTrackData?.Rect?.X,
+        _link.LastTrackData?.Rect?.Y,
+        _link.LastTrackData?.Rect?.Width,
+        _link.LastTrackData?.Rect?.Height,
+        _link.TrackFrames);
+
+    /// <summary>
+    /// The recording mode name to <see cref="CaptureMode"/>. Unknown names are refused here instead of
+    /// being sent: the camera stores what it does not know without complaining (same lesson as zoom).
+    /// </summary>
+    private static CaptureMode CaptureModeFor(string? name, out string? error)
+    {
+        error = null;
+        if (string.IsNullOrWhiteSpace(name)) return CaptureMode.Normal;
+        if (Enum.TryParse<CaptureMode>(name, ignoreCase: true, out var mode) && mode != CaptureMode.Unknown)
+            return mode;
+        error = $"unbekannter Aufnahmemodus '{name}' " +
+                $"(bekannt: {string.Join(", ", Enum.GetNames<CaptureMode>().Skip(1))})";
+        return CaptureMode.Unknown;
+    }
+
     private async Task<LunaResponse> InjectAsync(LunaRequest request)
     {
         if (request.Code is not { } code)
@@ -251,6 +391,12 @@ public sealed class LunaControlHandler
             $"set-image {(request.Image?.ExposureSummary() ?? "(leer)")}" +
             $"{(request.Live == true ? " (live, ohne Ruecklesen)" : "")}",
         LunaControlCommands.GetImage => "get-image",
+        LunaControlCommands.StartRecord => $"start-record mode={request.Mode ?? "normal"}",
+        LunaControlCommands.StopRecord => $"stop-record mode={request.Mode ?? "normal"}",
+        LunaControlCommands.GetRecord => "get-record",
+        LunaControlCommands.StartTrack => "start-track",
+        LunaControlCommands.StopTrack => "stop-track",
+        LunaControlCommands.GetTrack => "get-track",
         LunaControlCommands.Inject =>
             $"inject cmd={request.Code} body={request.Body ?? "(leer)"}",
         _ => request.Command,

@@ -28,6 +28,36 @@
     <sys:String x:Key="Tip_GetVideo">Brings the live video back after the display was returned to the camera.</sys:String>
     <sys:String x:Key="Txt_ExclusiveNote">The camera's own display and the live video exclude each other on the device — that is how the camera is built, and the official app behaves the same way.</sys:String>
 
+    <!-- Main window: recording, deep tracking, preview -->
+    <sys:String x:Key="Grp_Record">Recording &amp; tracking</sys:String>
+    <sys:String x:Key="Txt_RecordNote">The recording runs on the camera with the settings set there, while the live video keeps running.</sys:String>
+    <sys:String x:Key="Btn_RecordStart">Start recording</sys:String>
+    <sys:String x:Key="Btn_RecordStop">Stop recording</sys:String>
+    <sys:String x:Key="Lb_Record">Recording:</sys:String>
+    <sys:String x:Key="Txt_TrackNote">Deep tracking works like one press on the camera's joystick: the camera looks for the subject itself and follows it.</sys:String>
+    <sys:String x:Key="Btn_TrackStart">Start deep tracking</sys:String>
+    <sys:String x:Key="Btn_TrackStop">Stop deep tracking</sys:String>
+    <sys:String x:Key="Lb_Track">Deep tracking:</sys:String>
+    <sys:String x:Key="Grp_Preview">Live preview in the app</sys:String>
+    <sys:String x:Key="Chk_Preview">Show preview</sys:String>
+    <sys:String x:Key="Txt_PreviewNote">The preview reads the same image memory the virtual camera uses — no second video request to the camera. The tracked box is drawn on top.</sys:String>
+    <sys:String x:Key="Val_RecordIdle">idle</sys:String>
+    <sys:String x:Key="Val_RecordUnknown">unknown</sys:String>
+    <sys:String x:Key="Val_RecordRunning">recording {0}, {1} s</sys:String>
+    <sys:String x:Key="Val_TrackOff">off</sys:String>
+    <sys:String x:Key="Val_TrackOn">active {0}</sys:String>
+    <sys:String x:Key="Val_PreviewUnavailable">no image memory from the service yet</sys:String>
+    <sys:String x:Key="Log_RecordFile">Recording saved: {0}</sys:String>
+    <sys:String x:Key="Act_RecordStart">Start recording</sys:String>
+    <sys:String x:Key="Act_RecordStop">Stop recording</sys:String>
+    <sys:String x:Key="Act_TrackStart">Start deep tracking</sys:String>
+    <sys:String x:Key="Act_TrackStop">Stop deep tracking</sys:String>
+    <sys:String x:Key="Rep_RecordNotRunning">Recording does not run ({0})</sys:String>
+    <sys:String x:Key="Rep_TrackNotRunning">Tracking does not engage ({0})</sys:String>
+    <sys:String x:Key="Log_PreviewNoRing">Preview: no image memory — {0}</sys:String>
+    <sys:String x:Key="Log_PreviewStarted">Preview: image memory “{0}” {1}×{2}</sys:String>
+    <sys:String x:Key="Log_PreviewStopped">Preview stopped: {0}</sys:String>
+
     <!-- Main window: advanced -->
     <sys:String x:Key="Exp_Advanced">Advanced (service, diagnostics)</sys:String>
     <sys:String x:Key="Lb_CameraIp">Camera IP:</sys:String>

@@ -353,11 +353,28 @@ internal static class LunaBridgeEngine
                 // camera changed something itself). Null until the first read - the UI shows "unbekannt"
                 // rather than inventing a page.
                 Image: link.LastImageSettings,
-                Version: LunaVersion.Current));
+                // Recording and deep tracking: both come from the camera itself (8208/cmd 15 for the
+                // capture, the 0x85 stream samples for the track), never from our own request.
+                Capture: link.LastCaptureStatus is { } cap
+                    ? new LunaCaptureState(cap.IsCapturing, cap.State.ToString(), cap.CaptureTimeSeconds,
+                                           link.LastRecordFile)
+                    : null,
+                Track: link.LastTrackData is { } trk
+                    ? new LunaTrackState(link.IsTracking, trk.State.ToString(),
+                                         trk.Rect?.X, trk.Rect?.Y, trk.Rect?.Width, trk.Rect?.Height,
+                                         link.TrackFrames)
+                    : null,
+                // The ring this service publishes - the WPF app opens it read-only for its own preview.
+                RingName: ringName,
+                Version: LunaVersion.Current),
+                // Every control round trip goes into the same log as the link traffic: when a button in the
+                // app does nothing, the first question is always "which command actually reached the camera".
+                log: line => Console.WriteLine(line));
             var server = new LunaControlServer(controlPipe, handler.HandleAsync);
             Console.WriteLine($"[ctl ] control pipe '{server.PipeName}' bereit " +
                               "(status, set-angle, get-angle, back-center, wake-head, acquire-live, " +
-                              "release-preview, restart-live, stop-live, inject)");
+                              "release-preview, restart-live, stop-live, inject, start-record, stop-record, " +
+                              "get-record, start-track, stop-track, get-track)");
             controlTask = server.RunAsync(cts.Token);
         }
         else

@@ -122,6 +122,43 @@ public sealed class LunaControlClient : IAsyncDisposable
     public Task<LunaResponse?> InjectAsync(int code, string? hexBody = null, CancellationToken ct = default)
         => SendAsync(new LunaRequest(LunaControlCommands.Inject, Code: code, Body: hexBody), ct);
 
+    // ---- recording (cmd 4 / 5 / 15) ----------------------------------------
+
+    /// <summary>
+    /// Start a recording on the camera; the live stream keeps running. <paramref name="mode"/> is a
+    /// <c>CaptureMode</c> name ("normal", "timeshift", ...), null = normal video. The response's
+    /// <see cref="LunaResponse.Capture"/> is the camera's own read-back - check
+    /// <c>Capture.Capturing</c>, not <c>Ok</c>.
+    /// </summary>
+    public Task<LunaResponse?> StartRecordAsync(string? mode = null, CancellationToken ct = default)
+        => SendAsync(new LunaRequest(LunaControlCommands.StartRecord, Mode: mode), ct);
+
+    /// <summary>Stop the recording. On success the response carries the file in
+    /// <c>Capture.File</c> and in <see cref="LunaResponse.Detail"/>.</summary>
+    public Task<LunaResponse?> StopRecordAsync(string? mode = null, CancellationToken ct = default)
+        => SendAsync(new LunaRequest(LunaControlCommands.StopRecord, Mode: mode), ct);
+
+    /// <summary>Read the capture status back (cmd 15) without changing anything.</summary>
+    public Task<LunaResponse?> GetRecordAsync(CancellationToken ct = default)
+        => SendAsync(new LunaRequest(LunaControlCommands.GetRecord), ct);
+
+    // ---- deep tracking (cmd 246 / 231 / 239) -------------------------------
+
+    /// <summary>
+    /// Turn the camera's deep tracking on - the counterpart to a single joystick press. The verdict is
+    /// <c>Track.Tracking</c> in the response (and the <c>0x85</c> sample counter), not <c>Ok</c>.
+    /// </summary>
+    public Task<LunaResponse?> StartTrackAsync(CancellationToken ct = default)
+        => SendAsync(new LunaRequest(LunaControlCommands.StartTrack), ct);
+
+    /// <summary>Turn deep tracking off.</summary>
+    public Task<LunaResponse?> StopTrackAsync(CancellationToken ct = default)
+        => SendAsync(new LunaRequest(LunaControlCommands.StopTrack), ct);
+
+    /// <summary>Ask the camera for its tracking state (cmd 239).</summary>
+    public Task<LunaResponse?> GetTrackAsync(CancellationToken ct = default)
+        => SendAsync(new LunaRequest(LunaControlCommands.GetTrack), ct);
+
     public async ValueTask DisposeAsync()
     {
         await _gate.WaitAsync();

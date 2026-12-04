@@ -144,6 +144,24 @@ public sealed class CameraLink : IAsyncDisposable
     private double _lastZoom = double.NaN;
     /// <summary>Last image settings page the camera reported - see <see cref="LastImageSettings"/>.</summary>
     private ImageSettings? _lastImageSettings;
+
+    /// <summary>Last capture status the camera reported (8208, 8230, cmd 15) - see <see cref="LastCaptureStatus"/>.</summary>
+    private LunaCapture.CaptureStatus? _lastCapture;
+
+    /// <summary>Last deep-track sample from the <c>0x85</c> media frames - see <see cref="LastTrackData"/>.</summary>
+    private LunaTracking.TrackData? _lastTrack;
+
+    /// <summary>Deep-track samples seen since the session started (the counter that proves tracking runs).</summary>
+    private long _trackFrames;
+
+    /// <summary><c>Environment.TickCount64</c> of the last <c>0x85</c> sample - see <see cref="IsTracking"/>.</summary>
+    private long _lastTrackTick;
+
+    /// <summary>File the last stop reported ("/DCIM/Camera01/VID_....mp4"), for the UI log. Null until one arrives.</summary>
+    private string? _lastRecordFile;
+    /// <summary>Armed only while a stop is in flight: the camera names the finished file in a message of
+    /// its own, which may arrive after the cmd-5 reply - the stop waits on this instead of guessing.</summary>
+    private TaskCompletionSource<string>? _recordFileWait;
     /// <summary>1 when the camera changed an image option on its own and the page must be read back
     /// before it is shown - see <see cref="ImageSettingsStale"/>.</summary>
     private int _imageSettingsStale;
@@ -167,6 +185,18 @@ public sealed class CameraLink : IAsyncDisposable
     public event Action<VideoAccessUnit>? VideoFrame;
     public event Action<int, int, int>? StreamGeometry; // width, height, fps
     public event Action<string>? Log;
+
+    /// <summary>
+    /// Fires whenever the camera reports a new capture status: its own <c>8208</c>/<c>8230</c>
+    /// notifications and every <c>cmd 15</c> read-back. The UI's recording lamp hangs off this.
+    /// </summary>
+    public event Action<LunaCapture.CaptureStatus>? CaptureChanged;
+
+    /// <summary>
+    /// Fires on every <c>0x85</c> deep-track sample - 30 per second while tracking runs, so a
+    /// subscriber must be cheap and must not log per frame.
+    /// </summary>
+    public event Action<LunaTracking.TrackData>? TrackDataReceived;
 
     /// <summary>
     /// Every inbound type-4 message: the camera's notifications (8234 geometry, 8302 gimbal state)
@@ -298,11 +328,20 @@ public sealed class CameraLink : IAsyncDisposable
                 switch (frame.Type)
                 {
                     case Ucd2FrameType.Media:
-                        if (LunaMediaPayload.TryParse(frame, out var p) && p is not null
-                            && p.Subtype == LunaMediaSubtype.Video)
+                        if (LunaMediaPayload.TryParse(frame, out var p) && p is not null)
                         {
-                            VideoAusReceived++;
-                            VideoFrame?.Invoke(new VideoAccessUnit(p.Data, (long)p.TimestampMs));
+                            if (p.Subtype == LunaMediaSubtype.Video)
+                            {
+                                VideoAusReceived++;
+                                VideoFrame?.Invoke(new VideoAccessUnit(p.Data, (long)p.TimestampMs));
+                            }
+                            else if (p.Subtype == LunaMediaSubtype.DeepTrack)
+                            {
+                                // Deep tracking does not report itself over the control channel while it
+                                // runs - it rides in the media stream. Until now these frames were dropped,
+                                // which is why "is tracking on?" had no answer (see LunaTracking).
+                                HandleTrackFrame(p.Data);
+                            }
                         }
                         break;
                     case Ucd2FrameType.Message:
@@ -868,6 +907,182 @@ public sealed class CameraLink : IAsyncDisposable
     /// </remarks>
     public double LastZoom => Volatile.Read(ref _lastZoom);
 
+    // ---- recording (cmd 4 / 5 / 15) ----------------------------------------
+
+    /// <summary>
+    /// Last capture status the camera reported (notification <c>8208</c> or a <c>cmd 15</c> read-back),
+    /// null while nothing was read yet. <see cref="LunaCapture"/> carries the measured wire format.
+    /// </summary>
+    public LunaCapture.CaptureStatus? LastCaptureStatus => Volatile.Read(ref _lastCapture);
+
+    /// <summary>True while the camera says it is capturing - the UI's recording lamp.</summary>
+    public bool IsRecording => Volatile.Read(ref _lastCapture)?.IsCapturing == true;
+
+    /// <summary>File the last <see cref="StopCaptureAsync"/> produced ("/DCIM/Camera01/VID_....mp4").</summary>
+    public string? LastRecordFile => Volatile.Read(ref _lastRecordFile);
+
+    /// <summary>
+    /// Start a recording on the camera while the live stream keeps running (measured to work, see
+    /// <see cref="LunaCapture"/>). The camera's <c>code=200</c> only means "accepted" - the verdict is
+    /// the read-back, so this returns false when the camera did not report a running capture.
+    /// </summary>
+    public async Task<bool> StartCaptureAsync(CaptureMode mode = CaptureMode.Normal, TimeSpan? timeout = null)
+    {
+        var t = timeout ?? TimeSpan.FromSeconds(3);
+        if (!await TrySendAsync(LunaCapture.StartCapture, LunaCapture.StartBody(mode), t)) return false;
+        // The 8208 notification usually beats the read-back; give it a moment before asking.
+        await Task.Delay(300).ConfigureAwait(false);
+        var status = await GetCaptureStatusAsync(t);
+        return status?.IsCapturing == true;
+    }
+
+    /// <summary>
+    /// Stop the running recording. The reply carries the file the camera wrote
+    /// (<c>StopCaptureResp{1: Video{2: uri}}</c>) - that string is the evidence, and it is kept in
+    /// <see cref="LastRecordFile"/>. Returns false while the camera still reports a running capture.
+    /// </summary>
+    public async Task<bool> StopCaptureAsync(CaptureMode mode = CaptureMode.Normal, TimeSpan? timeout = null)
+    {
+        var t = timeout ?? TimeSpan.FromSeconds(6); // the stop writes the file to the card first
+        // The file name may come as its own message instead of (or after) the cmd-5 reply - arm a waiter
+        // so this call can still report it. Cleared in the finally.
+        var fileWait = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Volatile.Write(ref _recordFileWait, fileWait);
+        try
+        {
+            var reply = await SendRawAsync(LunaCapture.StopCapture, LunaCapture.StopBody(mode), t);
+            var file = reply is null ? null : LunaCapture.TryParseStoppedFile(reply);
+            if (file is null)
+            {
+                // Measured: ~2.7 s after the stop the camera sends the path on its own, a moment after
+                // the (empty) reply. Wait briefly instead of reporting a nameless recording.
+                using var waitCts = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+                try { file = await fileWait.Task.WaitAsync(waitCts.Token); }
+                catch (OperationCanceledException) { }
+            }
+
+            if (file is not null)
+            {
+                Volatile.Write(ref _lastRecordFile, file);
+                Log?.Invoke($"Aufnahme gespeichert: {file}");
+            }
+            await Task.Delay(300).ConfigureAwait(false);
+            var status = await GetCaptureStatusAsync(t);
+            return status?.IsCapturing == false;
+        }
+        finally
+        {
+            Volatile.Write(ref _recordFileWait, null);
+        }
+    }
+
+    /// <summary>
+    /// Read the capture status back (cmd 15) and feed it to <see cref="CaptureChanged"/>.
+    /// Null when the camera does not answer or the body carries no state.
+    /// </summary>
+    public async Task<LunaCapture.CaptureStatus?> GetCaptureStatusAsync(TimeSpan? timeout = null)
+    {
+        var reply = await SendRawAsync(LunaCapture.GetCaptureStatus, Array.Empty<byte>(),
+                                       timeout ?? TimeSpan.FromSeconds(2));
+        if (reply is null || !LunaCapture.TryParseStatus(reply, out var status)) return null;
+        Volatile.Write(ref _lastCapture, status);
+        CaptureChanged?.Invoke(status);
+        return status;
+    }
+
+    // ---- deep tracking (cmd 246 / 230 / 231 / 239) -------------------------
+
+    /// <summary>Last <c>0x85</c> sample - see <see cref="LunaTracking.TrackData"/>.</summary>
+    public LunaTracking.TrackData? LastTrackData => Volatile.Read(ref _lastTrack);
+
+    /// <summary>Number of <c>0x85</c> samples seen since the session started.</summary>
+    public long TrackFrames => Volatile.Read(ref _trackFrames);
+
+    /// <summary>
+    /// True while the camera holds a subject <b>and</b> still sends samples for it. The staleness test
+    /// matters: when tracking ends the camera simply stops sending <c>0x85</c> frames, so the last
+    /// sample keeps saying "active" forever - without the timestamp check the lamp would never go out.
+    /// </summary>
+    public bool IsTracking
+    {
+        get
+        {
+            var d = Volatile.Read(ref _lastTrack);
+            if (d is null || !d.IsTracking) return false;
+            return Environment.TickCount64 - Volatile.Read(ref _lastTrackTick) < TrackStaleMs;
+        }
+    }
+
+    /// <summary>No <c>0x85</c> sample for this long = tracking is over (the camera sends ~30/s).</summary>
+    private const long TrackStaleMs = 1000;
+
+    /// <summary>
+    /// Turn deep tracking on - the app's counterpart to a single joystick press at the camera.
+    /// <para>
+    /// <b>Measured:</b> <c>cmd 246 START_TRACK_AUTO_DETECT</c> with an <b>empty</b> body is what a single
+    /// joystick press sends, and it is enough on its own - the camera goes <c>End</c> -> <c>Active</c> and
+    /// starts sending <c>0x85</c> frames within ~1 s (rect x=0.45 y=0.23 w=0.13 h=0.31 on a person).
+    /// <c>cmd 230 OPEN_TRACKING</c> is <b>not</b> needed; it was tried as a fallback and removed, because a
+    /// second command that does something else when the first one merely found no subject is a risk, not a
+    /// safety net. The <c>code=200</c> acknowledgement says nothing - the stream decides, so this waits for
+    /// a <c>0x85</c> frame and reports what really happened.
+    /// </para>
+    /// </summary>
+    public async Task<bool> StartDeepTrackAsync(TimeSpan? timeout = null)
+    {
+        var window = timeout ?? TimeSpan.FromSeconds(4);
+        if (!await TrySendAsync(LunaTracking.StartTrackAutoDetect, Array.Empty<byte>(), TimeSpan.FromSeconds(2)))
+            return false;
+        return await WaitForTrackStartAsync(window);
+    }
+
+    /// <summary>Turn deep tracking off: <c>cmd 231 CLOSE_TRACKING</c>, then <c>cmd 238 CANCEL_TRACKING</c>
+    /// if the stream keeps reporting an active track.</summary>
+    public async Task<bool> StopDeepTrackAsync(TimeSpan? timeout = null)
+    {
+        var window = timeout ?? TimeSpan.FromSeconds(3);
+        if (await TrySendAsync(LunaTracking.CloseTracking, Array.Empty<byte>(), TimeSpan.FromSeconds(2))
+            && await WaitForTrackStopAsync(window)) return true;
+
+        if (await TrySendAsync(LunaTracking.CancelTracking, Array.Empty<byte>(), TimeSpan.FromSeconds(2))
+            && await WaitForTrackStopAsync(window)) return true;
+
+        return false;
+    }
+
+    /// <summary>Ask the camera for its tracking state (cmd 239). Null when it does not answer.</summary>
+    public async Task<LunaTracking.TrackReport?> GetTrackReportAsync(TimeSpan? timeout = null)
+    {
+        var reply = await SendRawAsync(LunaTracking.GetPtzTrackState, Array.Empty<byte>(),
+                                       timeout ?? TimeSpan.FromSeconds(2));
+        return reply is not null && LunaTracking.TryParseReport(reply, out var report) ? report : null;
+    }
+
+    /// <summary>Wait for the first <c>0x85</c> frame after a start request.</summary>
+    private async Task<bool> WaitForTrackStartAsync(TimeSpan window)
+    {
+        var until = DateTime.UtcNow + window;
+        long start = Volatile.Read(ref _trackFrames);
+        while (DateTime.UtcNow < until)
+        {
+            if (Volatile.Read(ref _trackFrames) > start) return true;
+            try { await Task.Delay(200).ConfigureAwait(false); } catch { }
+        }
+        return false;
+    }
+
+    /// <summary>Wait until the camera stopped sending track samples (or reports a finished track).</summary>
+    private async Task<bool> WaitForTrackStopAsync(TimeSpan window)
+    {
+        var until = DateTime.UtcNow + window;
+        while (DateTime.UtcNow < until)
+        {
+            if (!IsTracking) return true;
+            try { await Task.Delay(200).ConfigureAwait(false); } catch { }
+        }
+        return false;
+    }
+
     /// <summary>
     /// Hexdarstellung fuer das Protokoll: die ganze Nachricht bis <paramref name="max"/> Byte, darueber
     /// gekuerzt <b>mit</b> Marker. Ein stilles Abschneiden hat schon einmal ein Byte verschluckt - die
@@ -958,11 +1173,82 @@ public sealed class CameraLink : IAsyncDisposable
                 }
             }
         }
+        else if (m.Code == LunaCapture.CurrentCaptureStatus) // notification 8208
+        {
+            // Body is the bare CameraCaptureStatus (measured: 0801 1000 3800 on a record start), while the
+            // cmd 15 reply wraps the same message - TryParseStatus accepts both.
+            if (LunaCapture.TryParseStatus(m.Payload, out var status))
+            {
+                Volatile.Write(ref _lastCapture, status);
+                Log?.Invoke($"Aufnahme: {status.Describe()} (8208)");
+                CaptureChanged?.Invoke(status);
+            }
+        }
+        else if (m.Code == LunaCapture.RecordStatus) // notification 8230
+        {
+            if (LunaCapture.TryParseRecordStatus(m.Payload, out var rec))
+            {
+                Log?.Invoke($"Aufnahme-Status {rec.State} mode={rec.CaptureMode} t={rec.TimeSeconds}s (8230)");
+            }
+        }
+        else if (m.Code == LunaCapture.CaptureStopped) // notification 8201
+        {
+            var file = LunaCapture.TryParseStoppedFile(m.Payload);
+            Log?.Invoke("Aufnahme gestoppt" + (file is null ? $" (8201, body={Hex(m.Payload, 64)})" : $": {file}"));
+        }
+        else if (m.Code == LunaTracking.PtzTrackStateReport) // notification 8315
+        {
+            if (LunaTracking.TryParseReport(m.Payload, out var report))
+            {
+                Log?.Invoke($"Tracking {report.State}" +
+                            (report.State == PtzTrackState.End ? $" (Grund {report.EndReason})" : "") +
+                            (report.DetectCount > 0 ? $" - {report.DetectCount} Ziel(e)" : ""));
+            }
+        }
+        else if (m.Code == LunaCommands.ResponseOk && LunaCapture.TryParseStoppedFile(m.Payload) is { } stoppedFile)
+        {
+            // <b>Measured</b>: the camera names the finished file in its OWN message (a bare code=200
+            // carrying {1:{1:uri}}), which can arrive next to - not inside - the cmd-5 reply, whose body
+            // is sometimes empty. So take the name wherever it comes in: hand it to a pending stop, or
+            // keep it when the recording was stopped at the camera itself.
+            var waiter = Volatile.Read(ref _recordFileWait);
+            if (waiter is null)
+            {
+                Volatile.Write(ref _lastRecordFile, stoppedFile);
+                Log?.Invoke($"Aufnahme gespeichert: {stoppedFile}");
+            }
+            else
+            {
+                waiter.TrySetResult(stoppedFile);
+            }
+        }
         else
         {
             Log?.Invoke($"<- msg code={m.Code} id=0x{m.RawMessageId:X8} len={m.Payload.Length}" +
                         (m.Payload.Length > 0 ? $" body={Hex(m.Payload)}" : ""));
         }
+    }
+
+    /// <summary>
+    /// One <c>0x85</c> deep-track sample from the media stream. Logged only when the state or the
+    /// presence of a subject box changes - the camera sends these 30 times a second while tracking,
+    /// and a per-frame log line would bury everything else.
+    /// </summary>
+    private void HandleTrackFrame(ReadOnlySpan<byte> payload)
+    {
+        if (!LunaTracking.TryParseTrackData(payload, out var data)) return;
+
+        var previous = Volatile.Read(ref _lastTrack);
+        Volatile.Write(ref _lastTrack, data);
+        Volatile.Write(ref _lastTrackTick, Environment.TickCount64);
+        Interlocked.Increment(ref _trackFrames);
+        TrackDataReceived?.Invoke(data);
+
+        bool changed = previous is null
+                       || previous.State != data.State
+                       || (previous.Rect is null) != (data.Rect is null);
+        if (changed)
+            Log?.Invoke($"Tracking {data.Describe()} (0x85 #{Volatile.Read(ref _trackFrames)})");
     }
 
     private void DisposeClient()

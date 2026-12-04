@@ -86,7 +86,31 @@
             <ScrollViewer Grid.Column="0" Margin="0,0,8,0" VerticalScrollBarVisibility="Auto"
                           HorizontalScrollBarVisibility="Disabled">
                 <StackPanel>
-                <GroupBox Header="{DynamicResource Grp_Video}">
+                <GroupBox Header="{DynamicResource Grp_Preview}">
+                    <StackPanel Margin="8">
+                        <CheckBox x:Name="PreviewChk" Content="{DynamicResource Chk_Preview}"
+                                  Checked="PreviewChk_Changed" Unchecked="PreviewChk_Changed"/>
+                        <!-- Bild und Rechteck-Overlay teilen sich eine Zelle: die Canvas liegt deckungsgleich
+                             ueber dem Image, damit das Tracking-Rechteck auf dem Bild sitzt und nicht
+                             daneben, wenn das Fenster die Proportionen aendert. -->
+                        <Grid Margin="0,8,0,0" Height="230" ClipToBounds="True">
+                            <Border Background="#101010"/>
+                            <Image x:Name="PreviewImage" Stretch="Uniform"
+                                   RenderOptions.BitmapScalingMode="LowQuality"/>
+                            <Canvas x:Name="PreviewOverlay" ClipToBounds="True">
+                                <Rectangle x:Name="TrackBox" Stroke="#FF3B30" StrokeThickness="2"
+                                           Visibility="Collapsed"/>
+                            </Canvas>
+                            <TextBlock x:Name="PreviewHint" Foreground="#AAA" HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"
+                                       Margin="12" Text="{DynamicResource Val_PreviewUnavailable}"/>
+                        </Grid>
+                        <TextBlock Foreground="#777" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   Text="{DynamicResource Txt_PreviewNote}"/>
+                    </StackPanel>
+                </GroupBox>
+
+                <GroupBox Header="{DynamicResource Grp_Video}" Margin="0,10,0,0">
                     <StackPanel Margin="8">
                         <TextBlock TextWrapping="Wrap"
                                    Text="{DynamicResource Txt_VideoInfo}"/>
@@ -100,6 +124,40 @@
                         </WrapPanel>
                         <TextBlock Foreground="#777" TextWrapping="Wrap" Margin="0,4,0,0"
                                    Text="{DynamicResource Txt_ExclusiveNote}"/>
+                    </StackPanel>
+                </GroupBox>
+
+                <GroupBox Header="{DynamicResource Grp_Record}" Margin="0,10,0,0">
+                    <StackPanel Margin="8">
+                        <TextBlock TextWrapping="Wrap" Text="{DynamicResource Txt_RecordNote}"/>
+                        <WrapPanel Margin="0,8,0,0">
+                            <Button x:Name="RecordStartBtn" Content="{DynamicResource Btn_RecordStart}"
+                                    Padding="12,5" Margin="0,0,6,6" Click="RecordStart_Click"/>
+                            <Button x:Name="RecordStopBtn" Content="{DynamicResource Btn_RecordStop}"
+                                    Padding="12,5" Margin="0,0,0,6" Click="RecordStop_Click"/>
+                        </WrapPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                            <Ellipse x:Name="RecordLamp" Width="12" Height="12" Fill="#666"
+                                     VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <TextBlock x:Name="RecordStateText" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <TextBlock x:Name="RecordFileText" Foreground="#777" TextWrapping="Wrap"
+                                   Margin="0,2,0,0"/>
+
+                        <Separator Margin="0,10,0,10"/>
+
+                        <TextBlock TextWrapping="Wrap" Text="{DynamicResource Txt_TrackNote}"/>
+                        <WrapPanel Margin="0,8,0,0">
+                            <Button x:Name="TrackStartBtn" Content="{DynamicResource Btn_TrackStart}"
+                                    Padding="12,5" Margin="0,0,6,6" Click="TrackStart_Click"/>
+                            <Button x:Name="TrackStopBtn" Content="{DynamicResource Btn_TrackStop}"
+                                    Padding="12,5" Margin="0,0,0,6" Click="TrackStop_Click"/>
+                        </WrapPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                            <Ellipse x:Name="TrackLamp" Width="12" Height="12" Fill="#666"
+                                     VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <TextBlock x:Name="TrackStateText" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                        </StackPanel>
                     </StackPanel>
                 </GroupBox>
 

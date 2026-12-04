@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -39,6 +40,36 @@ public static class LunaControlCommands
     public const string GetImage = "get-image";
 
     /// <summary>
+    /// Start a recording on the camera while the live stream keeps running (cmd 4, measured to work).
+    /// Uses <see cref="LunaRequest.Mode"/> (null = normal video). Answers with
+    /// <see cref="LunaResponse.Capture"/> - the camera's own read-back, not the acknowledgement.
+    /// </summary>
+    public const string StartRecord = "start-record";
+
+    /// <summary>
+    /// Stop the running recording (cmd 5). The camera answers with the file it wrote
+    /// (<c>/DCIM/Camera01/VID_....mp4</c>), which lands in <see cref="LunaResponse.Detail"/> and in
+    /// <see cref="LunaCaptureState.File"/>.
+    /// </summary>
+    public const string StopRecord = "stop-record";
+
+    /// <summary>Read the capture status back (cmd 15) - answers with <see cref="LunaResponse.Capture"/>.</summary>
+    public const string GetRecord = "get-record";
+
+    /// <summary>
+    /// Turn the camera's deep tracking on - the app's counterpart to a single joystick press at the
+    /// camera (<c>cmd 246</c>, measured to be enough on its own). Answers with
+    /// <see cref="LunaResponse.Track"/>.
+    /// </summary>
+    public const string StartTrack = "start-track";
+
+    /// <summary>Turn deep tracking off (cmd 231).</summary>
+    public const string StopTrack = "stop-track";
+
+    /// <summary>Ask the camera for its tracking state (cmd 239) - answers with <see cref="LunaResponse.Track"/>.</summary>
+    public const string GetTrack = "get-track";
+
+    /// <summary>
     /// Reverse-engineering aid: send a raw command to the camera INSIDE the running session, so a
     /// candidate code can be tried without dropping the stream (and without blanking the camera's
     /// own display). Uses <see cref="LunaRequest.Code"/> and <see cref="LunaRequest.Body"/>.
@@ -68,7 +99,10 @@ public sealed record LunaRequest(
     string? Lens = null,
     /// <summary>Set-image only: the whole image settings page to apply. Null fields keep the model's
     /// defaults, so <c>new ImageSettings()</c> means "back to Auto".</summary>
-    ImageSettings? Image = null);
+    ImageSettings? Image = null,
+    /// <summary>start-record / stop-record only: the camera's recording mode as a name
+    /// ("normal", "timeshift", "hdr", ...). Null = <c>normal</c>, the plain video mode.</summary>
+    string? Mode = null);
 
 /// <summary>
 /// One response line. Either <c>Ok</c> with a payload (<c>Status</c> and/or an angle) or an error -
@@ -86,7 +120,52 @@ public sealed record LunaResponse(
     /// <summary>The zoom that was set, echoed back by <see cref="LunaControlCommands.SetZoom"/>.</summary>
     double? Zoom = null,
     /// <summary>The image settings page the camera reported (set-image read-back or get-image).</summary>
-    ImageSettings? Image = null);
+    ImageSettings? Image = null,
+    /// <summary>Capture snapshot for start-record / stop-record / get-record.</summary>
+    LunaCaptureState? Capture = null,
+    /// <summary>Tracking snapshot for start-track / stop-track / get-track.</summary>
+    LunaTrackState? Track = null);
+
+/// <summary>
+/// The camera's capture state as the UI needs it - built from <see cref="Link.CameraLink.LastCaptureStatus"/>.
+/// </summary>
+/// <param name="Capturing">The camera reports a running capture (<c>CaptureState != NotCapture</c>).</param>
+/// <param name="State">The camera's own state name ("NORMAL_CAPTURE", "NOT_CAPTURE", ...).</param>
+/// <param name="Seconds">Elapsed capture time the camera reports - the recording counter.</param>
+/// <param name="File">File the last stop wrote ("/DCIM/Camera01/VID_....mp4"), null until one arrives.</param>
+public sealed record LunaCaptureState(bool Capturing, string? State, uint Seconds, string? File)
+{
+    /// <summary>One line for the UI, e.g. <c>NORMAL_CAPTURE 12 s</c> or <c>bereit</c>.</summary>
+    public string Text => Capturing ? $"{State} {Seconds} s" : "bereit";
+}
+
+/// <summary>
+/// The camera's deep-tracking state as the UI needs it - built from the <c>0x85</c> stream samples
+/// (<see cref="Link.CameraLink.LastTrackData"/>) and the camera's own report.
+/// </summary>
+/// <param name="Tracking">The camera holds a subject and still sends samples for it.</param>
+/// <param name="State">The camera's own state name ("Active", "Detecting", "End", ...).</param>
+/// <param name="X">Left edge of the tracked box, normalised 0..1 of the frame width (camera's own units).</param>
+/// <param name="Y">Top edge, normalised 0..1 of the frame height.</param>
+/// <param name="W">Width, normalised 0..1 - the preview draws the box straight from these.</param>
+/// <param name="H">Height, normalised 0..1.</param>
+/// <param name="Frames">Samples seen since the session started - the proof tracking really runs.</param>
+public sealed record LunaTrackState(bool Tracking, string? State, double? X, double? Y, double? W, double? H,
+                                   long Frames)
+{
+    /// <summary>True when the camera sent a subject box with its last sample.</summary>
+    public bool HasBox => X is not null && Y is not null && W is not null && H is not null;
+
+    /// <summary>One line for the UI, e.g. <c>Active x=0.45 y=0.23 w=0.13 h=0.31</c> or <c>aus</c>.
+    /// Invariant culture on purpose: the numbers are read back by the preview's box overlay, and a
+    /// German decimal comma in a machine-read field is a bug waiting to happen.</summary>
+    public string Text => State is null
+        ? (Frames > 0 ? $"{Frames} Frames" : "aus")
+        : (HasBox
+            ? string.Format(CultureInfo.InvariantCulture, "{0} x={1:0.00} y={2:0.00} w={3:0.00} h={4:0.00}",
+                            State, X, Y, W, H)
+            : State);
+}
 
 /// <summary>Snapshot of the service for the UI header - what is connected and what is streaming.</summary>
 /// <remarks>
@@ -126,7 +205,17 @@ public sealed record LunaStatus(
     /// The camera's image settings page as last reported (from <see cref="Link.CameraLink.LastImageSettings"/>):
     /// the read-back after a set, or the camera's own 8334 notification. Null while nothing was read yet.
     /// </summary>
-    ImageSettings? Image = null);
+    ImageSettings? Image = null,
+    /// <summary>Recording state of this camera (from the camera's own 8208/cmd 15 reports).</summary>
+    LunaCaptureState? Capture = null,
+    /// <summary>Deep-tracking state of this camera (from the 0x85 stream samples).</summary>
+    LunaTrackState? Track = null,
+    /// <summary>
+    /// Name of the shared-memory frame ring this service publishes ("LunaBridgeFrames"). The WPF app
+    /// opens the same ring read-only to show its own live preview - the ring is what makes a preview
+    /// possible without a second stream request (the camera serves only one).
+    /// </summary>
+    string? RingName = null);
 
 /// <summary>JSON options shared by both ends; the format is newline-delimited JSON in UTF-8.</summary>
 public static class LunaControlJson

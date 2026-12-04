@@ -9,6 +9,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using LunaBridge.Client.Localization;
 using LunaBridge.Core.Config;
@@ -17,6 +18,7 @@ using LunaBridge.Core.Ipc;
 using LunaBridge.Core.Networking;
 using LunaBridge.Core.Protocol;
 using LunaBridge.Core.Update;
+using LunaBridge.Core.Video;
 
 namespace LunaBridge.Client;
 
@@ -55,6 +57,23 @@ public partial class MainWindow : Window
     private readonly UpdateChecker _updates = new();
     private bool _updateBusy;
     private DateTime _lastLiveSend = DateTime.MinValue;   // Live-Regler: hoechstens ~20 Nachrichten/s
+
+    // ---- Live-Vorschau -----------------------------------------------------
+    // Die Vorschau liest denselben Bildspeicher, den die virtuelle Kamera benutzt: kein zweiter
+    // Bildabruf an die Kamera (sie bedient nur einen), kein zusaetzlicher Netzverkehr. Der Dienst
+    // veroeffentlicht den Namen des Rings im Status (RingName).
+    private FrameRing? _previewRing;       // read-only geoeffnetes Mapping; der Loop gibt es frei
+    private string? _previewRingName;      // Name, zu dem das offene Mapping gehoert
+    private WriteableBitmap? _previewBitmap;
+    private byte[]? _previewNv12;          // letztes gelesenes Bild (NV12)
+    private byte[]? _previewBgra;          // fertig konvertiertes Bild fuer WriteableBitmap
+    private CancellationTokenSource? _previewCts;
+    private int _previewW, _previewH, _previewStride;
+    private long _previewFrames;           // gezeichnete Bilder: die ehrliche Antwort auf "laeuft sie?"
+    private bool _recordBusy, _trackBusy;  // je Art ein Befehl gleichzeitig
+
+    private static readonly Brush LampOff = new SolidColorBrush(Color.FromRgb(0x66, 0x66, 0x66));
+    private static readonly Brush LampOn = new SolidColorBrush(Color.FromRgb(0xE0, 0x30, 0x20));
 
     /// <summary>Eine steuerbare Kamera: eigener Kanal, eigener letzter Status.</summary>
     private sealed class CameraEntry(string label, string pipeName, string serviceName)
@@ -318,6 +337,17 @@ public partial class MainWindow : Window
         // Sendevorgangs ist der Status aelter als das, was gerade rausgeht - dann nicht folgen.
         if (!_imageBusy && status.Image is { } image && image != _imagePage)
             ApplyImage(image);
+
+        // Aufnahme und Tracking gehoeren der KAMERA: die Anzeige folgt ihrem Status, nicht unserem
+        // letzten Klick. Damit stimmt sie auch, wenn am Geraet selbst gestartet wurde.
+        ApplyCapture(status.Capture);
+        ApplyTrack(status.Track);
+
+        // Die Vorschau haengt am Ring des Dienstes. Kommt er erst spaeter (frisch gestarteter Dienst)
+        // oder wechselt die Kamera, dann hier nachziehen - die Checkbox bleibt die Absicht des
+        // Bedieners, der Ring nur die Voraussetzung.
+        if (PreviewChk.IsChecked == true && _previewRingName != status.RingName)
+            StartPreview();
     }
 
     /// <summary>
@@ -1819,6 +1849,306 @@ public partial class MainWindow : Window
 
     private void ClearLog_Click(object sender, RoutedEventArgs e) => LogBox.Clear();
 
+    // ==================== Aufnahme (Kamera) ====================
+
+    /// <summary>
+    /// Aufnahme in der KAMERA starten - der Live-Strom laeuft dabei weiter (gemessen: die Kamera
+    /// nimmt mit ihren eigenen Einstellungen auf und bedient die Vorschau/den Strom unveraendert).
+    /// Der Knopf zeigt danach, was die Kamera meldet, nicht was wir geschickt haben.
+    /// </summary>
+    private async void RecordStart_Click(object sender, RoutedEventArgs e)
+    {
+        if (_recordBusy) return;
+        _recordBusy = true;
+        SetRecordButtons(enabled: false);
+        try
+        {
+            await RunAsync(Loc.T("Act_RecordStart"), () => Client.StartRecordAsync(), r =>
+            {
+                ApplyCapture(r.Capture);
+                // Eine angenommene Anweisung ist keine laufende Aufnahme: sagt die Kamera "laeuft
+                // nicht", steht das im Log - sonst sucht man den Fehler in der Aufnahme selbst.
+                if (r.Capture is { Capturing: false })
+                    Log(Loc.F("Rep_RecordNotRunning", r.Capture.State ?? "?"));
+            });
+        }
+        finally
+        {
+            _recordBusy = false;
+            SetRecordButtons(enabled: true);
+        }
+    }
+
+    /// <summary>Aufnahme stoppen; die Kamera nennt dabei die geschriebene Datei.</summary>
+    private async void RecordStop_Click(object sender, RoutedEventArgs e)
+    {
+        if (_recordBusy) return;
+        _recordBusy = true;
+        SetRecordButtons(enabled: false);
+        try
+        {
+            await RunAsync(Loc.T("Act_RecordStop"), () => Client.StopRecordAsync(), r => ApplyCapture(r.Capture));
+        }
+        finally
+        {
+            _recordBusy = false;
+            SetRecordButtons(enabled: true);
+        }
+    }
+
+    private void SetRecordButtons(bool enabled)
+    {
+        RecordStartBtn.IsEnabled = enabled;
+        RecordStopBtn.IsEnabled = enabled;
+    }
+
+    /// <summary>
+    /// Aufnahme-Anzeige aus der KAMERA-Meldung setzen (Ruecklesen, 8208-Meldung oder Status des
+    /// Dienstes) - nie aus dem eigenen Wunsch. Lampe grau = keine Aufnahme.
+    /// </summary>
+    private void ApplyCapture(LunaCaptureState? capture)
+    {
+        if (capture is null)
+        {
+            RecordLamp.Fill = LampOff;
+            RecordStateText.Text = Loc.T("Val_RecordUnknown");
+            return;
+        }
+
+        RecordLamp.Fill = capture.Capturing ? LampOn : LampOff;
+        RecordStateText.Text = capture.Capturing
+            ? Loc.F("Val_RecordRunning", capture.State ?? "?", capture.Seconds)
+            : Loc.T("Val_RecordIdle");
+
+        if (!string.IsNullOrWhiteSpace(capture.File))
+            RecordFileText.Text = Loc.F("Log_RecordFile", capture.File);
+    }
+
+    // ==================== Deep Tracking (Kamera) ====================
+
+    /// <summary>
+    /// Deep Tracking in der Kamera starten - das Gegenstueck zu einem Tastendruck am Joystick.
+    /// Die Kamera sucht das Motiv selbst und folgt ihm; sie meldet den Fortschritt ueber den
+    /// 0x85-Strom. "Ok" der Steuerpipe heisst hier nichts - entscheidend ist <c>Track.Tracking</c>.
+    /// </summary>
+    private async void TrackStart_Click(object sender, RoutedEventArgs e)
+    {
+        if (_trackBusy) return;
+        _trackBusy = true;
+        SetTrackButtons(enabled: false);
+        try
+        {
+            await RunAsync(Loc.T("Act_TrackStart"), () => Client.StartTrackAsync(), r =>
+            {
+                ApplyTrack(r.Track);
+                if (r.Track is { Tracking: false })
+                    Log(Loc.F("Rep_TrackNotRunning", r.Track.State ?? "?"));
+            });
+        }
+        finally
+        {
+            _trackBusy = false;
+            SetTrackButtons(enabled: true);
+        }
+    }
+
+    private async void TrackStop_Click(object sender, RoutedEventArgs e)
+    {
+        if (_trackBusy) return;
+        _trackBusy = true;
+        SetTrackButtons(enabled: false);
+        try
+        {
+            await RunAsync(Loc.T("Act_TrackStop"), () => Client.StopTrackAsync(), r => ApplyTrack(r.Track));
+        }
+        finally
+        {
+            _trackBusy = false;
+            SetTrackButtons(enabled: true);
+        }
+    }
+
+    private void SetTrackButtons(bool enabled)
+    {
+        TrackStartBtn.IsEnabled = enabled;
+        TrackStopBtn.IsEnabled = enabled;
+    }
+
+    /// <summary>Tracking-Anzeige aus dem, was die Kamera wirklich sendet (0x85-Strom).</summary>
+    private void ApplyTrack(LunaTrackState? track)
+    {
+        if (track is not { Tracking: true } t)
+        {
+            TrackLamp.Fill = LampOff;
+            TrackStateText.Text = Loc.T("Val_TrackOff");
+            return;
+        }
+
+        TrackLamp.Fill = LampOn;
+        TrackStateText.Text = Loc.F("Val_TrackOn", t.Text);
+    }
+
+    // ==================== Live-Vorschau ====================
+
+    private void PreviewChk_Changed(object sender, RoutedEventArgs e)
+    {
+        if (PreviewChk.IsChecked == true) StartPreview();
+        else StopPreview();
+    }
+
+    /// <summary>
+    /// Vorschau starten: den vom Dienst veroeffentlichten Bildspeicher read-only oeffnen und in
+    /// einem Hintergrund-Loop nach BGRA wandeln (der UI-Thread malt nur noch). Ohne Ring - Dienst
+    /// zu alt oder noch nicht bereit - bleibt der Hinweis stehen; geraten wird nichts.
+    /// </summary>
+    private void StartPreview()
+    {
+        StopPreview();
+
+        var ringName = _cameras[_selected].Status?.RingName;
+        if (string.IsNullOrWhiteSpace(ringName))
+        {
+            PreviewHint.Text = Loc.T("Val_PreviewUnavailable");
+            PreviewHint.Visibility = Visibility.Visible;
+            Log(Loc.F("Log_PreviewNoRing", Loc.T("Val_PreviewUnavailable")));
+            return;
+        }
+
+        FrameRing ring;
+        try
+        {
+            ring = FrameRing.Open(ringName);
+        }
+        catch (Exception ex)
+        {
+            PreviewHint.Text = Loc.T("Val_PreviewUnavailable");
+            PreviewHint.Visibility = Visibility.Visible;
+            Log(Loc.F("Log_PreviewNoRing", ex.Message));
+            return;
+        }
+
+        _previewRing = ring;
+        _previewRingName = ringName;
+        _previewW = ring.Width;
+        _previewH = ring.Height;
+        _previewStride = ring.Stride;
+        _previewFrames = 0;
+
+        var nv12 = new byte[ring.FrameBytes];
+        var bgra = new byte[_previewW * _previewH * 4];
+        var bitmap = new WriteableBitmap(_previewW, _previewH, 96, 96, PixelFormats.Bgra32, null);
+        _previewNv12 = nv12;
+        _previewBgra = bgra;
+        _previewBitmap = bitmap;
+
+        PreviewImage.Source = bitmap;
+        PreviewHint.Text = Loc.T("Val_PreviewUnavailable");
+        PreviewHint.Visibility = Visibility.Visible;   // bleibt, bis das erste Bild wirklich da ist
+        TrackBox.Visibility = Visibility.Collapsed;
+
+        var cts = new CancellationTokenSource();
+        _previewCts = cts;
+        int w = _previewW, h = _previewH, stride = _previewStride;
+
+        Log(Loc.F("Log_PreviewStarted", ringName, w, h));
+
+        _ = Task.Run(async () =>
+        {
+            long last = -1;
+            try
+            {
+                while (!cts.IsCancellationRequested)
+                {
+                    if (!ring.TryReadLatest(nv12, out _, out var seq) || seq == last)
+                    {
+                        await Task.Delay(8, cts.Token).ConfigureAwait(false);
+                        continue;
+                    }
+
+                    last = seq;
+                    Nv12.ToBgra32(nv12, w, h, stride, bgra);
+
+                    // Der WriteableBitmap gehoert dem UI-Thread. Das await haelt den Loop an, bis er
+                    // das Bild uebernommen hat - deshalb genuegt ein Puffer, und die Vorschau kann
+                    // dem Strom nicht davonlaufen (sie zeigt notfalls das naechste Bild, nie ein
+                    // zerrissenes).
+                    await Dispatcher.InvokeAsync(() =>
+                    {
+                        bitmap.WritePixels(new Int32Rect(0, 0, w, h), bgra, w * 4, 0);
+                        PreviewHint.Visibility = Visibility.Collapsed;
+                        _previewFrames++;
+                        DrawTrackBox();
+                    }, DispatcherPriority.Render, cts.Token).Task.ConfigureAwait(false);
+                }
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception ex)
+            {
+                _ = Dispatcher.InvokeAsync(() => Log(Loc.F("Log_PreviewStopped", ex.Message)));
+            }
+            finally
+            {
+                // Den Ring gibt der Loop frei: er haelt ihn noch, waehrend er auf den UI-Thread wartet.
+                ring.Dispose();
+            }
+        });
+    }
+
+    /// <summary>Vorschau anhalten. Den Ring gibt der Loop frei, sobald er wirklich steht.</summary>
+    private void StopPreview()
+    {
+        var cts = _previewCts;
+        _previewCts = null;
+        if (cts is not null)
+        {
+            try { cts.Cancel(); } catch { /* schon entsorgt */ }
+            cts.Dispose();
+        }
+
+        _previewRing = null;
+        _previewRingName = null;
+        _previewBitmap = null;
+        _previewNv12 = null;
+        _previewBgra = null;
+
+        PreviewImage.Source = null;
+        TrackBox.Visibility = Visibility.Collapsed;
+        PreviewHint.Text = Loc.T("Val_PreviewUnavailable");
+        PreviewHint.Visibility = Visibility.Visible;
+        _previewFrames = 0;
+    }
+
+    /// <summary>
+    /// Das Tracking-Rechteck auf das Bild legen. Die Kamera liefert es in Anteilen der Bildbreite
+    /// (0..1); das Bild wird aber "Uniform" eingepasst, also mit ungleichen Raendern. Ohne diese
+    /// Rechnung sitzt der Rahmen neben dem Motiv, sobald das Fenster nicht im Bildseitenverhaeltnis ist.
+    /// </summary>
+    private void DrawTrackBox()
+    {
+        if (_cameras[_selected].Status?.Track is not { Tracking: true, HasBox: true } t)
+        {
+            TrackBox.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        double cw = PreviewOverlay.ActualWidth, ch = PreviewOverlay.ActualHeight;
+        if (cw <= 1 || ch <= 1 || _previewW <= 0 || _previewH <= 0)
+        {
+            TrackBox.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        double scale = Math.Min(cw / _previewW, ch / _previewH);
+        double drawW = _previewW * scale, drawH = _previewH * scale;
+        double offsetX = (cw - drawW) / 2, offsetY = (ch - drawH) / 2;
+
+        TrackBox.Width = Math.Max(1, t.W!.Value * drawW);
+        TrackBox.Height = Math.Max(1, t.H!.Value * drawH);
+        Canvas.SetLeft(TrackBox, offsetX + t.X!.Value * drawW);
+        Canvas.SetTop(TrackBox, offsetY + t.Y!.Value * drawH);
+        TrackBox.Visibility = Visibility.Visible;
+    }
+
     private void Log(string line)
     {
         LogBox.AppendText($"{DateTime.Now:HH:mm:ss}  {line}{Environment.NewLine}");
@@ -1831,6 +2161,7 @@ public partial class MainWindow : Window
     {
         base.OnClosed(e);
         _timer.Stop();
+        StopPreview();   // der Vorschau-Loop darf den Prozess nicht am Leben halten
         // Der Dienst laeuft bewusst weiter: OBS liest den Ring ueber den DirectShow-Filter,
         // das Schliessen des Steuerfensters darf den Stream nicht abreissen.
         if (_service is { HasExited: false })
