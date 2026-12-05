@@ -56,6 +56,14 @@ internal static class LunaBridgeEngine
         bool ndiOn = true;             // NDI-Ausgabe (Quelle im Netz); --no-ndi schaltet sie ab
         string? ndiName = null;        // Quellname; leer = aus --vcam-name ableiten (Mehr-Kamera)
 
+        // Qualitaets-Pipeline (Upscaling/HW-Decode/Schaerfen). Default = bisheriges Verhalten.
+        UpscaleBackend upscale = UpscaleBackend.Off;
+        string? upscaleAlgo = null;
+        HwDecodeBackend hwdec = HwDecodeBackend.Off;
+        SharpenMode sharpen = SharpenMode.Off;
+        float sharpenStrength = 0.4f;
+        DenoiseMode denoise = DenoiseMode.Off;
+
         for (int i = 0; i < args.Length; i++)
         {
             switch (args[i])
@@ -96,14 +104,33 @@ internal static class LunaBridgeEngine
                     break;
                 case "--no-ndi": ndiOn = false; break;
                 case "--ndi-name": ndiName = args[++i]; break;
+                case "--upscale": upscale = VideoPipelineOptions.ParseUpscale(args[++i]); break;
+                case "--upscale-algo": upscaleAlgo = args[++i]; break;
+                case "--hwdec": hwdec = VideoPipelineOptions.ParseHwDecode(args[++i]); break;
+                case "--sharpen": sharpen = VideoPipelineOptions.ParseSharpen(args[++i]); break;
+                case "--sharpen-strength":
+                    sharpenStrength = float.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture);
+                    break;
+                case "--denoise": denoise = VideoPipelineOptions.ParseDenoise(args[++i]); break;
             }
         }
+
+        var pipeline = new VideoPipelineOptions
+        {
+            Upscale = upscale,
+            UpscaleAlgo = upscaleAlgo,
+            HwDecode = hwdec,
+            Sharpen = sharpen,
+            SharpenStrength = sharpenStrength,
+            Denoise = denoise,
+        };
 
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(token);
         if (seconds > 0) cts.CancelAfter(TimeSpan.FromSeconds(seconds));
         Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
 
         Console.WriteLine($"lunabridge-service — {ip}:6666 -> {width}x{height} -> ring '{ringName}'");
+        if (pipeline.Describe() != "off") Console.WriteLine($"[pipe ] quality pipeline: {pipeline.Describe()}");
 
         // Adapterbindung aufloesen. Die ifIndex ist NICHT stabil: Windows gibt demselben Adapter nach
         // einem Reboot, einer Treiberneuinstallation oder einem USB-Umstecken eine neue Nummer
@@ -139,6 +166,24 @@ internal static class LunaBridgeEngine
         // sieht der Frame Server (NT AUTHORITY\LocalService, Sitzung 0) ihn nicht
         // (OpenFileMapping -> GetLastError=2) und liefert stillschweigend das Ersatzbild.
         // Ein Fehlschlag ist nicht fatal: der DirectShow-Filter bedient OBS/ffmpeg weiter.
+        // Die Media-Source muss die Geometrie auch dann kennen, wenn der Ring gerade
+        // nicht offen ist: der Kamera-Frame-Server uebernimmt ihre Formate beim
+        // Anlegen der Geraetesitzung ein einziges Mal. Ohne diesen Eintrag faellt die
+        // Source auf 1280x720 zurueck, und die Kamera bleibt dauerhaft 720p, selbst
+        // wenn der Ring 1920x1080 liefert (Symptom 2026-12-05 an "LunaBridge 2").
+        try
+        {
+            using var ringKey = Microsoft.Win32.Registry.LocalMachine.CreateSubKey(
+                $@"SOFTWARE\LunaBridge\Rings\{ringName}");
+            ringKey?.SetValue("Width", width, Microsoft.Win32.RegistryValueKind.DWord);
+            ringKey?.SetValue("Height", height, Microsoft.Win32.RegistryValueKind.DWord);
+            Console.WriteLine($"[ring ] geometry {width}x{height} -> HKLM\\SOFTWARE\\LunaBridge\\Rings\\{ringName}");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[ring ] WARNING: geometry not stored in registry: {ex.Message}");
+        }
+
         VirtualCameraHost? vcam = null;
         if (vcamOn)
         {
@@ -167,7 +212,7 @@ internal static class LunaBridgeEngine
             Console.WriteLine("[ndi ] output disabled (--no-ndi)");
         }
 
-        using var decoder = new FfmpegHevcDecoder(width, height, ffmpegPath);
+        using var decoder = new FfmpegHevcDecoder(width, height, pipeline, ffmpegPath);
         var startCodes = string.IsNullOrWhiteSpace(startSeq)
             // Auth + live. The gimbal start pose (226 BACK_CENTER) is NOT sent here: it is ACKed but ignored
             // before the live pipeline runs, so CameraLink sends it once the camera reports a running stream
