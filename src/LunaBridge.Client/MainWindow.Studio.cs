@@ -480,6 +480,7 @@ public partial class MainWindow
         var set = PresetsOf(cam);
         var active = ActivePresetSlot(cam);
         var tallyKnown = NdiTallyText.TryParse(status?.NdiTally, out var tally);
+        var telemetry = status?.Telemetry;
 
         return new LocalControlStatus
         {
@@ -495,10 +496,32 @@ public partial class MainWindow
             ActivePreset = active > 0 ? active : null,
             ActivePresetName = active > 0 ? set.Get(active)?.DisplayName : null,
             Presets = set.Count > 0 ? set.Describe() : null,
+            // Hardware-Telemetrie: null heisst "die Kamera hat nichts gemeldet", nicht "0". Die
+            // JSON-Ausgabe laesst null-Felder weg, ein Aufrufer kann also "unbekannt" von "leer"
+            // unterscheiden. Ein Regie-Skript darf eine fehlende Batteriemeldung nicht als 0 %
+            // lesen und die Aufnahme abbrechen.
+            BatteryPercent = telemetry?.BatteryPercent,
+            BatteryCharging = telemetry?.BatteryOnAdapter,
+            SdFreeBytes = telemetry?.SdFreeBytes,
+            SdTotalBytes = telemetry?.SdTotalBytes,
+            SdRemainingSeconds = telemetry?.SdRemainingSeconds is { } secs ? (uint)secs : null,
+            Temperature = DescribeTemperature(telemetry),
             Ndi = status?.Ndi,
             Pipeline = status?.Pipeline,
             Note = status?.Note,
         };
+    }
+
+    /// <summary>
+    /// Temperatur fuer <c>/api/status</c> als eine Zeile ("camera 38 °C, middle"), oder null wenn
+    /// die Kamera keine gemeldet hat. Eine hohe Temperatur wird mit ausgegeben, damit ein
+    /// Regie-Skript darauf reagieren kann, ohne die Zahl selbst zu deuten.
+    /// </summary>
+    private static string? DescribeTemperature(LunaTelemetryState? telemetry)
+    {
+        if (telemetry?.CamTempC is not { } value) return null;
+        var state = telemetry.CamTempState;
+        return state is null ? $"{value} °C" : $"{value} °C, {state}";
     }
 
     /// <summary>Beendet den Endpoint beim Schliessen des Fensters.</summary>

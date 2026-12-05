@@ -17,7 +17,17 @@ public sealed class CameraLinkOptions
     /// only reliable discriminator. See <see cref="Networking.SocketPinning"/>. Measured
     /// 2026-11-29: ifIndex 39 -> camera A, 46 -> camera B, both at 192.168.42.1.
     /// </summary>
-    public int? NetworkInterfaceIndex { get; init; }
+    public int? NetworkInterfaceIndex { get; set; }
+
+    /// <summary>
+    /// Re-resolve the adapter index before every connect attempt; wins over
+    /// <see cref="NetworkInterfaceIndex"/> when set. The number Windows hands out is not stable —
+    /// reboot, driver reinstall or USB re-plug give the same adapter a new one (measured
+    /// 2026-12-05: one stick moved 19 -> 20), and a service usually starts before its adapter
+    /// enumerates, so a pin taken once at startup goes stale and every retry dies with
+    /// "invalid argument" until the process is restarted. With this delegate the retry heals itself.
+    /// </summary>
+    public Func<int?>? ResolveInterfaceIndex { get; init; }
 
     /// <summary>
     /// Optional source address to bind to. Only meaningful while the two links' local
@@ -151,6 +161,30 @@ public sealed class CameraLink : IAsyncDisposable
     /// <summary>Last deep-track sample from the <c>0x85</c> media frames - see <see cref="LastTrackData"/>.</summary>
     private LunaTracking.TrackData? _lastTrack;
 
+    /// <summary>Akkustand der Kamera (8195/8196) - see <see cref="LastBattery"/>.</summary>
+    private LunaBatteryInfo? _lastBattery;
+    /// <summary>Speicherzustand der Kamera (Antwort auf cmd 166 bzw. 8198) - see <see cref="LastStorage"/>.</summary>
+    private LunaStorageState? _lastStorage;
+    /// <summary>Temperatur der Kamera (8214) - see <see cref="LastTemperature"/>.</summary>
+    private LunaTemperatureInfo? _lastTemperature;
+    /// <summary>Restaufnahme laut Kamera (8225) - see <see cref="LastRemain"/>.</summary>
+    private LunaRemainInfo? _lastRemain;
+
+    /// <summary>
+    /// <c>Environment.TickCount64</c> des letzten Speicherabrufs (cmd 166). Der Speicherzustand
+    /// kommt nicht von selbst: 8198 feuert nur beim Wechsel (Karte rein/raus, Formatieren), der
+    /// Fuellstand aendert sich aber beim Aufnehmen staendig. Deshalb regelmaessig nachfragen -
+    /// hoechstens alle <see cref="TelemetryPollInterval"/>.
+    /// </summary>
+    private long _lastStoragePollTick;
+
+    /// <summary>
+    /// Abstand zwischen zwei Speicherabrufen. 30 s ist bewusst traege: die Abfrage ist reine
+    /// Leseabfrage und die Zahl der Restaufnahme muss nicht sekundengenau sein; der Keepalive
+    /// (10 s) haelt die Sitzung ohnehin offen.
+    /// </summary>
+    public TimeSpan TelemetryPollInterval { get; init; } = TimeSpan.FromSeconds(30);
+
     /// <summary>Deep-track samples seen since the session started (the counter that proves tracking runs).</summary>
     private long _trackFrames;
 
@@ -191,6 +225,12 @@ public sealed class CameraLink : IAsyncDisposable
     /// notifications and every <c>cmd 15</c> read-back. The UI's recording lamp hangs off this.
     /// </summary>
     public event Action<LunaCapture.CaptureStatus>? CaptureChanged;
+    /// <summary>
+    /// Fires when the camera reported new hardware telemetry (battery, card, temperature) - see
+    /// <see cref="LastBattery"/>, <see cref="LastStorage"/>, <see cref="LastTemperature"/>.
+    /// Unlike <see cref="CaptureChanged"/> this is rare: a handful of messages per minute.
+    /// </summary>
+    public event Action? TelemetryChanged;
 
     /// <summary>
     /// Fires on every <c>0x85</c> deep-track sample - 30 per second while tracking runs, so a
@@ -240,6 +280,21 @@ public sealed class CameraLink : IAsyncDisposable
     {
         var client = new TcpClient(AddressFamily.InterNetwork) { NoDelay = true };
         // Pin to the adapter BEFORE connecting - IP_UNICAST_IF is only read on the way out.
+        // Fresh lookup per attempt: the index is not stable across reboots/re-plugs and a service
+        // usually starts before its adapter enumerates, so a pin taken once at startup can point at
+        // a foreign adapter and every retry then fails with "invalid argument" until someone
+        // restarts us. Keeping the last known good pin when the lookup comes back empty means a
+        // momentary gap cannot silently un-pin the session (Windows would then guess the adapter).
+        if (_opt.ResolveInterfaceIndex is { } resolve)
+        {
+            var fresh = resolve();
+            if (fresh is int f and > 0)
+            {
+                if (_opt.NetworkInterfaceIndex is int was && was != f)
+                    Log?.Invoke($"adapter index moved {was} -> {f}, re-pinned");
+                _opt.NetworkInterfaceIndex = f;
+            }
+        }
         var pin = LunaBridge.Core.Networking.SocketPinning.Apply(
             client.Client, _opt.NetworkInterfaceIndex, _opt.LocalAddress);
         if (pin is not null) Log?.Invoke($"socket pinned: {pin}");
@@ -283,6 +338,36 @@ public sealed class CameraLink : IAsyncDisposable
             catch (OperationCanceledException) { }
             catch (Exception ex) { Log?.Invoke($"keepalive stopped: {ex.Message}"); }
             if (sent > 0) Log?.Invoke($"keepalive ended after {sent} heartbeat(s)");
+        }, ct);
+
+        // Hardware-Telemetrie nachfragen. Der Akku kommt von selbst (8195), der Kartenfuellstand
+        // nicht: 8198 feuert nur beim Kartenwechsel, waehrend sich der freie Platz beim Aufnehmen
+        // laufend aendert. Deshalb regelmaessig cmd 166 - traege, damit es kein Gerede wird.
+        _ = Task.Run(async () =>
+        {
+            var every = TelemetryPollInterval;
+            if (every <= TimeSpan.Zero) return;
+            var everyMs = (long)every.TotalMilliseconds;
+            try
+            {
+                // Erst kurz warten: direkt nach dem Verbinden ist die Kamera mit dem Startbusy
+                // beschaeftigt, und ein Abruf mitten in der Startsequenz stoert nur.
+                await Task.Delay(every, ct);
+                while (!ct.IsCancellationRequested)
+                {
+                    if (IsConnected &&
+                        Environment.TickCount64 - Volatile.Read(ref _lastStoragePollTick) >= everyMs)
+                    {
+                        Volatile.Write(ref _lastStoragePollTick, Environment.TickCount64);
+                        await TrySendAsync(LunaTelemetry.CommandGetStorage,
+                                           LunaTelemetry.BuildGetStorageBody(),
+                                           TimeSpan.FromSeconds(3), quiet: true);
+                    }
+                    await Task.Delay(every, ct);
+                }
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception ex) { Log?.Invoke($"telemetry poll stopped: {ex.Message}"); }
         }, ct);
 
         // handshake: give the camera a moment, then wake + start live
@@ -918,6 +1003,36 @@ public sealed class CameraLink : IAsyncDisposable
     /// <summary>True while the camera says it is capturing - the UI's recording lamp.</summary>
     public bool IsRecording => Volatile.Read(ref _lastCapture)?.IsCapturing == true;
 
+    /// <summary>
+    /// Last battery the camera reported (8195/8196), or null while nothing has arrived. Null means
+    /// "unknown", not "empty" - the UI must not show 0 % for it.
+    /// </summary>
+    public LunaBatteryInfo? LastBattery => Volatile.Read(ref _lastBattery);
+
+    /// <summary>
+    /// Last card state the camera reported (reply to <c>cmd 166</c> or 8198), or null. This is
+    /// polled every <see cref="TelemetryPollInterval"/> while the link is up, because 8198 only
+    /// fires on a card change.
+    /// </summary>
+    public LunaStorageState? LastStorage => Volatile.Read(ref _lastStorage);
+
+    /// <summary>Last temperature the camera reported (8214), or null while nothing has arrived.</summary>
+    public LunaTemperatureInfo? LastTemperature => Volatile.Read(ref _lastTemperature);
+
+    /// <summary>Remaining recording time / shots the camera reported (8225), or null.</summary>
+    public LunaRemainInfo? LastRemain => Volatile.Read(ref _lastRemain);
+
+    /// <summary>
+    /// Asks the camera for card state and free space (<c>cmd 166 PHONE_COMMAND_GET_STORAGE</c>).
+    /// The reply arrives as code 166 and lands in <see cref="LastStorage"/>; false means the send
+    /// itself failed (no link), not that the camera had nothing to say.
+    /// </summary>
+    public Task<bool> QueryStorageAsync(TimeSpan? timeout = null, bool quiet = false)
+        => TrySendAsync(LunaTelemetry.CommandGetStorage,
+                        LunaTelemetry.BuildGetStorageBody(),
+                        timeout ?? TimeSpan.FromSeconds(3),
+                        quiet);
+
     /// <summary>File the last <see cref="StopCaptureAsync"/> produced ("/DCIM/Camera01/VID_....mp4").</summary>
     public string? LastRecordFile => Volatile.Read(ref _lastRecordFile);
 
@@ -1094,6 +1209,104 @@ public sealed class CameraLink : IAsyncDisposable
             ? Convert.ToHexString(payload)
             : Convert.ToHexString(payload.AsSpan(0, max)) + $"...+{payload.Length - max}B";
 
+    /// <summary>
+    /// Akku, Speicherkarte und Temperatur aus den Meldungen der Kamera. Reine Auswertung ohne
+    /// Eigeninitiative: was nicht lesbar oder unplausibel ist, wird verworfen und geloggt - ein
+    /// misslungener Parse darf nie als "0 %" oder "0 °C" in der Oberflaeche landen.
+    ///
+    /// Feldnummern und Enum-Werte kommen aus dem APK-Dump (siehe <see cref="LunaTelemetry"/>).
+    /// </summary>
+    private void HandleTelemetry(LunaMessage m)
+    {
+        switch (m.Code)
+        {
+            case LunaTelemetry.NotificationBatteryUpdate:
+            case LunaTelemetry.NotificationBatteryLow:
+                if (LunaTelemetry.TryParseBattery(m.Payload, out var battery) && battery is not null)
+                {
+                    Volatile.Write(ref _lastBattery, battery);
+                    var percent = battery.Percent is { } p ? $"{p} %" : "unbekannt";
+                    Log?.Invoke($"camera battery {percent}" +
+                                (battery.OnAdapter ? ", am Netz" : "") +
+                                (battery.TemperatureC > 0 ? $", {battery.TemperatureC} °C" : "") +
+                                $" ({m.Code})");
+                    TelemetryChanged?.Invoke();
+                }
+                else
+                {
+                    Log?.Invoke($"battery notification {m.Code} not readable (body={Hex(m.Payload, 24)})");
+                }
+                break;
+
+            case LunaTelemetry.NotificationStorageUpdate:
+            case LunaTelemetry.NotificationStorageFull:
+            case LunaTelemetry.CommandGetStorage: // Antwort auf cmd 166 (GetStorageResp)
+                if (LunaTelemetry.TryParseStorage(m.Payload, out var storage) && storage is not null)
+                {
+                    Volatile.Write(ref _lastStorage, storage);
+                    Volatile.Write(ref _lastStoragePollTick, Environment.TickCount64);
+                    Log?.Invoke($"camera storage {storage.State}" +
+                                (storage.SpaceKnown
+                                    ? $", frei {Bytes(storage.FreeBytes)} von {Bytes(storage.TotalBytes)}"
+                                    : ", ohne Platzangabe") +
+                                $" ({m.Code})");
+                    TelemetryChanged?.Invoke();
+                }
+                else
+                {
+                    // 8199 (STORAGE_FULL) kann einen leeren Rumpf haben - dann gibt es nichts zu lesen.
+                    if (m.Payload.Length > 0)
+                        Log?.Invoke($"storage notification {m.Code} not readable (body={Hex(m.Payload, 24)})");
+                }
+                break;
+
+            case LunaTelemetry.NotificationStorageLocationChange:
+                if (LunaTelemetry.TryParseLocationChange(m.Payload, out var location) && location is not null)
+                {
+                    Log?.Invoke($"camera storage location now {location} - reading the card state");
+                    // Der Standortwechsel ist der Moment, in dem sich Fuellstand und Zustand
+                    // wirklich geaendert haben - deshalb sofort nachlesen statt auf den Takt zu warten.
+                    _ = Task.Run(async () =>
+                    {
+                        try { await QueryStorageAsync(); } catch { }
+                    });
+                }
+                break;
+
+            case LunaTelemetry.NotificationCamTemperature:
+                if (LunaTelemetry.TryParseTemperature(m.Payload, out var temp) && temp is not null)
+                {
+                    Volatile.Write(ref _lastTemperature, temp);
+                    Log?.Invoke($"camera temperature {temp.ValueC} °C ({temp.State}, {temp.Tag}) (8214)");
+                    TelemetryChanged?.Invoke();
+                }
+                else
+                {
+                    Log?.Invoke($"temperature notification not readable (body={Hex(m.Payload, 24)})");
+                }
+                break;
+
+            case LunaTelemetry.NotificationEncStorageRemain:
+                if (LunaTelemetry.TryParseRemain(m.Payload, out var remain) && remain is not null)
+                {
+                    Volatile.Write(ref _lastRemain, remain);
+                    TelemetryChanged?.Invoke();
+                }
+                break;
+        }
+    }
+
+    /// <summary>Byte-Zahl kurz und lesbar fuer das Log (1,2 GB statt 1288490188).</summary>
+    private static string Bytes(long value)
+    {
+        string[] units = { "B", "kB", "MB", "GB", "TB" };
+        double v = value;
+        int u = 0;
+        while (v >= 1024 && u < units.Length - 1) { v /= 1024; u++; }
+        return string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                             $"{v:0.#} {units[u]}");
+    }
+
     private void HandleMessage(LunaMessage m)
     {
         // Resolve a pending request/response wait first (the camera echoes our message id),
@@ -1172,6 +1385,17 @@ public sealed class CameraLink : IAsyncDisposable
                     });
                 }
             }
+        }
+        else if (m.Code is LunaTelemetry.NotificationBatteryUpdate
+                      or LunaTelemetry.NotificationBatteryLow
+                      or LunaTelemetry.NotificationStorageUpdate
+                      or LunaTelemetry.NotificationStorageFull
+                      or LunaTelemetry.NotificationCamTemperature
+                      or LunaTelemetry.NotificationEncStorageRemain
+                      or LunaTelemetry.NotificationStorageLocationChange
+                      or LunaTelemetry.CommandGetStorage)
+        {
+            HandleTelemetry(m);
         }
         else if (m.Code == LunaCapture.CurrentCaptureStatus) // notification 8208
         {

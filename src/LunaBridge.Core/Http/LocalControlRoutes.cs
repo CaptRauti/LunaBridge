@@ -197,7 +197,11 @@ public sealed record LocalControlStatus
     /// <summary>Battery charge in percent, null while unknown.</summary>
     public int? BatteryPercent { get; init; }
 
-    /// <summary>True while the camera reports charging.</summary>
+    /// <summary>
+    /// True while the camera reports itself on the mains adapter (<c>PowerType ADAPTER_</c> in the
+    /// camera's own protocol), null while unknown. This is what the camera's charge indicator
+    /// hangs off; the camera does not report a separate "charging" flag.
+    /// </summary>
     public bool? BatteryCharging { get; init; }
 
     /// <summary>Free space on the camera's card in bytes, null while unknown.</summary>

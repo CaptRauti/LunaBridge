@@ -98,6 +98,18 @@ public static class LunaProto
         output.AddRange(Varint((ulong)value));
     }
 
+    /// <summary>
+    /// Wie oben, aber fuer 64-Bit-Werte. Speichergroessen der Kamera (Felder in
+    /// <c>StorageState</c>) liegen regelmaessig ueber <see cref="int.MaxValue"/>: 128 GB passen
+    /// nicht in ein <c>int</c>.
+    /// </summary>
+    public static void WriteVarintField(List<byte> output, int field, long value)
+    {
+        if (value < 0) throw new LunaBleProtocolException($"varint field {field} must not be negative");
+        WriteTag(output, field, 0);
+        output.AddRange(Varint((ulong)value));
+    }
+
     public static void WriteBytesField(List<byte> output, int field, ReadOnlySpan<byte> value)
     {
         WriteTag(output, field, 2);

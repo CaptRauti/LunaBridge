@@ -161,6 +161,10 @@
     <sys:String x:Key="Log_WlanTimeout">WLAN '{0}' did not connect within {1:0} s — is the camera switched on and in range?</sys:String>
     <sys:String x:Key="Log_WlanNoSsid">WLAN: no camera SSID configured — please set it in the settings.</sys:String>
     <sys:String x:Key="Log_WlanFailed">WLAN connection failed: {0}</sys:String>
+    <sys:String x:Key="Log_WlanSetupRetry">WLAN: no profile for '{0}' on {1} — setting it up and retrying …</sys:String>
+    <sys:String x:Key="Log_WlanSetupFailed">WLAN: could not set up the profile on {0} — details in the settings dialog.</sys:String>
+    <sys:String x:Key="Log_WlanSetupNoAdapter">WLAN: only the service knows this camera's adapter — set the profile up in the settings dialog.</sys:String>
+
     <sys:String x:Key="Log_ControlGone">Control channel gone — service stopped?</sys:String>
     <sys:String x:Key="Val_Running">running</sys:String>
     <sys:String x:Key="Val_Ring">Ring {0}×{1}</sys:String>
@@ -267,6 +271,21 @@
     <sys:String x:Key="Set_LogError">Error: {0}</sys:String>
     <sys:String x:Key="Set_LogPassword">Camera Wi-Fi password captured (it is not logged).</sys:String>
 
+    <!-- Bind the Wi-Fi profile to exactly one adapter (item 4). Deliberately its own button: this
+         step rewrites the camera profile, so the running camera Wi-Fi drops briefly. -->
+    <sys:String x:Key="Set_SetupAdapter">Bind profile to this adapter only</sys:String>
+    <sys:String x:Key="Tip_SetupAdapter">Writes the camera's Wi-Fi profile onto the selected adapter and removes it from every other wireless adapter — so the internet card can never silently join the camera. SSID and password come from the pairing.</sys:String>
+    <sys:String x:Key="Set_AdapterNeedsPairing">Pair first: without SSID and password there is no profile to write.</sys:String>
+    <sys:String x:Key="Set_AdapterNotWireless">Only a wireless adapter can carry the camera profile.</sys:String>
+    <sys:String x:Key="Set_AdapterOk">Profile bound. Saving stores this adapter for the service (--if-guid).</sys:String>
+    <sys:String x:Key="Set_AdapterFailed">The profile could not be bound — see the lines above.</sys:String>
+    <sys:String x:Key="Set_LogAdapterSetupStart">Binding the profile to "{0}" and cleaning {1} other wireless adapters …</sys:String>
+    <sys:String x:Key="Set_LogAdapterOk">The Wi-Fi profile now lives on this adapter only.</sys:String>
+    <sys:String x:Key="Set_LogAdapterFailed">The Wi-Fi profile was not applied — the verification lines above name the reason.</sys:String>
+    <sys:String x:Key="Set_LogAdapterMissing">No wireless adapter selected.</sys:String>
+    <sys:String x:Key="Set_LogAdapterNotWireless">"{0}" is not a wireless adapter — profile not written.</sys:String>
+    <sys:String x:Key="Set_LogAdapterNoCredentials">SSID or password missing — pair first.</sys:String>
+
     <!-- Several cameras: picker and overview line in the main window -->
     <sys:String x:Key="Lb_ActiveCamera">Manage camera:</sys:String>
     <sys:String x:Key="Lb_AllCameras">Cameras:</sys:String>
@@ -274,6 +293,31 @@
     <!-- Image quality (status line + profiles in "Advanced") -->
     <sys:String x:Key="Lb_Pipeline">Image quality:</sys:String>
     <sys:String x:Key="Val_PipelineUnknown">unknown (older service)</sys:String>
+
+    <!-- Hardware telemetry of the camera (status line): battery, card, temperature. Every value
+         comes from the camera's own messages; "unknown" means the camera has not reported yet -
+         it is not a zero. -->
+    <sys:String x:Key="Lb_Telemetry">Hardware:</sys:String>
+    <sys:String x:Key="Val_TelemetryUnknown">no report from the camera yet</sys:String>
+    <sys:String x:Key="Val_Battery">battery {0} %</sys:String>
+    <sys:String x:Key="Val_BatteryLow">low!</sys:String>
+    <sys:String x:Key="Val_OnAdapter">on mains</sys:String>
+    <sys:String x:Key="Val_BatteryTemp">battery {0} °C</sys:String>
+    <sys:String x:Key="Val_CardMissing">no SD card</sys:String>
+    <sys:String x:Key="Val_CardFull">SD card full</sys:String>
+    <sys:String x:Key="Val_CardFormat">SD card unformatted</sys:String>
+    <sys:String x:Key="Val_CardWriteProtect">SD card write-protected</sys:String>
+    <sys:String x:Key="Val_CardError">SD card error</sys:String>
+    <sys:String x:Key="Val_CardFormatting">SD card being formatted</sys:String>
+    <sys:String x:Key="Val_CardMounting">SD card mounting</sys:String>
+    <sys:String x:Key="Val_CardNoMount">SD card not mounted</sys:String>
+    <sys:String x:Key="Val_CardOther">SD card: {0}</sys:String>
+    <sys:String x:Key="Val_SdFree">SD free {0} of {1}</sys:String>
+    <sys:String x:Key="Val_SdFreeOnly">SD free {0}</sys:String>
+    <sys:String x:Key="Val_SdNearlyFull">nearly full!</sys:String>
+    <sys:String x:Key="Val_SdRemaining">can record {0}</sys:String>
+    <sys:String x:Key="Val_CamTemp">camera {0} °C</sys:String>
+    <sys:String x:Key="Val_CamTempHigh">hot!</sys:String>
     <sys:String x:Key="Grp_Quality">Image quality of the service</sys:String>
     <sys:String x:Key="Btn_QualityApply">Apply</sys:String>
     <sys:String x:Key="Tip_QualityApply">Writes the selected profile into this camera's service and restarts it. The video feed drops for a few seconds; Windows asks for rights (UAC).</sys:String>
@@ -381,6 +425,8 @@
 "COMPUTERNAME (LunaBridge)" in OBS (DistroAV), vMix or NDI Studio Monitor.</sys:String>
     <sys:String x:Key="Help_NdiHead">NDI output</sys:String>
     <sys:String x:Key="Help_Ndi">Each service announces its picture on the network as an NDI source named "COMPUTERNAME (LunaBridge)" — camera 2 as "COMPUTERNAME (LunaBridge 2)". Pick that source in OBS (DistroAV), vMix or NDI Studio Monitor. Requirement: the free NDI runtime (NDI Tools, from ndi.video) on this PC; without it everything else keeps working unchanged and the NDI line in the main window reports "runtime not found" — a button next to that line opens the official page. Receivers must look on the normal LAN/WLAN, not inside the camera's own subnet 192.168.42.0/24.</sys:String>
+    <sys:String x:Key="Help_TelemetryHead">Battery, card, temperature</sys:String>
+    <sys:String x:Key="Help_Telemetry">The "Hardware:" line in the main window shows what the camera itself reports: battery level, mains operation, free space on the card, remaining recording time and the sensor temperature. Only reported values are shown — if the camera has not sent anything yet, it says "no report from the camera yet" rather than 0 %. The line turns orange on a low battery (below 15 %), a nearly full card or a high temperature; that is a warning, not a recording (a recording is red). The same values appear in /api/status when the local control endpoint is enabled — there, unknown fields are omitted entirely instead of showing up as 0.</sys:String>
     <sys:String x:Key="Help_WlanHead">When no picture appears</sys:String>
     <sys:String x:Key="Help_Wlan">The order that almost always helps:
 • Is the camera in the Windows network profile? Connect once manually — Windows remembers the network.

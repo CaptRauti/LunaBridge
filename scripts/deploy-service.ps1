@@ -1,5 +1,14 @@
 # Deployt den neu gebauten Dienst nach C:\ProgramData\LunaBridge\app und startet ihn neu.
 # Muss erhoeht laufen (die DLLs sind im laufenden Prozess gesperrt).
+#
+# NICHT MEHR BENUTZEN. Dieses Skript kopiert die AUSGABE AUS bin\Debug - die ist
+# framework-dependent (runtimeconfig ohne "includedFrameworks"), das Zielverzeichnis app\ ist
+# aber self-contained. Danach startet der Dienst nicht mehr: "You must install or update .NET to
+# run this application. No frameworks were found." Ausserdem kennt es nur den ersten Dienst.
+# Richtig ist scripts\deploy-ndi.ps1 (publiziert self-contained, stoppt und startet beide Dienste).
+Write-Error 'deploy-service.ps1 ist veraltet - bitte scripts\deploy-ndi.ps1 verwenden (self-contained, beide Dienste).'
+exit 1
+
 $out = 'C:\ProgramData\LunaBridge\deploy-out.txt'
 $src = 'C:\Users\stefa\source\repos\LunaBridge\src\LunaBridge.Service\bin\Debug\net8.0-windows10.0.19041.0'
 $dst = 'C:\ProgramData\LunaBridge\app'

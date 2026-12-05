@@ -167,6 +167,40 @@ public sealed record LunaTrackState(bool Tracking, string? State, double? X, dou
             : State);
 }
 
+/// <summary>
+/// Hardware-Telemetrie einer Kamera, wie sie die Oberflaeche braucht: Akku, Speicherkarte,
+/// Temperatur. Alle Felder sind absichtlich nullable — die Kamera meldet nicht alles zu jeder
+/// Zeit, und "unbekannt" ist etwas anderes als "0 %". Gefuellt wird das ausschliesslich aus den
+/// eigenen Meldungen der Kamera (siehe <see cref="Protocol.LunaTelemetry"/>).
+/// </summary>
+public sealed record LunaTelemetryState(
+    /// <summary>Akkustand in Prozent, null solange die Kamera keinen gemeldet hat.</summary>
+    int? BatteryPercent = null,
+    /// <summary>True, wenn die Kamera am Netzteil haengt (<c>PowerType ADAPTER_</c>).</summary>
+    bool? BatteryOnAdapter = null,
+    /// <summary>Akkutemperatur in °C, null wenn nicht gemeldet.</summary>
+    int? BatteryTempC = null,
+    /// <summary>Freier Platz auf der Karte in Bytes, null wenn nicht gemeldet.</summary>
+    long? SdFreeBytes = null,
+    /// <summary>Gesamtplatz der Karte in Bytes, null wenn nicht gemeldet.</summary>
+    long? SdTotalBytes = null,
+    /// <summary>Kartenzustand als Text (<c>STOR_CS_PASS</c>, <c>STOR_CS_NOCARD</c>, ...), null wenn unbekannt.</summary>
+    string? SdState = null,
+    /// <summary>Restaufnahmezeit in Sekunden laut Kamera, null wenn nicht gemeldet.</summary>
+    long? SdRemainingSeconds = null,
+    /// <summary>Restbildzahl laut Kamera, null wenn nicht gemeldet.</summary>
+    long? SdRemainingPhotos = null,
+    /// <summary>Kameratemperatur in °C, null wenn nicht gemeldet.</summary>
+    int? CamTempC = null,
+    /// <summary>Temperaturbereich als Text (<c>TEMP_MIDDLE</c>, <c>TEMP_HIGH</c>, ...), null wenn unbekannt.</summary>
+    string? CamTempState = null)
+{
+    /// <summary>True, wenn noch nichts gemeldet wurde - dann zeigt die Oberflaeche "unbekannt".</summary>
+    public bool IsEmpty =>
+        BatteryPercent is null && BatteryTempC is null && SdFreeBytes is null &&
+        SdTotalBytes is null && SdState is null && CamTempC is null && CamTempState is null;
+}
+
 /// <summary>Snapshot of the service for the UI header - what is connected and what is streaming.</summary>
 /// <remarks>
 /// The session fields below the angle exist because a PC can run several LunaBridge services at
@@ -245,7 +279,13 @@ public sealed record LunaStatus(
     /// the service is not sending NDI at all - which is not the same as "off" and must not be shown
     /// as a green "nobody is taking this" frame.
     /// </summary>
-    string? NdiTally = null);
+    string? NdiTally = null,
+    /// <summary>
+    /// Akku, Speicherkarte und Temperatur der Kamera, aus den eigenen Meldungen des Geraets
+    /// (siehe <see cref="LunaTelemetryState"/>). Null bzw. leere Felder heissen "noch nichts
+    /// gemeldet" - die Oberflaeche schreibt dann "unbekannt" statt einer erfundenen Zahl.
+    /// </summary>
+    LunaTelemetryState? Telemetry = null);
 
 /// <summary>JSON options shared by both ends; the format is newline-delimited JSON in UTF-8.</summary>
 public static class LunaControlJson

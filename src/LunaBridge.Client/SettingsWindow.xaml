@@ -24,6 +24,13 @@
                               IsChecked="True" VerticalAlignment="Center" Click="WirelessOnly_Click"/>
                     <Button Content="{DynamicResource Set_Reload}" Padding="10,2" Margin="12,0,0,0" Click="RefreshAdapters_Click"/>
                 </StackPanel>
+                <!-- Punkt 4 (Block B): das Windows-Profil gehoert auf EINEN Adapter. Ohne diesen
+                     Knopf muss der Nutzer SSID und Passwort von Hand in die Windows-WLAN-Liste
+                     tippen - genau der Schritt, den das Programm entfernen soll. -->
+                <Button x:Name="SetupAdapterButton" Content="{DynamicResource Set_SetupAdapter}"
+                        Padding="10,4" Margin="0,8,0,0" HorizontalAlignment="Left"
+                        ToolTip="{DynamicResource Tip_SetupAdapter}" Click="SetupAdapter_Click"/>
+                <TextBlock x:Name="SetupAdapterText" TextWrapping="Wrap" Foreground="#666" Margin="0,6,0,0"/>
             </StackPanel>
         </GroupBox>
 

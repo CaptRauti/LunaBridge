@@ -232,6 +232,10 @@ internal static class LunaBridgeEngine
         {
             Host = ip,
             NetworkInterfaceIndex = pinIndex,
+            // Nach jedem Verbindungsversuch neu aufloesen: der ifIndex wandert (Reboot, Treiber,
+            // Umstecken) und der Dienst startet meist vor seinem Adapter. Ohne das bleibt ein beim
+            // Start falsch geratener Pin fuer die gesamte Laufzeit stehen.
+            ResolveInterfaceIndex = () => ResolvePinIndex(ifGuid, ifIndex, announce: false),
             LocalAddress = localAddress,
             StartSequence = startCodes,
             StartStepDelayMs = stepMs,
@@ -453,6 +457,10 @@ internal static class LunaBridgeEngine
                 // Wer das Bild gerade abgreift (OBS auf Programm, vMix im Vorschaufenster). Nur der
                 // Sender kann das fragen - die Kamera weiss es nicht. null = keine Auskunft moeglich.
                 NdiTally: ndiOn ? ndi?.TallyText : null,
+                // Hardware-Telemetrie (Akku, Karte, Temperatur) - ausschliesslich aus dem, was die
+                // Kamera selbst gemeldet hat. Null, solange sie nichts gemeldet hat; die Oberflaeche
+                // schreibt dann "unbekannt" statt einer erfundenen Zahl.
+                Telemetry: TelemetryOf(link),
                 Version: LunaVersion.Current),
                 // Every control round trip goes into the same log as the link traffic: when a button in the
                 // app does nothing, the first question is always "which command actually reached the camera".
@@ -542,6 +550,37 @@ internal static class LunaBridgeEngine
     }
 
     /// <summary>
+    /// Baut die Telemetrie-Zeile aus dem, was die Kamera selbst gemeldet hat (Akku 8195/8196,
+    /// Karte cmd 166/8198, Temperatur 8214, Restaufnahme 8225). Fehlt alles, kommt null zurueck -
+    /// nicht ein leeres Objekt: die Oberflaeche soll "unbekannt" schreiben koennen und nicht "0 %".
+    ///
+    /// Ein Wert von 0 wird als "nicht gemeldet" behandelt (Akkutemperatur, Restaufnahme), weil die
+    /// Kamera diese Felder weglaesst statt sie zu nullen. Beim Kartenzustand ist 0 dagegen ein
+    /// echter Wert (STOR_CS_PASS).
+    /// </summary>
+    private static LunaTelemetryState? TelemetryOf(CameraLink link)
+    {
+        var battery = link.LastBattery;
+        var storage = link.LastStorage;
+        var temp = link.LastTemperature;
+        var remain = link.LastRemain;
+
+        if (battery is null && storage is null && temp is null && remain is null) return null;
+
+        return new LunaTelemetryState(
+            BatteryPercent: battery?.Percent,
+            BatteryOnAdapter: battery?.OnAdapter,
+            BatteryTempC: battery is { TemperatureC: > 0 } ? battery.TemperatureC : null,
+            SdFreeBytes: storage is { SpaceKnown: true } ? storage.FreeBytes : null,
+            SdTotalBytes: storage is { SpaceKnown: true } ? storage.TotalBytes : null,
+            SdState: storage?.State.ToString(),
+            SdRemainingSeconds: remain is { RecordingSeconds: > 0 } ? remain.RecordingSeconds : null,
+            SdRemainingPhotos: remain is { Photos: > 0 } ? remain.Photos : null,
+            CamTempC: temp?.ValueC,
+            CamTempState: temp?.State.ToString());
+    }
+
+    /// <summary>
     /// Liest einen Ja/Nein-Schalter der CLI, der auch ohne Wert stehen darf: <c>--flip</c> (an)
     /// oder <c>--flip on|off</c>. Ohne die zweite Form koennte das Qualitaets-Skript einen
     /// gesetzten Schalter nicht mehr entfernen — es muesste den binPath umbauen, und genau das
@@ -561,12 +600,18 @@ internal static class LunaBridgeEngine
     /// geloggt — nie stillschweigend gar nicht binden, denn dann raet Windows den Adapter (Internet
     /// weg oder die falsche Kamera). <paramref name="announce"/> steuert die Logzeile: beim Start
     /// einmal, in der WLAN-Wiederholung nicht jede Minute.
+    ///
+    /// Drei Faelle, nicht zwei: der Adapter kann <em>da sein</em>, ohne dass sein ifIndex schon
+    /// lesbar ist (Karte ohne aktive Verbindung hat keine IPv4-Properties) — genau das passiert,
+    /// wenn der Dienst vor dem Stick startet. Dann wird <c>null</c> zurueckgegeben und der naechste
+    /// Versuch loest neu auf, statt auf einen alten <c>--if-index</c> auszuweichen: der zeigt nach
+    /// einem Reboot auf einen fremden Adapter und der Link stirbt dauerhaft mit "invalid argument".
     /// </summary>
     private static int? ResolvePinIndex(string? ifGuid, int? ifIndex, bool announce)
     {
         if (string.IsNullOrWhiteSpace(ifGuid)) return ifIndex;
-        int resolved = NetworkAdapterService.IndexOfId(ifGuid);
-        if (resolved > 0)
+        var (found, resolved) = NetworkAdapterService.ResolveId(ifGuid);
+        if (found && resolved > 0)
         {
             if (announce)
                 Console.WriteLine(ifIndex is int old and > 0 && old != resolved
@@ -574,10 +619,29 @@ internal static class LunaBridgeEngine
                     : $"[net ] adapter binding: --if-guid {ifGuid} -> ifIndex {resolved}");
             return resolved;
         }
+        if (found)
+        {
+            if (announce)
+                Console.WriteLine($"[net ] adapter {ifGuid} is present but its ifIndex is not readable yet " +
+                                  "- not falling back to --if-index, the next attempt re-resolves it");
+            return null;
+        }
         if (announce)
             Console.WriteLine(ifIndex is int fallback and > 0
-                ? $"[net ] WARNING: no adapter with GUID {ifGuid} - falling back to --if-index {fallback}"
+                ? $"[net ] WARNING: no adapter with GUID {ifGuid} - falling back to --if-index {fallback} " +
+                  $"({SocketPinning.NativeNameOfIndex(fallback) ?? "index does not exist"})"
                 : $"[net ] WARNING: no adapter with GUID {ifGuid} and no --if-index - socket stays unbound");
+        // Ein Rueckfall auf einen Index, der gar kein WLAN-Adapter ist, kann nur schiefgehen:
+        // gemessen 2026-12-05 zeigte --if-index 19 auf ethernet_32768 und jeder Versuch starb mit
+        // "invalid argument". Lieber ungebunden weiterprobieren (naechster Versuch loest die GUID
+        // neu auf) als dauerhaft auf den falschen Adapter zeigen.
+        if (ifIndex is int fb and > 0 && !SocketPinning.IsWirelessIndex(fb))
+        {
+            if (announce)
+                Console.WriteLine($"[net ] WARNING: --if-index {fb} is not a Wi-Fi adapter either - " +
+                                  "leaving the socket unbound and re-resolving the GUID next attempt");
+            return null;
+        }
         return ifIndex;
     }
 

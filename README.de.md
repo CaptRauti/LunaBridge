@@ -46,6 +46,14 @@ Roter Rahmen und `REC` am Vorschaubild, sobald die Kamera aufnimmt; grüner oder
 *Warum man das braucht:* „Läuft die Aufnahme?" und „bin ich auf Sendung?" sind die zwei Fragen, bei
 denen ein Blick reichen muss — nachgefragt wird zu spät.
 
+**Akku, Karte und Temperatur in der Statuszeile.**
+Die Kamera meldet ihre eigene Hardware: Ladestand, Netzbetrieb, freien Platz auf der Speicherkarte,
+verbleibende Aufnahmezeit und Sensortemperatur. Gezeigt wird nur, was sie wirklich gemeldet hat —
+„noch keine Meldung der Kamera" statt erfundener 0 % — und die Zeile wird orange, wenn der Akku
+unter 15 % fällt, die Karte fast voll ist oder der Sensor heiß läuft.
+*Warum man das braucht:* Der Akku stirbt mitten in der Sitzung, die Karte läuft voll — beides ist
+vorhersehbar, die Kamera weiß es längst, sie sagt es am PC nur nie.
+
 **Überkopf und Spiegel.**
 `--flip` dreht das Bild um 180° für Galgen- und Überkopfmontage, `--mirror` spiegelt waagerecht;
 die App kehrt die Pan/Tilt-Richtung passend um, damit „links" auch links bleibt.
@@ -364,12 +372,16 @@ LAN behält.
 | 13 | Installer: `-WlanSsid` mit Leerzeichen nimmt Kamera 1 den Dienst nicht mehr, und `--if-index` überlebt die Dienst-Registrierung | ✅ fertig (1.1.9) |
 | 14 | Seitenverhältnis-treue Skalierung in den Ring (schwarze Balken statt gestrecktem Bild) | ✅ fertig (1.1.10) |
 | 15 | BLE-Kopplung läuft durch statt mit `error` abzubrechen | ✅ fertig (1.1.11) |
-| 16 | Adapterbindung überlebt den Neustart (Interface-GUID statt Adapternummer) | ✅ fertig (1.1.12) |
+| 16 | Adapterbindung überlebt den Neustart (Interface-GUID statt Adapternummer) | ✅ fertig (1.1.12), nachgebessert in 24 |
 | 17 | Zoom-Leiste und Objektivwahl (Weitwinkel 1–15×, Tele 4,5–22,5×), Tele-Fenster | ✅ fertig (1.1.13) |
 | 18 | Kamera vom PC steuern: Aufnahme, Deep Tracking, Live-Vorschau in der App und der Dateiname einer Aufnahme | ✅ fertig (1.1.14) |
 | 19 | Virtuelle Kamera überlebt den Dienst-Neustart (der stehende Ring wird ersetzt statt das Gerät zu verlieren) | ✅ fertig (1.1.15) |
 | 20 | NDI-Ausgabe: Jeder Dienst meldet sein Bild als eigene NDI-Quelle an (OBS/DistroAV, vMix) | ✅ fertig (1.1.15) |
 | 21 | Bildqualität am Dienst: `--upscale`/`--hwdec`/`--sharpen`/`--denoise`, Geometrie aus dem Ring-Header, Profile in der App | ✅ fertig (1.2.3) |
+| 22 | Studio-Steuerung: sechs PTZ-Presets (App, `Strg+1`–`Strg+6`, `/api/preset/*`), `--flip`/`--mirror`, Aufnahme- und NDI-Tally-Rahmen | ✅ fertig |
+| 23 | Hardware-Telemetrie: Akku, Ladebetrieb, SD-Platz, Restaufnahmezeit und Temperatur in der Statuszeile und in `/api/status` | ✅ fertig |
+| 24 | Adapterbindung, zweite Runde: der Link löst die Interface-GUID vor **jedem** Verbindungsversuch neu auf (gemessen 2026-12-05: derselbe Stick von ifIndex 19 auf 20, Link tot bis zum Dienst-Neustart), ein `--if-index` ohne WLAN-Adapter wird abgelehnt statt mit „Ein ungültiges Argument" zu sterben | ✅ fertig |
+| 25 | Profilbindung im Einrichtungsassistenten: **Profil nur auf diesen Adapter binden** schreibt das Kamera-WLAN-Profil exklusiv auf den gewählten Adapter (`interface=`, `user=all`, `autoSwitch=false`) und räumt es von allen anderen Funkadaptern ab (gemessen 2026-12-05: der Internet-Adapter hat danach kein Luna-Profil mehr, beide Streams wieder 30 fps) | ✅ fertig |
 
 Die Phasen 0–5 sind gegen eine echte Luna Ultra verifiziert: BLE-Bootstrap und
 WLAN-Beitritt an der echten Hardware, danach Live-HEVC-Demux, Decode
@@ -420,7 +432,7 @@ kein Geometrie-Problem, sondern Doppelbetrieb.
 
 ```bash
 dotnet build
-dotnet test          # 290 Tests, inkl. echter HEVC-Roundtrip, mit ffprobe verifiziert
+dotnet test          # 449 Tests, inkl. echter HEVC-Roundtrip, mit ffprobe verifiziert
 ```
 
 ## Session-Hygiene (warum der Gimbal wach bleibt)

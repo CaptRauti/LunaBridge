@@ -46,8 +46,13 @@ foreach ($svc in $services) {
 }
 Start-Sleep -Seconds 2
 
-# 4. Komplettes Publish-Verzeichnis uebernehmen (entfernt auch veraltete Dateien).
-& robocopy $stage $dst /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
+# 4. Publish-Verzeichnis uebernehmen. Bewusst /E statt /MIR: das Publish-Ergebnis enthaelt
+#    NICHT alle Dateien, die im app-Verzeichnis leben muessen - LunaBridgeVcamHost.dll (die
+#    virtuelle Kamera, von der Media-Foundation-Registrierung aus app\ geladen) und VERSION
+#    kommen aus dem Paketbau bzw. dem Installer dazu. Mit /MIR loescht der Deploy sie, und die
+#    virtuelle Kamera ist danach ohne Fehlermeldung kaputt. Veraltete Dateien bleiben dafuer
+#    liegen - das ist der harmlosere Fehler.
+& robocopy $stage $dst /E /NFL /NDL /NJH /NJS /NP | Out-Null
 Log "robocopy exit=$LASTEXITCODE (0-7 = ok)"
 
 # 5. Starten.

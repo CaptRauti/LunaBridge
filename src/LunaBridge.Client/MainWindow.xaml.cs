@@ -74,6 +74,11 @@ public partial class MainWindow : Window
 
     private static readonly Brush LampOff = new SolidColorBrush(Color.FromRgb(0x66, 0x66, 0x66));
     private static readonly Brush LampOn = new SolidColorBrush(Color.FromRgb(0xE0, 0x30, 0x20));
+    /// <summary>
+    /// Warnfarbe fuer die Telemetriezeile (schwacher Akku, volle Karte, heisser Sensor). Bewusst
+    /// orange und nicht das Aufnahme-Rot: "Vorsicht" ist keine laufende Aufnahme.
+    /// </summary>
+    private static readonly Brush WarnBrush = new SolidColorBrush(Color.FromRgb(0xE0, 0x90, 0x20));
 
     /// <summary>
     /// Official NDI download page. The NDI Tools package includes the runtime and is free; the
@@ -402,6 +407,9 @@ public partial class MainWindow : Window
             NdiDownloadBtn.Visibility = Visibility.Collapsed;
             PipelineValue.Text = Loc.T("Val_PipelineUnknown");
             UpdateQualityPresetSelection(null);
+            // Ohne Statusmeldung des Dienstes gibt es auch keine Telemetrie - "noch keine Meldung"
+            // statt einer stehengebliebenen Zahl der vorigen Kamera.
+            ApplyTelemetry(null);
             return;
         }
 
@@ -420,6 +428,7 @@ public partial class MainWindow : Window
         // Registrierung). Ein aelterer Dienst ohne das Feld liefert null - dann steht dort
         // "unbekannt" und nicht faelschlich "aus".
         PipelineValue.Text = status.Pipeline ?? Loc.T("Val_PipelineUnknown");
+        ApplyTelemetry(status.Telemetry);
         UpdateQualityPresetSelection(status);
         UpdateTransformUi(status);
         // Die Winkelzeile gehoert der letzten Messung: der Dienst liefert im Status (Stand heute)
@@ -803,6 +812,46 @@ public partial class MainWindow : Window
         try
         {
             var result = await WlanConnector.EnsureConnectedAsync(adapter, ssid);
+
+            // Kein gespeichertes Profil auf diesem Adapter — der Normalfall nach einem Umstecken oder
+            // auf einem neuen Rechner. Dann einmal einrichten und den Join wiederholen: genau das
+            // tippt der Nutzer sonst von Hand in die Windows-WLAN-Liste. ReplaceExisting bleibt hier
+            // false — ein vorhandenes Profil wird nicht angefasst, damit ein laufender Kamera-Link
+            // durch diesen Knopf nicht kurz abreisst.
+            //
+            // Nur wenn der aufgeloeste Adapter der in den Einstellungen gebundene ist, gehoeren SSID,
+            // Adapter und Adapter-GUID nachweislich zusammen. Bei einer zweiten Kamera kennt nur der
+            // Dienst seinen Adapter (Kanalname, --if-guid) — dann waere das geschriebene Profil das
+            // der ersten Kamera, also ein falsches, und das darf nicht passieren.
+            bool ownAdapter = !string.IsNullOrWhiteSpace(_settings.WifiAdapterName)
+                && string.Equals(adapter, _settings.WifiAdapterName, StringComparison.OrdinalIgnoreCase);
+            if (result.Reason == WlanConnector.WlanConnectReason.NoProfile && adapter is not null && ownAdapter)
+            {
+                Log(Loc.F("Log_WlanSetupRetry", ssid, adapter));
+                var report = await WlanAdapterSetup.RunAsync(new WlanSetupRequest(
+                    adapter, ssid, _settings.CameraWifiPassword ?? string.Empty,
+                    WlanAdapterSetup.OtherAdapterNames(
+                        NetworkAdapterService.ListAdapters(wirelessOnly: true), _settings.WifiAdapterId),
+                    ReplaceExisting: false));
+
+                foreach (var step in report.Steps)
+                {
+                    Log($"[{step.Kind}/{step.Outcome}] {step.Message}"
+                        + (string.IsNullOrWhiteSpace(step.Detail) ? string.Empty : $" — {step.Detail}"));
+                }
+
+                if (report.Ok)
+                    result = await WlanConnector.EnsureConnectedAsync(adapter, ssid);
+                else
+                    Log(Loc.F("Log_WlanSetupFailed", adapter));
+            }
+            else if (result.Reason == WlanConnector.WlanConnectReason.NoProfile)
+            {
+                // Fremder/nicht gebundener Adapter (zweite Kamera) oder gar keiner: hier wird nichts
+                // geschrieben. Einrichten geht im Einstellungsdialog.
+                Log(Loc.T("Log_WlanSetupNoAdapter"));
+            }
+
             Log(result.Reason switch
             {
                 WlanConnector.WlanConnectReason.AlreadyConnected =>
@@ -2319,6 +2368,113 @@ public partial class MainWindow : Window
         RecordStartBtn.IsEnabled = enabled;
         RecordStopBtn.IsEnabled = enabled;
     }
+
+    /// <summary>
+    /// Hardware-Telemetrie der Kamera in der Statuszeile: Akku, Speicherkarte, Temperatur.
+    ///
+    /// Gezeigt wird ausschliesslich, was die Kamera selbst gemeldet hat. Meldet sie nichts, steht
+    /// "noch keine Meldung der Kamera" da - nie eine 0, denn "unbekannt" und "leer" sind zwei
+    /// verschiedene Dinge. Ein Wert von 0 % Akku waere eine Behauptung, die die Kamera nicht
+    /// aufgestellt hat.
+    ///
+    /// Bei schwachem Akku (&lt; 15 %), fast voller Karte (&lt; 5 % frei) oder hoher Kameratemperatur
+    /// wird die Zeile farbig: das soll auffallen, ohne dass jemand die Zahlen liest.
+    /// </summary>
+    private void ApplyTelemetry(LunaTelemetryState? telemetry)
+    {
+        if (TelemetryValue is null) return;
+
+        if (telemetry is null || telemetry.IsEmpty)
+        {
+            TelemetryValue.Text = Loc.T("Val_TelemetryUnknown");
+            TelemetryValue.ClearValue(TextBlock.ForegroundProperty);
+            return;
+        }
+
+        var parts = new List<string>();
+        bool warn = false;
+
+        if (telemetry.BatteryPercent is { } percent)
+        {
+            parts.Add(Loc.F("Val_Battery", percent));
+            if (percent < 15)
+            {
+                warn = true;
+                parts.Add(Loc.T("Val_BatteryLow"));
+            }
+        }
+        if (telemetry.BatteryOnAdapter == true) parts.Add(Loc.T("Val_OnAdapter"));
+        if (telemetry.BatteryTempC is { } batteryTemp) parts.Add(Loc.F("Val_BatteryTemp", batteryTemp));
+
+        // Kartenzustand: "Pass" ist der Normalfall und braucht keine eigene Aussage; alles andere
+        // heisst, dass so nicht aufgenommen werden kann.
+        if (telemetry.SdState is { } sdState)
+        {
+            var cardText = sdState switch
+            {
+                "Pass" => null,
+                "NoCard" => Loc.T("Val_CardMissing"),
+                "NoSpace" => Loc.T("Val_CardFull"),
+                "InvalidFormat" => Loc.T("Val_CardFormat"),
+                "WpCard" => Loc.T("Val_CardWriteProtect"),
+                "OtherError" => Loc.T("Val_CardError"),
+                "Formatting" => Loc.T("Val_CardFormatting"),
+                "Mounting" => Loc.T("Val_CardMounting"),
+                "NoMount" => Loc.T("Val_CardNoMount"),
+                _ => Loc.F("Val_CardOther", sdState),
+            };
+            if (cardText is not null)
+            {
+                parts.Add(cardText);
+                warn = true;
+            }
+        }
+
+        if (telemetry.SdFreeBytes is { } free && telemetry.SdTotalBytes is { } total && total > 0)
+        {
+            parts.Add(Loc.F("Val_SdFree", Bytes(free), Bytes(total)));
+            if (free * 100 / total < 5)
+            {
+                warn = true;
+                parts.Add(Loc.T("Val_SdNearlyFull"));
+            }
+        }
+        else if (telemetry.SdFreeBytes is { } freeOnly)
+        {
+            parts.Add(Loc.F("Val_SdFreeOnly", Bytes(freeOnly)));
+        }
+
+        if (telemetry.SdRemainingSeconds is { } seconds) parts.Add(Loc.F("Val_SdRemaining", Duration(seconds)));
+
+        if (telemetry.CamTempC is { } camTemp)
+        {
+            parts.Add(Loc.F("Val_CamTemp", camTemp));
+            if (telemetry.CamTempState is "High" or "HighShutdown")
+            {
+                warn = true;
+                parts.Add(Loc.T("Val_CamTempHigh"));
+            }
+        }
+
+        TelemetryValue.Text = string.Join(" · ", parts);
+        TelemetryValue.Foreground = warn ? WarnBrush : LampOff;
+    }
+
+    /// <summary>Byte-Zahl kurz und lesbar (1,2 GB statt 1288490188).</summary>
+    private static string Bytes(long value)
+    {
+        string[] units = { "B", "kB", "MB", "GB", "TB" };
+        double v = value;
+        int u = 0;
+        while (v >= 1024 && u < units.Length - 1) { v /= 1024; u++; }
+        return string.Create(CultureInfo.InvariantCulture, $"{v:0.#} {units[u]}");
+    }
+
+    /// <summary>Restaufnahmezeit als <c>h:mm</c> bzw. <c>m:ss</c> - wie im Kamera-Display.</summary>
+    private static string Duration(long seconds)
+        => seconds >= 3600
+            ? $"{seconds / 3600}:{seconds % 3600 / 60:00}"
+            : $"{seconds / 60}:{seconds % 60:00}";
 
     /// <summary>
     /// Aufnahme-Anzeige aus der KAMERA-Meldung setzen (Ruecklesen, 8208-Meldung oder Status des

@@ -139,6 +139,7 @@ in the settings and is **not** written to the log.
 | **Wi-Fi adapter** | the bound adapter + `ifIndex` — this is what tells two cameras apart; without a selection `(no Wi-Fi adapter selected — open settings)` |
 | **Camera** | paired camera (name/serial) or `(not paired)` |
 | **NDI** | NDI output state: `active (1 receiver)` / `active (waiting for receivers)` / `off` / `runtime not found` / `unknown`. While the runtime is missing, a **Download NDI runtime** button next to the line opens the official page (ndi.video). Details: §17. |
+| **Hardware** | what the **camera itself** reports: `battery 99 % · SD free 100 GB of 128 GB · can record 1:30 · camera 38 °C`. Only reported values are shown — if the camera has not sent anything yet, it reads `no report from the camera yet` instead of a 0. The line turns **orange** on a battery below 15 %, a nearly full card or a high sensor temperature (a recording is red, a warning is orange — don't mix them up). The same values appear in `GET /api/status` while the local control endpoint is on. Details: §20. |
 | **Image quality** | what the service **actually** computes: `off`, or e.g. `upscale=cuda(lanczos)+hwdec=cuda+sharpen=cas`. The flags live in the service registration and only the service knows them — the app only mirrors them here. A service too old to know the field reports `unknown (older service)` instead of a guessed line. Details: §18. |
 
 ### Video
@@ -743,6 +744,94 @@ the tally, the app shows **no** frame: a green frame would be a claim here, and 
 capturing" and "I don't know" are not the same thing.
 
 ---
+
+## 20. Camera hardware telemetry (battery, SD card, temperature)
+
+The **Hardware:** line in the status bar shows what the camera reports about itself — not what
+LunaBridge assumes:
+
+| Reading | Source inside the camera |
+|---|---|
+| `battery 99 %` | notification 8195/8196 (`BatteryInfo.level`); without a scale field the value is already a percentage |
+| `on mains` | `power_type = ADAPTER_` in the same message — that is mains operation |
+| `battery 31 °C` | `BatteryInfo.temperature`, if the camera sends it |
+| `SD free 100 GB of 128 GB` | reply to `cmd 166` (`GetStorageResp`) or notification 8198 |
+| `no SD card`, `SD card full`, `SD card unformatted`, … | `card_state` from the same reply |
+| `can record 1:30` | notification 8225 (`StorageEncRemainInfo.record_time`, field 1) |
+| `camera 38 °C` | notification 8214 (`TempState.value`), with `hot!` on `HIGH`/`HIGH_SHUTDOWN` |
+
+**What is deliberately not shown.** If the camera has not reported yet, the line reads
+`no report from the camera yet` — not 0. The difference matters: a reported 0 % battery means "about
+to die", a missing report means "I don't know". A display that conflates the two would abort a
+recording that is still running. For the same reason `GET /api/status` **omits** unknown fields
+entirely instead of sending them as 0 or a null stand-in.
+
+**Colour.** The line turns **orange** when the battery drops below 15 %, less than 5 % of the card is
+free, the card state does not allow recording, or the temperature reports `HIGH`. Orange is a
+warning; a recording itself is **red** (see §19). A control script can read the same values from
+`/api/status` (`BatteryPercent`, `BatteryCharging`, `SdFreeBytes`, `SdTotalBytes`,
+`SdRemainingSeconds`, `Temperature`).
+
+**Why the card level is polled.** The battery arrives by itself (8195); the card level does not —
+notification 8198 only fires on a change (card in/out, formatting), while the file keeps growing
+during a recording. The service therefore asks `cmd 166` every 30 seconds while the link is up, so
+the value is at most half a minute old.
+
+**State of verification.** The field numbers and enum values come from the APK dump; the decoder is
+pinned to a byte-exact capture of a real battery message and covered by unit tests
+(`tests/LunaBridge.Core.Tests/LunaTelemetryTests.cs`). Comparing the **displayed** values against a
+running camera (battery, card, temperature) is still outstanding — until then: the line shows only
+what was reported, but whether the camera actually sends every value is not measured.
+
+## 21. Binding the camera Wi-Fi to exactly one adapter
+
+Under **Wi-Fi adapter** in the settings there is a button **Bind profile to this adapter only**. It
+writes the camera's Windows Wi-Fi profile onto the selected adapter and **removes it from every other
+wireless adapter** — the step you would otherwise type by hand into the Windows Wi-Fi list: hunt for
+the SSID, enter the password, and hope the built-in card does not find the camera first.
+
+**Why the clean-up is the actual point.** A profile saved without `interface=` is offered on
+**every** wireless adapter. Windows then prefers the camera AP (192.168.42.x) over the home network as
+soon as it is in range — the internet connection drops in the middle of a recording with no visible
+cause. On a machine with three wireless adapters (built-in, two USB) the camera profile therefore
+ends up on all three, although it belongs on one. That is the normal case after a swap.
+
+**Where SSID and password come from.** From the **pairing** (§4). Without it the button writes no
+profile and says so. A LAN adapter cannot carry a Wi-Fi profile; if one is in the list the button
+refuses, instead of producing a netsh error that looks like a real problem.
+
+**Reading the log.** Every line carries a kind and an outcome:
+
+| Kind | means |
+|---|---|
+| `Preflight` | checked or cleaned up **before** writing (includes replacing an old profile) |
+| `OtherAdapter` | profile removed from another adapter (or: was not present there) |
+| `Import` | profile written to the chosen adapter — for all users, so the service can join |
+| `Verify` | profile lists **read back** — only this line decides |
+
+The reason for the last line: `netsh wlan add profile` reports "successful" even when nothing usable
+came of it, and its exit code is unreliable. An `Import/Ok` is therefore not proof. Done means
+`Verify/Ok` on the target adapter **and** `Verify/Ok` on every other one.
+
+**Replacing a profile — and what the main-window button does differently.** The settings button
+replaces an existing profile; the running camera Wi-Fi drops briefly. The reasoning: the password
+from the camera is authoritative, a profile from an earlier pairing carries the old key and fails
+with "cannot connect" while everything looks set up. The **Connect Wi-Fi** button in the main window
+works differently: it creates a **missing** profile (same sequence, then joins again) but leaves an
+**existing** one alone — so a running link is not torn down by a click. It only sets up anything when
+the adapter is the one **bound in the settings**: only then do SSID, adapter and adapter GUID
+demonstrably belong together. For a second camera only the service knows its adapter — nothing is
+written there, rather than putting the first camera's profile onto the wrong adapter.
+
+**What the button does not do.** It installs no driver, renames no adapter and does not touch the BLE
+pairing. The **service** only picks up the chosen adapter when you **save** the settings (it binds by
+`--if-guid`, see §8).
+
+**State of verification.** The sequence is tested against a simulated `netsh`
+(`tests/LunaBridge.Core.Tests/WlanAdapterSetupTests.cs`): order, cleaning the other adapters,
+replacement and the verification steps. A run on real adapters (swap the card → bind the profile →
+join) is still outstanding; until then: the **order** is proven, Windows' behaviour when importing
+onto a **freshly plugged** USB adapter is not measured.
 
 ---
 

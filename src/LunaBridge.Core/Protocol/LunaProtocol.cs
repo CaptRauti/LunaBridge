@@ -25,6 +25,7 @@ public static class LunaCommands
     public const ushort StartCameraLive = 137;      // cmd 137 - start camera live (empty body)
     public const ushort StopCameraLive = 144;       // cmd 144 - stop camera live
     public const ushort StreamIframe = 105;         // cmd 105 - _IFRAME_REQUEST
+    public const ushort GetStorage = 166;           // cmd 166 - read card state / free space
     public const ushort GimbalControl = 226;        // cmd 226 - real gimbal control (GimbalAction)
     public const ushort SwitchLiveStream = 250;     // cmd 250 - switch live feed between clients
     public const ushort ResponseOk = 200;   // response code 200 (binary, not HTTP)

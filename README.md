@@ -44,6 +44,14 @@ A red frame and `REC` on the preview as soon as the camera records; a green or o
 *Why you want this:* "is it recording?" and "am I on air?" are the two questions that must be
 answered by a glance — asking comes too late.
 
+**Battery, card and temperature in the status line.**
+The camera reports its own hardware: charge level, mains operation, free space on the card,
+remaining recording time and sensor temperature. The line only shows what the camera actually
+reported — "no report from the camera yet" instead of a made-up 0 % — and turns orange when the
+battery drops below 15 %, the card is nearly full or the sensor runs hot.
+*Why you want this:* the battery dies in the middle of a session, and the card fills up; both are
+knowable beforehand — the camera already knows, it just never says so on the PC.
+
 **Overhead and mirror.**
 `--flip` rotates the picture 180° for boom and overhead rigs, `--mirror` mirrors horizontally; the app
 reverses the pan/tilt direction to match, so "left" stays left.
@@ -353,6 +361,10 @@ carries a `192.168.42.0/24` route, so the main adapter keeps internet/LAN.
 | 19 | Virtual camera survives a service restart (the stale ring is replaced instead of the device going dead) | ✅ done (1.1.15) |
 | 20 | NDI output: every service announces its picture as its own NDI source (OBS/DistroAV, vMix) | ✅ done (1.1.15) |
 | 21 | Image quality on the service: `--upscale`/`--hwdec`/`--sharpen`/`--denoise`, geometry from the ring header, profiles in the client | ✅ done (1.2.3) |
+| 22 | Studio control: six PTZ presets (client, `Ctrl+1`–`Ctrl+6`, `/api/preset/*`), `--flip`/`--mirror`, recording and NDI tally frames | ✅ done |
+| 23 | Hardware telemetry: battery, mains operation, card space, remaining recording time and temperature in the status line and in `/api/status` | ✅ done |
+| 24 | Adapter binding, second round: the link re-resolves the interface GUID before **every** connection attempt (measured 2026-12-05: the same dongle moved from ifIndex 19 to 20, link dead until the service restarted); an `--if-index` without a Wi-Fi adapter is rejected instead of dying with "An invalid argument" | ✅ done |
+| 25 | Profile binding in the setup wizard: **Bind profile to this adapter only** writes the camera Wi-Fi profile exclusively to the selected adapter (`interface=`, `user=all`, `autoSwitch=false`) and clears it from every other wireless adapter (measured 2026-12-05: the internet adapter has no Luna profile afterwards, both streams back at 30 fps) | ✅ done |
 
 Phases 0–5 are verified against a real Luna Ultra: BLE bootstrap and Wi-Fi join on
 the real hardware, then live HEVC demux, decode (720p30) into the
@@ -401,7 +413,7 @@ geometry problem but double operation.
 
 ```bash
 dotnet build
-dotnet test          # 290 tests, incl. a real HEVC round trip verified with ffprobe
+dotnet test          # 449 tests, incl. a real HEVC round trip verified with ffprobe
 ```
 
 ## Session hygiene (why the gimbal stays awake)

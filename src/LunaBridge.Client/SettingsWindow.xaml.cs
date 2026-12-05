@@ -61,6 +61,74 @@ public partial class SettingsWindow : Window
     private void WirelessOnly_Click(object sender, RoutedEventArgs e) => LoadAdapters();
     private void RefreshAdapters_Click(object sender, RoutedEventArgs e) => LoadAdapters();
 
+    /// <summary>
+    /// Punkt 4 (Block B): das Windows-WLAN-Profil der Kamera auf genau diesen Adapter binden und von
+    /// allen anderen WLAN-Adaptern entfernen.
+    ///
+    /// SSID und Passwort kommen aus der BLE-Kopplung — ohne sie gibt es nichts zu schreiben, und der
+    /// Knopf sagt das, statt ein leeres Profil anzulegen. Der Ablauf selbst (validieren, aufraeumen,
+    /// importieren, nachlesen) liegt in <see cref="WlanAdapterSetup"/> und wird hier nur protokolliert:
+    /// jede Zeile traegt Art und Ergebnis, weil netsh „erfolgreich" auch dann meldet, wenn nichts
+    /// gespeichert wurde — die Wahrheit steht in der Zeile mit der Art <c>Verify</c>.
+    /// </summary>
+    private async void SetupAdapter_Click(object sender, RoutedEventArgs e)
+    {
+        if (AdapterCombo.SelectedItem is not NetworkAdapterInfo adapter)
+        {
+            Log(Loc.T("Set_LogAdapterMissing"));
+            return;
+        }
+        if (!adapter.IsWireless)
+        {
+            // Ein LAN-Adapter kann kein WLAN-Profil tragen; die Liste zeigt ihn nur, wenn der
+            // Filter „nur WLAN" aus ist.
+            Log(Loc.F("Set_LogAdapterNotWireless", adapter.Name));
+            SetupAdapterText.Text = Loc.T("Set_AdapterNotWireless");
+            return;
+        }
+
+        string ssid = SsidBox.Text.Trim();
+        string password = Settings.CameraWifiPassword ?? string.Empty;
+        if (ssid.Length == 0 || password.Length == 0)
+        {
+            Log(Loc.T("Set_LogAdapterNoCredentials"));
+            SetupAdapterText.Text = Loc.T("Set_AdapterNeedsPairing");
+            return;
+        }
+
+        // Alle anderen WLAN-Adapter: von ihnen muss das Profil weg (sonst kann die eingebaute Karte
+        // die Kamera-AP automatisch verbinden und die Internetverbindung kappen).
+        var others = WlanAdapterSetup.OtherAdapterNames(
+            NetworkAdapterService.ListAdapters(wirelessOnly: true), Settings.WifiAdapterId);
+
+        SetupAdapterButton.IsEnabled = false;
+        SetupAdapterText.Text = string.Empty;
+        Log(Loc.F("Set_LogAdapterSetupStart", adapter.Name, others.Count));
+        try
+        {
+            var report = await WlanAdapterSetup.RunAsync(new WlanSetupRequest(
+                adapter.Name, ssid, password, others, ReplaceExisting: true));
+
+            foreach (var step in report.Steps)
+            {
+                Log($"[{step.Kind}/{step.Outcome}] {step.Message}"
+                    + (string.IsNullOrWhiteSpace(step.Detail) ? string.Empty : $" — {step.Detail}"));
+            }
+
+            SetupAdapterText.Text = report.Ok ? Loc.T("Set_AdapterOk") : Loc.T("Set_AdapterFailed");
+            Log(report.Ok ? Loc.T("Set_LogAdapterOk") : Loc.T("Set_LogAdapterFailed"));
+        }
+        catch (Exception ex)
+        {
+            Log(Loc.F("Set_LogError", ex.Message));
+            SetupAdapterText.Text = Loc.T("Set_AdapterFailed");
+        }
+        finally
+        {
+            SetupAdapterButton.IsEnabled = true;
+        }
+    }
+
     private async void Pair_Click(object sender, RoutedEventArgs e)
     {
         var simulate = SimulateCheck.IsChecked == true;

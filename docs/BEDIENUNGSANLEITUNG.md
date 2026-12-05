@@ -141,6 +141,7 @@ Das Passwort landet in den Einstellungen und wird **nicht** protokolliert.
 | **WLAN-Karte** | der gebundene Adapter + `ifIndex` — das unterscheidet zwei Kameras; ohne Auswahl `(keine WLAN-Karte gewaehlt — Einstellungen oeffnen)` |
 | **Kamera** | gekoppelte Kamera (Name/Seriennummer) oder `(nicht gekoppelt)` |
 | **NDI** | Zustand der NDI-Ausgabe: `active (1 receiver)` / `active (waiting for receivers)` / `off` / `runtime not found` / `unbekannt`. Fehlt die Runtime, öffnet ein Knopf **NDI-Runtime herunterladen** neben der Zeile die offizielle Seite (ndi.video). Details: §17. |
+| **Hardware** | was die **Kamera selbst** meldet: `Akku 99 % · SD frei 100 GB von 128 GB · aufnehmbar 1:30 · Kamera 38 °C`. Gezeigt wird nur Gemeldetes — hat die Kamera noch nichts geschickt, steht dort `noch keine Meldung der Kamera` statt einer 0. Die Zeile wird **orange** bei Akku unter 15 %, fast voller Karte oder hoher Sensortemperatur (Aufnahme ist rot, Hinweis orange — nicht verwechseln). Dieselben Werte stehen in `GET /api/status`, wenn der lokale Steuer-Endpoint an ist. Details: §18a. |
 | **Bildqualität** | was der Dienst **wirklich** rechnet: `off` oder z. B. `upscale=cuda(lanczos)+hwdec=cuda+sharpen=cas`. Die Flags stehen in der Dienst-Registrierung, nur der Dienst kennt sie — die App spiegelt sie hier nur. Kennt ein älterer Dienst das Feld nicht, steht dort `unbekannt (älterer Dienst)` statt einer geratenen Zeile. Details: §18. |
 
 ### Bild
@@ -757,6 +758,97 @@ Tally, zeigt die App **keinen** Rahmen: ein grüner Rahmen wäre hier eine Behau
 greift ab" und „weiß ich nicht" sind nicht dasselbe.
 
 ---
+
+## 20. Hardware-Telemetrie der Kamera (Akku, SD-Karte, Temperatur)
+
+Die Statuszeile **Hardware:** zeigt, was die Kamera über sich selbst meldet — nicht, was LunaBridge
+annimmt:
+
+| Anzeige | Quelle in der Kamera |
+|---|---|
+| `Akku 99 %` | Meldung 8195/8196 (`BatteryInfo.level`); ohne eigenes Maß-Feld ist der Wert bereits Prozent |
+| `am Netz` | `power_type = ADAPTER_` in derselben Meldung — das ist der Ladebetrieb |
+| `Akku 31 °C` | `BatteryInfo.temperature`, falls die Kamera ihn mitschickt |
+| `SD frei 100 GB von 128 GB` | Antwort auf `cmd 166` (`GetStorageResp`) bzw. Meldung 8198 |
+| `keine SD-Karte`, `SD-Karte voll`, `SD-Karte unformatiert`, … | `card_state` aus derselben Antwort |
+| `aufnehmbar 1:30` | Meldung 8225 (`StorageEncRemainInfo.record_time`, Feld 1) |
+| `Kamera 38 °C` | Meldung 8214 (`TempState.value`), mit `heiß!` bei `HIGH`/`HIGH_SHUTDOWN` |
+
+**Was hier bewusst nicht steht.** Hat die Kamera noch nichts gemeldet, schreibt die Zeile
+`noch keine Meldung der Kamera` — und keine 0. Der Unterschied ist wichtig: eine gemeldete 0 %
+Akku heißt „gleich aus", eine fehlende Meldung heißt „ich weiß es nicht". Eine Anzeige, die beides
+gleich darstellt, würde eine Aufnahme abbrechen, die noch läuft. Aus demselben Grund lässt
+`GET /api/status` unbekannte Felder **ganz weg**, statt sie als 0 oder `null`-Ersatz zu senden.
+
+**Farbe.** Die Zeile wird **orange**, wenn der Akku unter 15 % fällt, weniger als 5 % der Karte frei
+sind, der Kartenzustand kein Aufnehmen erlaubt oder die Temperatur `HIGH` meldet. Orange ist ein
+Hinweis; die Aufnahme selbst ist **rot** (siehe §19). Ein Regie-Skript kann dieselben Werte über
+`/api/status` abfragen (`BatteryPercent`, `BatteryCharging`, `SdFreeBytes`, `SdTotalBytes`,
+`SdRemainingSeconds`, `Temperature`).
+
+**Warum der Kartenfüllstand nachgefragt wird.** Der Akku kommt von selbst (8195), der Kartenstand
+nicht: Meldung 8198 feuert nur beim Wechsel (Karte rein/raus, Formatieren) — beim Aufnehmen wächst
+die Datei aber ständig. Der Dienst fragt `cmd 166` deshalb alle 30 Sekunden nach, solange die
+Verbindung steht. Der Wert ist damit höchstens eine halbe Minute alt.
+
+**Stand der Prüfung.** Die Feldnummern und Aufzählungswerte stammen aus dem APK-Dump; die
+Auswertung ist gegen einen byte-genauen Mitschnitt einer echten Akku-Meldung abgesichert und durch
+Unit-Tests abgedeckt (`tests/LunaBridge.Core.Tests/LunaTelemetryTests.cs`). Ein Abgleich der
+**angezeigten** Werte gegen eine laufende Kamera (Akku, Karte, Temperatur) steht noch aus — bis
+dahin gilt: die Zeile zeigt nur Gemeldetes, aber ob die Kamera alle Werte überhaupt schickt, ist
+nicht gemessen.
+
+## 21. Kamera-WLAN an genau einen Adapter binden
+
+Unter **WLAN-Karte** in den Einstellungen sitzt der Knopf **Profil nur auf diesen Adapter binden**.
+Er schreibt das Windows-WLAN-Profil der Kamera auf den gewählten Adapter und **entfernt es von allen
+anderen WLAN-Adaptern** — der Schritt, den man sonst von Hand in der Windows-WLAN-Liste tippt: SSID
+suchen, Passwort eintragen, und hoffen, dass die eingebaute Karte die Kamera nicht zuerst findet.
+
+**Warum das Aufräumen der eigentliche Punkt ist.** Ein Profil, das ohne `interface=` gespeichert
+wurde, wird auf **jedem** WLAN-Adapter angeboten. Windows bevorzugt dann das Kamera-AP (192.168.42.x)
+gegenüber dem Heimnetz, sobald es in Reichweite ist — die Internetverbindung bricht mitten in der
+Aufnahme ab, ohne sichtbare Ursache. Auf einem Rechner mit drei WLAN-Adaptern (eingebaut, zwei USB)
+liegt das Kamera-Profil deshalb schnell dreimal, obwohl es nur auf einen gehört. Genau das ist der
+Normalfall nach einem Umstecken.
+
+**Woher SSID und Passwort kommen.** Aus der **Kopplung** (§4). Ohne sie schreibt der Knopf kein
+Profil, sondern sagt das. Ein LAN-Adapter kann kein WLAN-Profil tragen — ist er in der Liste, lehnt
+der Knopf ab, statt einen netsh-Fehler zu produzieren, der nach einem echten Problem aussieht.
+
+**Protokoll lesen.** Jede Zeile trägt Art und Ergebnis:
+
+| Art | bedeutet |
+|---|---|
+| `Preflight` | geprüft bzw. aufgeräumt, **bevor** geschrieben wird (dazu gehört das Ersetzen eines alten Profils) |
+| `OtherAdapter` | Profil von einem anderen Adapter entfernt (oder: war dort nicht vorhanden) |
+| `Import` | Profil auf den gewählten Adapter geschrieben — für alle Benutzer, damit der Dienst joinen kann |
+| `Verify` | Profillisten **nachgelesen** — nur diese Zeile entscheidet |
+
+Der Grund für die letzte Zeile: `netsh wlan add profile` meldet „erfolgreich" auch dann, wenn nichts
+Nutzbares dabei herauskommt, und sein Exit-Code ist unzuverlässig. Ein `Import/Ok` ist deshalb kein
+Beleg. Fertig heißt: `Verify/Ok` auf dem Zieladapter **und** `Verify/Ok` auf allen anderen.
+
+**Profil ersetzen — und was der Hauptfenster-Knopf anders macht.** Der Einstellungs-Knopf ersetzt ein
+vorhandenes Profil; das laufende Kamera-WLAN reißt dabei kurz ab. Die Begründung: das Passwort von
+der Kamera ist maßgeblich, ein Profil aus einer früheren Kopplung trägt den alten Schlüssel und
+scheitert mit „keine Verbindung", während alles eingerichtet aussieht. Der Knopf **WLAN verbinden**
+im Hauptfenster macht es anders: er legt ein **fehlendes** Profil an (gleicher Ablauf, dann Join
+erneut), fasst ein **vorhandenes** aber nicht an — damit ein laufender Link nicht durch einen Klick
+abreißt. Er richtet nur ein, wenn der Adapter der in den Einstellungen **gebundene** ist: nur dann
+gehören SSID, Adapter und Adapter-GUID nachweislich zusammen. Bei einer zweiten Kamera kennt allein
+der Dienst seinen Adapter — dort wird nichts geschrieben, statt das Profil der ersten Kamera auf den
+falschen Adapter zu legen.
+
+**Was der Knopf nicht tut.** Er installiert keinen Treiber, benennt keinen Adapter um und rührt die
+BLE-Kopplung nicht an. Den gewählten Adapter übernimmt der **Dienst** erst beim **Speichern** der
+Einstellungen (er bindet per `--if-guid`, siehe §8).
+
+**Stand der Prüfung.** Der Ablauf ist gegen ein simuliertes `netsh` durchgetestet
+(`tests/LunaBridge.Core.Tests/WlanAdapterSetupTests.cs`): Reihenfolge, Aufräumen der anderen Adapter,
+Ersetzen und die Prüfschritte. Ein Durchlauf auf echten Adaptern (Karte umstecken → Profil binden →
+joinen) steht noch aus; bis dahin gilt: die **Reihenfolge** ist belegt, das Verhalten von Windows
+beim Import auf einem **frisch gesteckten** USB-Adapter ist nicht gemessen.
 
 ---
 

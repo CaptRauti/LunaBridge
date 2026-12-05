@@ -45,25 +45,33 @@ public class NetworkAdapterIdTests
     }
 
     [Fact]
-    public async Task UnknownGuidFallsBackToTheRecordedIfIndex()
+    public async Task UnknownGuidWithADeadOrNonWifiIfIndexStaysUnbound()
     {
         string? exe = FindServiceExe();
         if (exe is null) return;
 
-        var (output, status) = await RunServiceAsync(exe, new[]
+        // 4242 gibt es nicht; 1 ist auf jedem Windows der Loopback. Beides sind keine WLAN-Adapter,
+        // und ein Pin dorthin ist garantiert falsch: gemessen 2026-12-05 starb der Link mit
+        // "Ein ungültiges Argument" (WSAEINVAL), weil --if-index 19 auf ethernet_32768 zeigte.
+        // Ein Rueckfall auf einen Index ohne Adapter wird deshalb abgelehnt, solange die GUID noch
+        // aufgeloest werden kann - der naechste Versuch findet den Adapter.
+        foreach (var fallback in new[] { "4242", "1" })
         {
-            "--ip", "127.0.0.1",
-            "--ring", $"LunaBridgeTestRing{Guid.NewGuid():N}",
-            "--control-pipe", $"lb-test-{Guid.NewGuid():N}",
-            "--seconds", "20",
-            "--no-rewake", "--no-stall", "--no-wlan",
-            "--if-guid", "{00000000-0000-0000-0000-000000000000}",
-            "--if-index", "4242",
-        });
+            var (output, status) = await RunServiceAsync(exe, new[]
+            {
+                "--ip", "127.0.0.1",
+                "--ring", $"LunaBridgeTestRing{Guid.NewGuid():N}",
+                "--control-pipe", $"lb-test-{Guid.NewGuid():N}",
+                "--seconds", "20",
+                "--no-rewake", "--no-stall", "--no-wlan",
+                "--if-guid", "{00000000-0000-0000-0000-000000000000}",
+                "--if-index", fallback,
+            });
 
-        Assert.Contains("falling back to --if-index 4242", output);
-        // Der Rueckfall muss auch wirklich gebunden werden - nicht nur geloggt.
-        Assert.Equal(4242, status?.NetworkInterfaceIndex);
+            Assert.Contains($"falling back to --if-index {fallback}", output);
+            Assert.Contains("is not a Wi-Fi adapter either", output);
+            Assert.Null(status?.NetworkInterfaceIndex);
+        }
     }
 
     [Fact]

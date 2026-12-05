@@ -85,18 +85,31 @@ public static class NetworkAdapterService
     /// <c>--if-index</c> only as the fallback. Comparison ignores case and surrounding braces, so a
     /// binPath may carry either spelling.
     /// </summary>
-    public static int IndexOfId(string? id)
+    public static int IndexOfId(string? id) => ResolveId(id).Index;
+
+    /// <summary>
+    /// Like <see cref="IndexOfId"/>, but keeps apart what a bare index cannot: "this PC has no such
+    /// adapter" versus "the adapter is right here, its ifIndex is just not readable yet".
+    /// <see cref="IndexOf"/> answers 0 in both cases — a Wi-Fi adapter without an active connection
+    /// has no IPv4 properties, and a service that starts before its stick enumerates sees exactly
+    /// that. A caller reading the 0 as "not found" falls back to a stored <c>--if-index</c>; if that
+    /// number is stale, the socket is pinned to a foreign adapter and every connect dies with
+    /// "invalid argument" for the life of the process. Measured 2026-12-05: camera 1 held
+    /// <c>--if-index 19</c>, its adapter sat on 20, the link never came up until the service was
+    /// restarted with the corrected number.
+    /// </summary>
+    public static (bool Found, int Index) ResolveId(string? id)
     {
         var want = NormalizeId(id);
-        if (want.Length == 0) return 0;
+        if (want.Length == 0) return (false, 0);
         foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
         {
             if (ni.NetworkInterfaceType is NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel)
                 continue;
             if (string.Equals(NormalizeId(ni.Id), want, StringComparison.OrdinalIgnoreCase))
-                return IndexOf(ni);
+                return (true, IndexOf(ni));
         }
-        return 0;
+        return (false, 0);
     }
 
     /// <summary>
