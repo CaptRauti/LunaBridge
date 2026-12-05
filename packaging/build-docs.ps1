@@ -18,13 +18,19 @@
 .PARAMETER OutDir
   Zielordner der PDFs (Standard: docs im Repo).
 
+.PARAMETER Force
+  PDF auch dann neu drucken, wenn sie schon aktueller ist als die Markdown-Quelle.
+  Ohne -Force bleibt eine vorhandene, neuere PDF stehen (sie ist nicht byte-stabil,
+  jeder Druck traegt einen Zeitstempel).
+
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File packaging\build-docs.ps1
 #>
 #Requires -Version 5.1
 [CmdletBinding()]
 param(
-    [string]$OutDir
+    [string]$OutDir,
+    [switch]$Force
 )
 
 $ErrorActionPreference = 'Stop'
@@ -82,6 +88,15 @@ try {
         if ($LASTEXITCODE -ne 0 -or -not (Test-Path $html)) { Fail "HTML generation failed: $md" }
 
         $pdf = Join-Path $OutDir $d.Pdf
+        # Nicht neu drucken, wenn die PDF schon aktueller ist als die Markdown-Quelle: der Drucker
+        # von Edge/Chrome schreibt Zeitstempel in die Datei, also liefert jeder Lauf andere Bytes.
+        # Ohne diesen Vergleich waere nach jedem Release-Bau das Arbeitsverzeichnis schmutzig und
+        # die PDF im ZIP liesse sich nicht mehr mit der committeten vergleichen (2026-12-05).
+        if (-not $Force -and (Test-Path $pdf) -and
+            (Get-Item $pdf).LastWriteTime -gt (Get-Item $md).LastWriteTime) {
+            Write-Host ("  {0}  ist aktueller als die Quelle - nicht neu gedruckt (-Force erzwingt)" -f $d.Pdf) -ForegroundColor DarkGray
+            continue
+        }
         Remove-Item $pdf -ErrorAction SilentlyContinue
         # Eigenes Benutzerprofil: ein laufendes Edge darf nicht stoeren und das
         # Profil des Anwenders wird nicht angefasst.
