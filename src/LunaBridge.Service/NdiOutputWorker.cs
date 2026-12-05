@@ -142,6 +142,12 @@ internal sealed class NdiOutputWorker : IDisposable
         var seq = _ring.PublishedSeq;
         if (seq == _lastSeq) return false;
 
+        // Nach einem Wechsel der Bildqualitaet schreibt der neu gestartete Dienst nur eine neue
+        // Groesse in den vorhandenen Ring. Ohne diesen Auffrischer sendet NDI die neuen Bilder mit
+        // der alten Geometrie (schraeg verzogen) - und beim Vergroessern passt der Puffer nicht
+        // mehr, weil die Groesse hier unten erst nach dem Auffrischen gelesen wird.
+        _ring.RefreshGeometry();
+
         var needed = _ring.FrameBytes;
         if (needed <= 0) return false;
         if (_buffer.Length < needed) _buffer = new byte[needed];

@@ -2331,11 +2331,42 @@ public partial class MainWindow : Window
         _ = Task.Run(async () =>
         {
             long last = -1;
-            bool geometryChanged = false;
+            bool rebuildBitmap = false;  // neue Bitmap auf dem UI-Thread anlegen und umschalten
+            string? geometryLog = null;  // Groessenaenderung, auf dem UI-Thread ins Log
             try
             {
                 while (!cts.IsCancellationRequested)
                 {
+                    // Nach einem Ringwechsel (Dienst neu gestartet) kann die Geometrie eine andere
+                    // sein - und genau das passiert bei JEDEM Wechsel der Bildqualitaet: der neue
+                    // Dienst findet den Ring vor (CreateOrOpen), behaelt das Objekt und schreibt
+                    // nur die neue Groesse in den Kopf. Deshalb hier Puffer und Bitmap auf die
+                    // neue Geometrie umbauen, statt mit der alten Stride weiterzurechnen: sonst
+                    // wird das Bild schraeg verzerrt (Streifenmuster) und die Vorschau laeuft
+                    // langsam, weil sie die viel groessere alte Flaeche konvertiert (gemessen
+                    // 05.12.2026: 1080p -> 720p bei offener App: ~1,4 statt 30 Bilder/s).
+                    //
+                    // Der Kopf wird VOR dem Lesen aufgefrischt: beim Vergroessern passt das Bild
+                    // nicht mehr in den vorhandenen Puffer, TryReadLatest liefert dann false - wer
+                    // erst nach einem geglueckten Lesen vergleicht, merkt die Aenderung nie und
+                    // bleibt auf dem alten Bild stehen.
+                    if (ring.RefreshGeometry() && (ring.Width != w || ring.Height != h || ring.Stride != stride))
+                    {
+                        w = ring.Width; h = ring.Height; stride = ring.Stride;
+                        nv12 = new byte[ring.FrameBytes];
+                        bgra = new byte[w * h * 4];
+                        _previewW = w; _previewH = h; _previewStride = stride;
+                        _previewNv12 = nv12; _previewBgra = bgra;
+                        // Die Bitmap gehoert dem UI-Thread - sie wird dort unten angelegt und
+                        // umgeschaltet. Hier im Vorschau-Thread eine WriteableBitmap zu bauen und
+                        // dem Image zuzuweisen laesst die Vorschau sterben ("Objekt ist im Besitz
+                        // eines anderen Threads", im Feld passiert beim Wechsel auf 1080p).
+                        rebuildBitmap = true;
+                        geometryLog = $"Preview: ring geometry changed to {w}x{h} - preview rebuilt.";
+                        last = -1;
+                        // Weiter zum naechsten Durchlauf: der liest mit den neuen Puffern.
+                    }
+
                     if (!ring.TryReadLatest(nv12, out _, out var seq) || seq == last)
                     {
                         await Task.Delay(8, cts.Token).ConfigureAwait(false);
@@ -2343,16 +2374,6 @@ public partial class MainWindow : Window
                     }
 
                     last = seq;
-
-                    // Nach einem Ringwechsel (Dienst neu gestartet, stehender Ring
-                    // ersetzt) kann die Geometrie eine andere sein. Dann passt der
-                    // Puffer nicht mehr - die Vorschau wird auf dem UI-Thread mit
-                    // der neuen Geometrie neu aufgesetzt, statt zu raten.
-                    if (ring.Width != w || ring.Height != h || ring.Stride != stride)
-                    {
-                        geometryChanged = true;
-                        break;
-                    }
 
                     Nv12.ToBgra32(nv12, w, h, stride, bgra);
 
@@ -2362,10 +2383,23 @@ public partial class MainWindow : Window
                     // zerrissenes).
                     await Dispatcher.InvokeAsync(() =>
                     {
+                        // Nach einer Groessenaenderung erst jetzt auf die neue Bitmap umschalten:
+                        // bis hierhin stand das letzte alte Bild, statt eines schwarzen Kastens.
+                        // Angelegt wird sie hier, weil eine WriteableBitmap dem Thread gehoert,
+                        // der sie erzeugt - und sie danach dem Image zugewiesen wird.
+                        if (rebuildBitmap)
+                        {
+                            bitmap = new WriteableBitmap(w, h, 96, 96, PixelFormats.Bgra32, null);
+                            _previewBitmap = bitmap;
+                            PreviewImage.Source = bitmap;
+                            TrackBox.Visibility = Visibility.Collapsed;
+                            rebuildBitmap = false;
+                        }
                         bitmap.WritePixels(new Int32Rect(0, 0, w, h), bgra, w * 4, 0);
                         PreviewHint.Visibility = Visibility.Collapsed;
                         _previewFrames++;
                         DrawTrackBox();
+                        if (geometryLog != null) { Log(geometryLog); geometryLog = null; }
                     }, DispatcherPriority.Render, cts.Token).Task.ConfigureAwait(false);
                 }
             }
@@ -2377,15 +2411,9 @@ public partial class MainWindow : Window
             finally
             {
                 // Den Ring gibt der Loop frei: er haelt ihn noch, waehrend er auf den UI-Thread wartet.
+                // Eine Groessenaenderung wird oben im Loop umgebaut - die Vorschau laeuft weiter,
+                // sie wird dafuer nicht mehr angehalten und neu gestartet.
                 ring.Dispose();
-                if (geometryChanged)
-                {
-                    _ = Dispatcher.InvokeAsync(() =>
-                    {
-                        Log($"Preview: ring geometry changed ({w}x{h} was the old ring) - preview is being restarted.");
-                        if (PreviewChk.IsChecked == true) StartPreview();
-                    });
-                }
             }
         });
     }

@@ -124,6 +124,33 @@ public sealed class FrameRing : IDisposable
         FrameBytes = stride * height * 3 / 2;
     }
 
+    /// <summary>Reader: uebernimmt eine Geometrie, die ein neu gestarteter Schreiber in DENSELBEN
+    /// Ring geschrieben hat. Der Dienst legt seinen Ring per CreateOrOpen an; haelt ein Leser
+    /// (Client-Vorschau, DirectShow-Filter, NDI) das Objekt noch offen, findet der neue Dienst es
+    /// vor, verwendet es weiter und schreibt nur den Kopf um - das Objekt bleibt, die Groesse
+    /// aendert sich. Ohne diese Pruefung rechnet der Leser mit der alten Stride weiter: die
+    /// Vorschau zeigt dann ein schraeg verzogenes Bild und konvertiert die viel groessere alte
+    /// Flaeche (gemessen 05.12.2026: Wechsel 1080p -> 720p bei offener App: Streifenmuster, ~1,4
+    /// statt 30 Bilder/s). Der Kopf wird doppelt gelesen, damit ein halb geschriebener Stand
+    /// nicht als neue Groesse durchgeht.</summary>
+    public bool RefreshGeometry()
+    {
+        if (_isWriter) return false;
+        for (int attempt = 0; attempt < 4; attempt++)
+        {
+            int w1 = _acc.ReadInt32(OffWidth), h1 = _acc.ReadInt32(OffHeight),
+                s1 = _acc.ReadInt32(OffStride), n1 = _acc.ReadInt32(OffSlots);
+            int w2 = _acc.ReadInt32(OffWidth), h2 = _acc.ReadInt32(OffHeight),
+                s2 = _acc.ReadInt32(OffStride), n2 = _acc.ReadInt32(OffSlots);
+            if (w1 != w2 || h1 != h2 || s1 != s2 || n1 != n2) continue;   // halb geschrieben
+            if (w1 <= 0 || h1 <= 0 || s1 <= 0 || n1 <= 0) return false;   // Kopf noch nicht gefuellt
+            if (w1 == Width && h1 == Height && s1 == Stride && n1 == Slots) return false;
+            SetGeometry(w1, h1, s1, n1);
+            return true;
+        }
+        return false;
+    }
+
     public static long RequiredSize(int stride, int height, int slots = DefaultSlots)
         => HeaderSize + (long)stride * height * 3 / 2 * slots;
 
@@ -324,7 +351,14 @@ public sealed class FrameRing : IDisposable
     public bool TryReadLatest(byte[] dest, out long timestampMs, out long seq)
     {
         timestampMs = 0; seq = 0;
-        if (!_isWriter) UpdateLiveness(_acc.ReadInt64(OffWriteSeq));
+        if (!_isWriter)
+        {
+            UpdateLiveness(_acc.ReadInt64(OffWriteSeq));
+            // Der Dienst benutzt denselben Ring weiter, wenn er neu startet (CreateOrOpen) und
+            // schreibt dabei eine neue Groesse in den Kopf - ohne diese Auffrischung rendert der
+            // Leser mit der alten Stride (verzogenes Bild) und liest eine zu grosse Flaeche.
+            RefreshGeometry();
+        }
         for (int attempt = 0; attempt < 16; attempt++)
         {
             if (dest.Length < FrameBytes) return false; // nach einem Wechsel ggf. zu klein
