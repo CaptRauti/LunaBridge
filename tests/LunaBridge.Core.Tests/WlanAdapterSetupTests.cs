@@ -321,15 +321,16 @@ public class WlanAdapterSetupTests
     [Fact]
     public void OtherAdapterNames_KeepsEveryOtherWirelessAdapter()
     {
+        var tplink = Adapter("tplink-guid", "WLAN 3", wireless: true);
         var others = WlanAdapterSetup.OtherAdapterNames(
             new[]
             {
                 Adapter("intel-guid", "WLAN 2", wireless: true),
-                Adapter("tplink-guid", "WLAN 3", wireless: true),
+                tplink,
                 Adapter("realtek-guid", "WLAN 4", wireless: true),
                 Adapter("eth-guid", "Ethernet", wireless: false),
             },
-            "tplink-guid");
+            tplink);
 
         // Ethernet faellt raus: ein LAN-Adapter kann kein WLAN-Profil tragen, und ein netsh-Aufruf
         // darauf liefert eine Fehlermeldung, die nach einem echten Problem aussieht.
@@ -346,10 +347,12 @@ public class WlanAdapterSetupTests
         var others = WlanAdapterSetup.OtherAdapterNames(
             new[]
             {
+                // In der Liste mit Klammern und gross geschrieben, die Wahl kommt ohne Klammern an -
+                // beide Schreibweisen muessen dieselbe Karte treffen.
                 Adapter("{" + tplink.ToUpperInvariant() + "}", "WLAN 4", wireless: true),
                 Adapter("aa11bb22-3333-4444-5555-666677778888", "WLAN 3", wireless: true),
             },
-            tplink);
+            Adapter(tplink, "WLAN 4", wireless: true));
 
         Assert.Equal(new[] { "WLAN 3" }, others);
     }
@@ -365,14 +368,32 @@ public class WlanAdapterSetupTests
         };
 
         Assert.Equal(2, WlanAdapterSetup.OtherAdapterNames(list, null).Count);
-        Assert.Equal(2, WlanAdapterSetup.OtherAdapterNames(list, "  ").Count);
-        Assert.Empty(WlanAdapterSetup.OtherAdapterNames(null, "a"));
+        Assert.Equal(2, WlanAdapterSetup.OtherAdapterNames(list, Adapter("", "  ", wireless: true)).Count);
+        Assert.Empty(WlanAdapterSetup.OtherAdapterNames(null, Adapter("a", "WLAN 2", wireless: true)));
     }
 
-    private static NetworkAdapterInfo Adapter(string id, string name, bool wireless) =>
+    [Fact]
+    public void OtherAdapterNames_LeavesOutTheWifiDirectVirtualAdapter()
+    {
+        // Der Virtualadapter von Windows kann kein WLAN-Profil tragen: er darf nicht in der
+        // Aufraeumliste stehen, sonst laeuft ein netsh-Aufruf darauf ins Leere.
+        var chosen = Adapter("tplink-guid", "WLAN 3", wireless: true);
+        var others = WlanAdapterSetup.OtherAdapterNames(
+            new[]
+            {
+                Adapter("intel-guid", "WLAN 2", wireless: true),
+                chosen,
+                Adapter("wfd-guid", "LAN-Verbindung* 4", wireless: true, isVirtual: true),
+            },
+            chosen);
+
+        Assert.Equal(new[] { "WLAN 2" }, others);
+    }
+
+    private static NetworkAdapterInfo Adapter(string id, string name, bool wireless, bool isVirtual = false) =>
         new(id, name, name + " Testadapter",
             wireless ? NetworkInterfaceType.Wireless80211 : NetworkInterfaceType.Ethernet,
-            OperationalStatus.Up, wireless, true, 42);
+            OperationalStatus.Up, wireless, true, 42, isVirtual);
 
     // ---------------------------------------------------------------------------------------------
     // A netsh that keeps state, so the sequence can be followed

@@ -98,8 +98,10 @@ public partial class SettingsWindow : Window
 
         // Alle anderen WLAN-Adapter: von ihnen muss das Profil weg (sonst kann die eingebaute Karte
         // die Kamera-AP automatisch verbinden und die Internetverbindung kappen).
+        // Der gewaehlte Adapter aus der Liste, nicht die gespeicherte GUID: sonst bleibt der zuletzt
+        // gebundene Adapter aus der Aufraeumliste draussen und behaelt das Kamera-Profil.
         var others = WlanAdapterSetup.OtherAdapterNames(
-            NetworkAdapterService.ListAdapters(wirelessOnly: true), Settings.WifiAdapterId);
+            NetworkAdapterService.ListAdapters(wirelessOnly: true), adapter);
 
         SetupAdapterButton.IsEnabled = false;
         SetupAdapterText.Text = string.Empty;

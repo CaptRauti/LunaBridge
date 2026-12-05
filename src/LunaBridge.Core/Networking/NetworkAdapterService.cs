@@ -17,7 +17,13 @@ public sealed record NetworkAdapterInfo(
     /// answers on 192.168.42.1, so "which network is this session on?" is answered by the index, not
     /// by the address. 0 = unknown.
     /// </summary>
-    int Index = 0)
+    int Index = 0,
+    /// <summary>
+    /// True for the Wi-Fi Direct virtual adapters Windows puts next to every Wi-Fi card. They are
+    /// left out of <see cref="NetworkAdapterService.ListAdapters"/> — see
+    /// <see cref="NetworkAdapterService.IsVirtualWireless"/> for why.
+    /// </summary>
+    bool IsVirtual = false)
 {
     public string Display =>
         $"{(IsWireless ? "WLAN" : "LAN")} · {Name} — {Description} [{Status}]";
@@ -26,10 +32,15 @@ public sealed record NetworkAdapterInfo(
 public static class NetworkAdapterService
 {
     /// <summary>
-    /// Enumerate real (non-loopback, non-tunnel) adapters. Wireless adapters are
-    /// listed first because they are the ones that can join the camera AP.
+    /// Enumerate real (non-loopback, non-tunnel) adapters. Wireless adapters are listed first because
+    /// they are the ones that can join the camera AP.
+    ///
+    /// The Wi-Fi Direct virtual adapters are <em>not</em> listed (<paramref name="includeVirtual"/>
+    /// brings them back for diagnostics): they report as wireless and can never carry a WLAN profile,
+    /// so offering them in the choice is a trap — see <see cref="IsVirtualWireless"/>.
     /// </summary>
-    public static IReadOnlyList<NetworkAdapterInfo> ListAdapters(bool wirelessOnly = false)
+    public static IReadOnlyList<NetworkAdapterInfo> ListAdapters(
+        bool wirelessOnly = false, bool includeVirtual = false)
     {
         var list = new List<NetworkAdapterInfo>();
         foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
@@ -38,15 +49,47 @@ public static class NetworkAdapterService
                 continue;
             bool wifi = ni.NetworkInterfaceType == NetworkInterfaceType.Wireless80211;
             if (wirelessOnly && !wifi) continue;
+            bool virt = IsVirtualWireless(ni.Name, ni.Description, ni.NetworkInterfaceType);
+            if (virt && !includeVirtual) continue;
             list.Add(new NetworkAdapterInfo(
                 ni.Id, ni.Name, ni.Description, ni.NetworkInterfaceType,
                 ni.OperationalStatus, wifi, ni.OperationalStatus == OperationalStatus.Up,
-                IndexOf(ni)));
+                IndexOf(ni), virt));
         }
         return list
             .OrderByDescending(a => a.IsWireless)
             .ThenBy(a => a.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
+    }
+
+    /// <summary>
+    /// True for a Wi-Fi Direct virtual adapter — the second, profile-less adapter Windows puts next to
+    /// every Wi-Fi card. Measured 2026-12-05 on the dev PC: interface name <c>LAN-Verbindung* 4</c>,
+    /// description <c>Microsoft Wi-Fi Direct Virtual Adapter #3</c>, type
+    /// <see cref="NetworkInterfaceType.Wireless80211"/>, status <c>Down</c> — the other WLAN adapters
+    /// there are <c>WLAN 2/3/4</c>.
+    ///
+    /// Such an adapter reports as wireless, so the "only WLAN" filter in the settings keeps it, and it
+    /// is offered as a target although no WLAN profile on it is ever used: the bind fails or the link
+    /// stays dead, and the netsh text reads like a real fault. It also breaks the "exactly one wireless
+    /// adapter" case that the wizard treats as "no choice needed" (one real card + one virtual = two).
+    ///
+    /// Two signals, because neither alone is complete: the driver description (<c>Wi-Fi Direct</c>) is
+    /// not localized but is a driver string, and the interface name is localized
+    /// (<c>LAN-Verbindung*</c>/<c>Local Area Connection*</c>) — the asterisk in it only ever appears on
+    /// these virtual adapters, never on a real one.
+    /// </summary>
+    public static bool IsVirtualWireless(string? name, string? description, NetworkInterfaceType type)
+    {
+        if (type != NetworkInterfaceType.Wireless80211) return false;
+        string desc = description ?? string.Empty;
+        if (desc.Contains("Wi-Fi Direct", StringComparison.OrdinalIgnoreCase) ||
+            desc.Contains("WiFi Direct", StringComparison.OrdinalIgnoreCase))
+            return true;
+        string n = name ?? string.Empty;
+        return n.Contains('*')
+            && (n.StartsWith("LAN-Verbindung", StringComparison.OrdinalIgnoreCase)
+                || n.StartsWith("Local Area Connection", StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>

@@ -828,10 +828,14 @@ public partial class MainWindow : Window
             if (result.Reason == WlanConnector.WlanConnectReason.NoProfile && adapter is not null && ownAdapter)
             {
                 Log(Loc.F("Log_WlanSetupRetry", ssid, adapter));
+                // Aufraeumen relativ zu dem Adapter, auf dem gerade eingerichtet wird — nicht relativ
+                // zur gespeicherten GUID (die zeigt bei zwei Kameras auf die andere Karte).
+                var wlan = NetworkAdapterService.ListAdapters(wirelessOnly: true);
+                var keep = wlan.FirstOrDefault(a =>
+                    string.Equals(a.Name, adapter, StringComparison.OrdinalIgnoreCase));
                 var report = await WlanAdapterSetup.RunAsync(new WlanSetupRequest(
                     adapter, ssid, _settings.CameraWifiPassword ?? string.Empty,
-                    WlanAdapterSetup.OtherAdapterNames(
-                        NetworkAdapterService.ListAdapters(wirelessOnly: true), _settings.WifiAdapterId),
+                    WlanAdapterSetup.OtherAdapterNames(wlan, keep),
                     ReplaceExisting: false));
 
                 foreach (var step in report.Steps)

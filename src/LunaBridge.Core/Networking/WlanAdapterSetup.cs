@@ -274,15 +274,22 @@ public static class WlanAdapterSetup
     /// by name: two identical USB adapters can swap names after a replug, and then "keep the name"
     /// would clean the wrong card. Names are compared case-insensitively and de-duplicated, because
     /// netsh treats them that way.
+    ///
+    /// The caller hands over the adapter it actually shows as chosen — not an id from somewhere else.
+    /// That is not cosmetic: with an id from settings.json, the previously bound card stayed out of the
+    /// list and kept the camera profile, so the camera AP could still be joined by the wrong card while
+    /// the wizard reported success (found 2026-12-05 while the same GUID was passed for both cameras).
+    /// <paramref name="keep"/> is null when nothing is chosen; then every wireless adapter is returned.
     /// </summary>
     public static IReadOnlyList<string> OtherAdapterNames(
-        IEnumerable<NetworkAdapterInfo>? adapters, string? keepId)
+        IEnumerable<NetworkAdapterInfo>? adapters, NetworkAdapterInfo? keep)
     {
-        string keep = (keepId ?? string.Empty).Trim().Trim('{', '}');
         if (adapters is null) return Array.Empty<string>();
+        string keepId = (keep?.Id ?? string.Empty).Trim().Trim('{', '}');
         return adapters
-            .Where(a => a.IsWireless)
-            .Where(a => !string.Equals(a.Id.Trim().Trim('{', '}'), keep, StringComparison.OrdinalIgnoreCase))
+            .Where(a => a.IsWireless && !a.IsVirtual)
+            .Where(a => keepId.Length == 0
+                        || !string.Equals(a.Id.Trim().Trim('{', '}'), keepId, StringComparison.OrdinalIgnoreCase))
             .Select(a => a.Name)
             .Where(n => !string.IsNullOrWhiteSpace(n))
             .Distinct(StringComparer.OrdinalIgnoreCase)
