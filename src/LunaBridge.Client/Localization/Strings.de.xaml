@@ -288,6 +288,20 @@
     <sys:String x:Key="Qp_1080Cuda">1080p, Lanczos + Hardware-Decoder (CUDA)</sys:String>
     <sys:String x:Key="Qp_1080CudaCas">1080p, Lanczos + CAS-Schärfe + Hardware-Decoder (CUDA)</sys:String>
     <sys:String x:Key="Qp_1440Cuda">1440p (größer, nicht schärfer), CUDA</sys:String>
+
+    <!-- Bild-Geometrie (Block A): 180°-Drehung und Spiegelung. Die Kaestchen zeigen den Stand des
+         Dienstes; "Anwenden" schreibt beides zusammen mit dem gewaehlten Profil. -->
+    <sys:String x:Key="Grp_Transform">Bild-Geometrie</sys:String>
+    <sys:String x:Key="Chk_Flip">180° drehen (Überkopf- oder Galgenmontage)</sys:String>
+    <sys:String x:Key="Tip_Flip">Dreht das fertige Bild um 180°. Die Drehung passiert im Dienst, also vor virtueller Kamera, NDI-Ausgabe und Vorschau — es rechnet niemand doppelt. Pan und Tilt laufen am gedrehten Bild andersherum, damit der Regler dorthin zeigt, wo es im Bild passiert.</sys:String>
+    <sys:String x:Key="Chk_Mirror">Horizontal spiegeln</sys:String>
+    <sys:String x:Key="Tip_Mirror">Spiegelt das Bild horizontal (z. B. für Teleprompter-Aufbauten). Nur die Querachse läuft danach andersherum.</sys:String>
+    <sys:String x:Key="Txt_TransformNone">Keine Drehung, keine Spiegelung — das Bild läuft wie von der Kamera geliefert.</sys:String>
+    <sys:String x:Key="Txt_TransformRunning">Am Dienst: {0}.</sys:String>
+    <sys:String x:Key="Txt_TransformPending">Anders eingestellt als am Dienst — erst „Anwenden“ übernimmt es (der Bildstrom setzt dabei kurz aus).</sys:String>
+    <sys:String x:Key="Txt_TransformUnknown">Der Dienst meldet seine Bild-Geometrie nicht (ältere Version) — die Schalter bleiben deshalb gesperrt, statt „nichts gedreht“ zu behaupten.</sys:String>
+    <sys:String x:Key="Txt_TransformAxes">Pan und Tilt laufen dabei andersherum.</sys:String>
+    <sys:String x:Key="Lbl_TransformOnly">Bild-Geometrie ({0})</sys:String>
     <sys:String x:Key="Msg_QualityTitle">Bildqualität</sys:String>
     <sys:String x:Key="Msg_QualityDone">Kamera {0} ({1}) läuft jetzt mit: {2}&#10;&#10;Der Dienst wurde neu gestartet, der Bildstrom setzt kurz aus. Der neue Stand erscheint oben unter „Bildqualität“, sobald sich die Kamera wieder verbunden hat.</sys:String>
     <sys:String x:Key="Msg_QualityFailed">Kamera {0} ({1}) ließ sich nicht umstellen (Code {2}).&#10;&#10;Einzelheiten stehen in {3}.</sys:String>
@@ -395,5 +409,54 @@ Handbuch      help\ neben dem Programm</sys:String>
     <sys:String x:Key="Help_Close">Schließen</sys:String>
     <sys:String x:Key="Help_ExportLogs">Logs exportieren (ZIP)</sys:String>
     <sys:String x:Key="Help_PdfMissing">Kein PDF neben dem Programm gefunden. Es liegt im entpackten Archiv (Bedienungsanleitung.pdf) — oder wurde dort gelöscht.</sys:String>
+
+    <!-- Studio-Steuerung: PTZ-Presets, lokaler Steuer-Endpoint, Tally -->
+    <sys:String x:Key="Grp_Presets">PTZ-Presets</sys:String>
+    <sys:String x:Key="Txt_PresetNote">Linksklick fährt die gespeicherte Position an, Rechtsklick speichert die aktuelle Position, benennt um oder löscht den Slot. Tastenkürzel: Strg+1 bis Strg+6 fahren an, Strg+R schaltet die Aufnahme um.</sys:String>
+    <sys:String x:Key="Btn_PresetSaveAll">Aktuelle Position auf Slot…</sys:String>
+    <sys:String x:Key="Tip_PresetSaveAll">Speichert Winkel, Zoom und Objektiv der aktuellen Position auf einen der sechs Slots.</sys:String>
+    <sys:String x:Key="Menu_PresetRecall">Anfahren</sys:String>
+    <sys:String x:Key="Menu_PresetSave">Aktuelle Position hierher speichern</sys:String>
+    <sys:String x:Key="Menu_PresetRename">Umbenennen…</sys:String>
+    <sys:String x:Key="Menu_PresetClear">Slot löschen</sys:String>
+    <sys:String x:Key="Preset_SlotEmpty">Preset {0}</sys:String>
+    <sys:String x:Key="Preset_SlotNamed">{}{0}  ({1})</sys:String>
+    <sys:String x:Key="Preset_TipEmpty">Preset {0} — noch leer. Rechtsklick speichert die aktuelle Position.</sys:String>
+    <sys:String x:Key="Preset_TipNamed">Preset {0}: {1}&#10;Linksklick fährt an, Rechtsklick ändert den Slot.</sys:String>
+    <sys:String x:Key="Preset_NamePrompt">Name für Preset {0} (leer lassen = nur Nummer):</sys:String>
+    <sys:String x:Key="Preset_NameTitle">Preset umbenennen</sys:String>
+    <sys:String x:Key="Act_PresetRecall">Preset {0} anfahren</sys:String>
+    <sys:String x:Key="Act_PresetSave">Preset {0} speichern</sys:String>
+    <sys:String x:Key="Act_PresetClear">Preset {0} löschen</sys:String>
+    <sys:String x:Key="Act_RecordToggle">Aufnahme umschalten</sys:String>
+    <sys:String x:Key="Rep_PresetEmpty">Slot {0} ist leer — erst die aktuelle Position darauf speichern (Rechtsklick).</sys:String>
+    <sys:String x:Key="Rep_PresetRecallFailed">Preset {0}: die Kamera hat den Winkel nicht bestätigt.</sys:String>
+    <sys:String x:Key="Rep_PresetSaved">Preset {0} gespeichert: {1}</sys:String>
+    <sys:String x:Key="Rep_PresetSavedPlain">Preset {0} gespeichert.</sys:String>
+    <sys:String x:Key="Rep_EndpointFailed">{0}: die Kamera hat den Befehl nicht bestätigt — siehe Protokoll.</sys:String>
+    <sys:String x:Key="Rep_EndpointUnknown">Unbekannte Aktion.</sys:String>
+    <sys:String x:Key="Rep_ReplayNotReady">Der Instant-Replay-Puffer ist noch nicht gebaut — es wurde nichts gespeichert.</sys:String>
+    <sys:String x:Key="Val_ActivePreset">aktives Preset: {0}</sys:String>
+    <sys:String x:Key="Val_NoActivePreset">aktives Preset: —</sys:String>
+
+    <!-- Tally: wer greift das Bild ab, und läuft eine Aufnahme? -->
+    <sys:String x:Key="Tally_Rec">REC</sys:String>
+    <sys:String x:Key="Tally_Program">PROGRAMM</sys:String>
+    <sys:String x:Key="Tally_Preview">VORSCHAU</sys:String>
+    <sys:String x:Key="Tip_TallyProgram">Ein Abnehmer (OBS, vMix, TriCaster) hat dieses Bild auf Programm — es ist auf Sendung.</sys:String>
+    <sys:String x:Key="Tip_TallyPreview">Ein Abnehmer hat dieses Bild im Vorschaufenster.</sys:String>
+    <sys:String x:Key="Tip_TallyOff">NDI läuft, aber kein Abnehmer hat das Bild auf Programm oder Vorschau.</sys:String>
+    <sys:String x:Key="Tip_TallyUnknown">Der Dienst meldet keinen Tally — entweder ist er älter als diese Funktion oder die NDI-Ausgabe ist aus.</sys:String>
+
+    <!-- Lokaler Steuer-Endpoint -->
+    <sys:String x:Key="Set_LocalControlGroup">Lokaler Steuer-Endpoint (Stream Deck, Companion)</sys:String>
+    <sys:String x:Key="Set_LocalControlEnable">Endpoint einschalten (nur 127.0.0.1)</sys:String>
+    <sys:String x:Key="Set_LocalControlPort">Port</sys:String>
+    <sys:String x:Key="Set_LocalControlPortBad">Bitte eine Portnummer zwischen 1024 und 65535 eintragen.</sys:String>
+    <sys:String x:Key="Set_LocalControlInfo">Ein kleiner HTTP-Dienst auf diesem Rechner, mit dem ein Stream Deck, Companion oder ein Skript die Aufnahme, das Tracking und die Presets steuern kann. Er hört ausschließlich auf 127.0.0.1 — von außen ist er nicht erreichbar. POST /api/preset/1-6, POST /api/recording/start|stop|toggle, POST /api/tracking/toggle, GET /api/status.</sys:String>
+    <sys:String x:Key="Log_LocalControlOn">Steuer-Endpoint läuft auf http://127.0.0.1:{0}/</sys:String>
+    <sys:String x:Key="Log_LocalControlOff">Steuer-Endpoint aus.</sys:String>
+    <sys:String x:Key="Log_LocalControlFailed">Steuer-Endpoint konnte nicht starten: {0}</sys:String>
+    <sys:String x:Key="Log_LocalControlCall">Endpoint: {0}</sys:String>
 
 </ResourceDictionary>

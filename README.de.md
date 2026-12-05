@@ -33,6 +33,25 @@ Windows-Kamera-App und Chrome/Edge sehen sie als ganz normales Aufnahmegerät.
 mit der Insta360-Handy-App. LunaBridge macht daraus eine Kamera, die die Software erkennt, die Sie
 ohnehin benutzen: keine Capture-Karte, kein HDMI, kein Handy.
 
+**Feste Positionen, Tasten und Stream-Deck-Knöpfe.**
+Sechs Presets je Kamera — Pan, Tilt, Zoomstufe und Objektiv in einem — mit `Strg+1` … `Strg+6` und
+einem lokalen HTTP-Endpoint (`127.0.0.1`), den Stream Deck oder Bitfocus Companion direkt ansprechen.
+*Warum man das braucht:* Die immer gleichen Einstellungen (Rednerpult, Totale, Kanzel) sollen auf
+einen Druck sitzen, nicht auf ein Nachführen von Hand — und ein Regiepult neben dem Rechner soll den
+Kopf bewegen können, ohne die Maus zu übernehmen.
+
+**Aufnahme und NDI-Tally auf einen Blick.**
+Roter Rahmen und `REC` am Vorschaubild, sobald die Kamera aufnimmt; grüner oder oranger Rahmen mit
+`PROGRAM`/`PREVIEW`, sobald ein NDI-Empfänger (OBS DistroAV, vMix, TriCaster) das Bild abgreift.
+*Warum man das braucht:* „Läuft die Aufnahme?" und „bin ich auf Sendung?" sind die zwei Fragen, bei
+denen ein Blick reichen muss — nachgefragt wird zu spät.
+
+**Überkopf und Spiegel.**
+`--flip` dreht das Bild um 180° für Galgen- und Überkopfmontage, `--mirror` spiegelt waagerecht;
+die App kehrt die Pan/Tilt-Richtung passend um, damit „links" auch links bleibt.
+*Warum man das braucht:* Eine hängende Kamera liefert sonst ein kopfstehendes Bild, und die
+Steuerung läuft in die falsche Richtung.
+
 **Komplette Kamerasteuerung vom PC.**
 Gimbal (Pan/Tilt), Zoom-Leiste mit Objektivwahl (Weitwinkel 1–15×, Tele 4,5–22,5×), Tele-Fenster,
 Belichtung und Weißabgleich, Aufnahme Start/Stop und Deep Tracking — alles aus dem Client.

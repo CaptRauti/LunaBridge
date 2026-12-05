@@ -228,6 +228,13 @@ internal sealed class NdiApi : IDisposable
     public NdiNative.SendNoConnectionsFn SendNoConnections { get; private set; } = null!;
     public NdiNative.SendGetSourceNameFn SendGetSourceName { get; private set; } = null!;
 
+    /// <summary>
+    /// <c>NDIlib_send_get_tally</c>, or null when the loaded runtime does not offer it. Bound
+    /// optionally on purpose: a runtime without the call should cost the tally display, not the
+    /// whole NDI output.
+    /// </summary>
+    public NdiNative.SendGetTallyFn? SendGetTally { get; private set; }
+
     public NdiNative.FindCreateV2Fn FindCreateV2 { get; private set; } = null!;
     public NdiNative.FindDestroyFn FindDestroy { get; private set; } = null!;
     public NdiNative.FindWaitForSourcesFn FindWaitForSources { get; private set; } = null!;
@@ -247,6 +254,10 @@ internal sealed class NdiApi : IDisposable
             api.SendVideoV2 = Export<NdiNative.SendVideoV2Fn>(handle, "NDIlib_send_send_video_v2");
             api.SendNoConnections = Export<NdiNative.SendNoConnectionsFn>(handle, "NDIlib_send_get_no_connections");
             api.SendGetSourceName = Export<NdiNative.SendGetSourceNameFn>(handle, "NDIlib_send_get_source_name");
+            // Tally is the one export bound on trust-but-verify: it is part of the send API in NDI 5
+            // and 6, but a missing call must not take the whole output down - the GUI then simply
+            // shows no tally instead of no picture.
+            api.SendGetTally = TryExport<NdiNative.SendGetTallyFn>(handle, "NDIlib_send_get_tally");
             // Discovery (the same list OBS shows). Present in NDI 5 and 6 - verified against the
             // export tables of both installed runtimes.
             api.FindCreateV2 = Export<NdiNative.FindCreateV2Fn>(handle, "NDIlib_find_create_v2");
@@ -276,6 +287,19 @@ internal sealed class NdiApi : IDisposable
     {
         var ptr = NativeLibrary.GetExport(handle, name);
         return Marshal.GetDelegateForFunctionPointer<T>(ptr);
+    }
+
+    /// <summary>Like <see cref="Export{T}"/>, but null when the runtime does not export the call.</summary>
+    private static T? TryExport<T>(IntPtr handle, string name) where T : Delegate
+    {
+        try
+        {
+            return Export<T>(handle, name);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     public void Dispose()

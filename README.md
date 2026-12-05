@@ -31,6 +31,25 @@ Camera app and Chrome/Edge see it as an ordinary capture device.
 app. LunaBridge turns it into a camera the software you already use can pick up — no capture card,
 no HDMI, no phone.
 
+**Fixed positions, hotkeys and Stream Deck buttons.**
+Six presets per camera — pan, tilt, zoom step and lens in one — with `Ctrl+1` … `Ctrl+6` and a local
+HTTP endpoint (`127.0.0.1`) that Stream Deck or Bitfocus Companion can drive directly.
+*Why you want this:* the positions you use again and again (lectern, wide, pulpit) should sit on one
+press instead of being steered by hand — and a control surface next to the machine should be able to
+move the head without taking over the mouse.
+
+**Recording and NDI tally at a glance.**
+A red frame and `REC` on the preview as soon as the camera records; a green or orange frame with
+`PROGRAM`/`PREVIEW` as soon as an NDI receiver (OBS DistroAV, vMix, TriCaster) takes the picture.
+*Why you want this:* "is it recording?" and "am I on air?" are the two questions that must be
+answered by a glance — asking comes too late.
+
+**Overhead and mirror.**
+`--flip` rotates the picture 180° for boom and overhead rigs, `--mirror` mirrors horizontally; the app
+reverses the pan/tilt direction to match, so "left" stays left.
+*Why you want this:* a hanging camera otherwise delivers an upside-down picture, and the controls run
+the wrong way.
+
 **Full camera control from the PC.**
 Gimbal (pan/tilt), a zoom bar with lens choice (wide 1–15×, tele 4.5–22.5×), a tele window,
 exposure and white balance, recording start/stop and deep tracking — all from the client.

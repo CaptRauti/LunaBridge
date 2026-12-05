@@ -85,6 +85,13 @@
 .PARAMETER Denoise
   Denoising of the camera picture: hqdn3d. '' (default) = keep.
 
+.PARAMETER Flip / Mirror
+  Geometry of the finished picture: -Flip on rotates by 180 degrees (overhead or
+  boom mounting), -Mirror on mirrors horizontally. '' (default) = keep,
+  'off' = remove. The rotation happens inside the ffmpeg child process, before
+  the shared-memory ring, so virtual camera, NDI output and the client preview
+  all see the same picture without any extra work.
+
   All quality switches are meant for capable machines and are OFF unless you ask
   for them: with none of them the service runs exactly the old pipeline
   (byte-identical ffmpeg call). They are stored in the service registration and
@@ -119,6 +126,9 @@ param(
     [ValidateSet('', 'off', 'cas', 'unsharp')][string]$Sharpen = '',
     [ValidateRange(-1.0, 2.0)][double]$SharpenStrength = -1,
     [ValidateSet('', 'off', 'hqdn3d')][string]$Denoise = '',
+    # Geometrie: '' = uebernehmen, 'on' = setzen, 'off' = entfernen.
+    [ValidateSet('', 'off', 'on')][string]$Flip = '',
+    [ValidateSet('', 'off', 'on')][string]$Mirror = '',
     [switch]$ResetQuality,
     [switch]$Uninstall,
     [switch]$Purge,
@@ -778,6 +788,24 @@ function Resolve-Quality {
     if ($SharpenStrength -ge 0) {
         $args += ' --sharpen-strength {0}' -f $SharpenStrength.ToString([System.Globalization.CultureInfo]::InvariantCulture)
         $text += ('sharpen-strength={0}' -f $SharpenStrength.ToString([System.Globalization.CultureInfo]::InvariantCulture))
+    }
+
+    # --- Geometrie: --flip / --mirror stehen OHNE Wert im binPath --------------
+    # Ein Schalter ohne Wert laesst sich nicht mit dem Muster '--flip\s+(\S+)' auslesen, und beim
+    # Streichen darf das Muster nicht das naechste Flag fressen ('--flip --mirror'): die
+    # Negativ-Vorausschau (?!-{2}) haelt an jeder Flag-Grenze an. Der Wert 'on'/'off' ist nur die
+    # Schreibweise des Skripts - der Dienst akzeptiert beides (--flip und --flip on).
+    foreach ($t in @(
+        @{ Flag = '--flip';   Given = $Flip;   Pattern = '--flip(\s+(?!-{2})\S+)?';   Label = 'flip' },
+        @{ Flag = '--mirror'; Given = $Mirror; Pattern = '--mirror(\s+(?!-{2})\S+)?'; Label = 'mirror' })) {
+
+        $v = $t.Given
+        if (-not $v) {
+            if ($oldBin -match $t.Pattern) { $v = 'on'; $kept = $true }
+        }
+        if (-not $v -or $v -eq 'off') { continue }
+        $args += ' {0}' -f $t.Flag
+        $text += ('{0}={1}' -f $t.Label, $v)
     }
 
     $label = if ($text.Count -gt 0) { $text -join ' ' } else { '' }

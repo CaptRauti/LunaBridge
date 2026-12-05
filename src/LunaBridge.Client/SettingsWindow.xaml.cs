@@ -31,6 +31,11 @@ public partial class SettingsWindow : Window
                                      ?? Loc.Languages[0];
 
         Log(Loc.T("Set_LogReady"));
+
+        // Port als Text: eine Zahl mit Tippfehler soll beim Speichern auffallen, nicht beim Start
+        // des Endpoints. Deshalb hier der gespeicherte Wert, nicht ein heimlich korrigierter.
+        LocalControlCheck.IsChecked = settings.LocalControlEnabled;
+        LocalControlPortBox.Text = settings.LocalControlPort.ToString(System.Globalization.CultureInfo.InvariantCulture);
     }
 
     private void LoadAdapters()
@@ -149,6 +154,23 @@ public partial class SettingsWindow : Window
         {
             Settings.Language = language.Code;
         }
+
+        // Der Endpoint: eine unbrauchbare Portangabe wird gemeldet statt stillschweigend
+        // ueberschrieben. Sonst lauscht der Dienst spaeter auf einem anderen Port als dem, den
+        // das Stream Deck kennt - und niemand weiss, warum.
+        var portText = LocalControlPortBox.Text.Trim();
+        if (!int.TryParse(portText, System.Globalization.NumberStyles.None,
+                          System.Globalization.CultureInfo.InvariantCulture, out var port) ||
+            port < 1024 || port > 65535)
+        {
+            MessageBox.Show(this, Loc.T("Set_LocalControlPortBad"), Loc.T("Set_Title"),
+                            MessageBoxButton.OK, MessageBoxImage.Warning);
+            LocalControlPortBox.Focus();
+            LocalControlPortBox.SelectAll();
+            return;
+        }
+        Settings.LocalControlPort = port;
+        Settings.LocalControlEnabled = LocalControlCheck.IsChecked == true;
 
         // Das Live-Bild ist fest auf 1280x720 — es gibt keine Aufloesungswahl mehr.
         Settings.PreferredWidth = Settings.PreferredHeight = Settings.PreferredFps = null;

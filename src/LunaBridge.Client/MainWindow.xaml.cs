@@ -130,6 +130,17 @@ public partial class MainWindow : Window
     // Bedienung sieht das aus, als springe das Menue von selbst auf den alten Wert.
     private bool _qualityUserChoice;
 
+    // Die Geometrie, die der DIENST gerade faehrt (aus seiner Statuszeile), nicht die, die in den
+    // Kontrollkaestchen steht: die Achseninvertierung gehoert zum Bild, das der Bediener vor sich
+    // sieht. Zwischen "Kaestchen umgelegt" und "Dienst neu gestartet" ist das noch die alte.
+    private ImageTransform _runningTransform = ImageTransform.None;
+
+    // Wie bei der Qualitaetsliste: das Vorbelegen aus dem Status ist keine Bedienung.
+    private bool _transformUiReady;
+
+    // Der Bediener hat an den Geometrie-Kaestchen gedreht, der Dienst weiss noch nichts davon.
+    private bool _transformUserChoice;
+
     /// <summary>Skript, das die Qualitaetsflags eines Dienstes setzt (liegt neben dem Installer).</summary>
     private static string QualityScriptPath() => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
@@ -252,6 +263,9 @@ public partial class MainWindow : Window
         // anhaengen — der Anwender muss nichts anklicken.
         _autoConnect = true;
         _ready = true;
+
+        // Preset-Leiste und Steuer-Endpoint, nachdem die Kameraliste steht.
+        InitStudio();
     }
 
     private void UpdateCameraValue()
@@ -356,6 +370,9 @@ public partial class MainWindow : Window
 
         UpdateCameraOverview();
         UpdateSelectedStatus();
+        // Rahmen, Abzeichen und Preset-Hervorhebung haengen am Statuslauf: sie sollen zeigen, was
+        // die Kamera zuletzt gemeldet hat, und nicht auf einen Klick warten.
+        RefreshPresetBar();
     }
 
     /// <summary>Sammelzeile: je Kamera eine Zeile — auch die, die gerade nicht gewaehlt ist.</summary>
@@ -404,6 +421,7 @@ public partial class MainWindow : Window
         // "unbekannt" und nicht faelschlich "aus".
         PipelineValue.Text = status.Pipeline ?? Loc.T("Val_PipelineUnknown");
         UpdateQualityPresetSelection(status);
+        UpdateTransformUi(status);
         // Die Winkelzeile gehoert der letzten Messung: der Dienst liefert im Status (Stand heute)
         // keinen Winkel, und ihn jede Sekunde auf "nicht im Status" zurueckzusetzen loeschte genau
         // das Ergebnis von "Winkel lesen". Nur ein wirklich gelieferter Winkel ueberschreibt sie;
@@ -468,6 +486,9 @@ public partial class MainWindow : Window
         UpdateCameraOverview();
         UpdateSelectedStatus();
         UpdateCameraValue();   // Kopfzeile samt Adapter der neuen Kamera
+
+        // Die Preset-Leiste gehoert der Kamera: der gewechselte Kanal bringt seinen eigenen Satz.
+        RefreshPresetBar();
 
         // Kopfstellung LESEN statt raten: der Regler soll zeigen, wo die neue Kamera steht.
         await RunAsync(Loc.T("Act_ReadAngles"), () => cam.Client.GetAngleAsync(), ApplyAngle);
@@ -935,8 +956,14 @@ public partial class MainWindow : Window
                 double yaw = YawSlider.Value, pitch = PitchSlider.Value;
                 if (yaw == _sentYaw && pitch == _sentPitch) break;
 
+                // Am gedrehten/gespiegelten Bild laufen die Achsen andersherum (siehe ImageTransform):
+                // der Regler bleibt die Absicht des Bedieners, umgedreht wird nur der Wert auf der
+                // Leitung. Die Ruecklesung der Kamera geht NICHT durch diese Stelle — der Regler
+                // bleibt also stehen, wo ihn der Bediener hingeschoben hat.
+                var (wireYaw, wirePitch) = _runningTransform.ApplyOperatorAxes(yaw, pitch);
+
                 await RunAsync(Loc.F("Act_SetAngle", yaw.ToString("0.#"), pitch.ToString("0.#")),
-                    () => Client.SetAngleAsync(0, pitch, yaw));
+                    () => Client.SetAngleAsync(0, wirePitch, wireYaw));
 
                 _sentYaw = yaw; _sentPitch = pitch;
             }
@@ -1599,6 +1626,10 @@ public partial class MainWindow : Window
             _settings = window.Settings;
             SettingsStore.Save(_settings);
 
+            // Endpoint-Schalter und Port wirken sofort: sonst muesste der Anwender das Programm
+            // neu starten, um etwas einzuschalten, das er gerade eingeschaltet hat.
+            ApplyLocalControlSetting();
+
             UpdateCameraValue();
             if (string.IsNullOrWhiteSpace(IpBox.Text)) IpBox.Text = _settings.CameraHost;
 
@@ -1926,10 +1957,17 @@ public partial class MainWindow : Window
             string running;
             if (status?.Pipeline is { } pipe)
             {
+                // Die Geometrie gehoert nicht zum Profil: ein laufendes "1080p Lanczos CPU" mit
+                // eingeschalteter Drehung ist immer noch dieses Profil. Ohne das Abschneiden waere
+                // die Liste bei jedem gedrehten Bild leer, und der Bediener muesste raten, welches
+                // Profil laeuft. Die Zeile darunter zeigt die Rohzeile des Dienstes, also inklusive
+                // "flip180" - dort steht die Geometrie.
+                var qualityOnly = QualityPipelineWithoutTransform(pipe);
                 for (int i = 0; i < QualityBox.Items.Count; i++)
                 {
                     if (QualityBox.Items[i] is ComboBoxItem it && it.Tag is QualityPreset p
-                        && p.MatchPipeline == pipe && p.Width == status.Width && p.Height == status.Height)
+                        && QualityPipelineWithoutTransform(p.MatchPipeline) == qualityOnly
+                        && p.Width == status.Width && p.Height == status.Height)
                     { idx = i; break; }
                 }
                 running = idx >= 0 ? "" : Loc.F("Txt_QualityCurrent", pipe, status.Width, status.Height);
@@ -1964,6 +2002,93 @@ public partial class MainWindow : Window
             ? Loc.F("Txt_QualityPending", Loc.T(p.LabelKey))
             : "";
 
+    // ------------------------------------------- Bild-Geometrie (180°-Flip / Spiegelung)
+
+    /// <summary>
+    /// Die Pipeline-Zeile ohne die Geometrie-Token. Der Profilvergleich darf an "flip180" nicht
+    /// scheitern — sonst gaelte kein Profil mehr als laufend, sobald das Bild gedreht ist.
+    /// </summary>
+    private static string QualityPipelineWithoutTransform(string pipeline)
+    {
+        var parts = pipeline.Split('+', StringSplitOptions.RemoveEmptyEntries)
+            .Where(p => !p.Equals("flip180", StringComparison.OrdinalIgnoreCase)
+                     && !p.Equals("mirror", StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        return parts.Length == 0 ? "off" : string.Join('+', parts);
+    }
+
+    /// <summary>Was in den Kaestchen steht - die Absicht des Bedieners, nicht der Zustand des Dienstes.</summary>
+    private ImageTransform CurrentTransformFromUi()
+        => new(FlipCheck.IsChecked == true, MirrorCheck.IsChecked == true);
+
+    /// <summary>
+    /// Uebernimmt die Geometrie aus der Statuszeile des Dienstes. Ein Dienst, der das Feld gar nicht
+    /// meldet (aeltere Version), sperrt die Kaestchen: ein leeres Kaestchen waere dort die Behauptung
+    /// "nichts gedreht", obwohl niemand das weiss.
+    /// </summary>
+    private void UpdateTransformUi(LunaStatus? status)
+    {
+        _transformUiReady = false;
+        try
+        {
+            var known = status?.Pipeline is not null;
+            _runningTransform = known
+                ? ImageTransform.FromPipelineDescription(status!.Pipeline)
+                : ImageTransform.None;
+
+            FlipCheck.IsEnabled = known;
+            MirrorCheck.IsEnabled = known;
+
+            // Der Wunsch des Bedieners faellt genau dann, wenn der Dienst ihn erfuellt - dann folgt
+            // die Anzeige wieder von selbst (wie bei der Qualitaetsliste).
+            if (_transformUserChoice && CurrentTransformFromUi() == _runningTransform)
+                _transformUserChoice = false;
+
+            if (!_transformUserChoice)
+            {
+                FlipCheck.IsChecked = _runningTransform.Flip180;
+                MirrorCheck.IsChecked = _runningTransform.Mirror;
+            }
+
+            TransformHintValue.Text = !known
+                ? Loc.T("Txt_TransformUnknown")
+                : _transformUserChoice ? Loc.T("Txt_TransformPending") : RunningTransformHint();
+        }
+        finally { _transformUiReady = true; }
+    }
+
+    /// <summary>Was der Dienst faehrt, in Worten — inklusive der Achsenumkehr am gedrehten Bild.</summary>
+    private string RunningTransformHint()
+    {
+        if (_runningTransform == ImageTransform.None) return Loc.T("Txt_TransformNone");
+
+        var text = Loc.F("Txt_TransformRunning", _runningTransform.Describe());
+        if (_runningTransform.OperatorSigns.Yaw == -1) text += " " + Loc.T("Txt_TransformAxes");
+        return text;
+    }
+
+    private void Transform_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_transformUiReady) return;   // Vorbelegung aus dem Status, keine Bedienung
+
+        _transformUserChoice = CurrentTransformFromUi() != _runningTransform;
+        TransformHintValue.Text = _transformUserChoice ? Loc.T("Txt_TransformPending") : RunningTransformHint();
+    }
+
+    /// <summary>
+    /// Die Geometrie-Schalter fuer das Setz-Skript. Immer beide: das Skript uebernimmt nicht
+    /// gegebene Schalter aus der bestehenden Registrierung, ein "nur Flip an" wuerde eine alte
+    /// Spiegelung also stehen lassen. Ist die Geometrie des Dienstes unbekannt, wird sie gar nicht
+    /// angefasst - lieber unveraendert als versehentlich aufgehoben.
+    /// </summary>
+    private string[] TransformArgs()
+    {
+        if (!FlipCheck.IsEnabled) return [];
+
+        var want = CurrentTransformFromUi();
+        return ["-Flip", want.Flip180 ? "on" : "off", "-Mirror", want.Mirror ? "on" : "off"];
+    }
+
     private void QualityBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!_qualityUiReady) return;   // Vorauswahl aus dem Status, keine Bedienung
@@ -1976,9 +2101,27 @@ public partial class MainWindow : Window
 
     private async void QualityApply_Click(object sender, RoutedEventArgs e)
     {
-        if (QualityBox.SelectedItem is not ComboBoxItem item || item.Tag is not QualityPreset preset) return;
+        var preset = (QualityBox.SelectedItem as ComboBoxItem)?.Tag as QualityPreset;
+
+        // Ohne gewaehltes Profil laesst sich immer noch die Geometrie schreiben - sonst waere
+        // "Drehung an" ein Knopf, der nichts tut, solange die Liste leer steht (und leer steht sie
+        // genau dann, wenn der Dienst etwas faehrt, das zu keinem Profil passt).
+        if (preset is null && !_transformUserChoice) return;
 
         var cam = _cameras[_selected];
+        var label = preset is null
+            ? Loc.F("Lbl_TransformOnly", CurrentTransformFromUi().Describe())
+            : Loc.T(preset.LabelKey);
+
+        var args = new List<string>();
+        if (preset is not null) args.AddRange(preset.Args);
+        args.AddRange(TransformArgs());
+
+        await ApplyQualityArgsAsync(cam, label, args.ToArray());
+    }
+
+    private async Task ApplyQualityArgsAsync(CameraEntry cam, string label, string[] args)
+    {
         var script = QualityScriptPath();
         if (!File.Exists(script))
         {
@@ -1987,12 +2130,11 @@ public partial class MainWindow : Window
             return;
         }
 
-        var label = Loc.T(preset.LabelKey);
         QualityApplyBtn.IsEnabled = false;
         Log(Loc.F("Log_QualityApplying", cam.ServiceName, label));
         try
         {
-            var (ok, code) = await Task.Run(() => RunQualityScript(script, cam.ServiceName, preset.Args));
+            var (ok, code) = await Task.Run(() => RunQualityScript(script, cam.ServiceName, args));
 
             if (ok)
             {
@@ -2486,6 +2628,7 @@ public partial class MainWindow : Window
         base.OnClosed(e);
         _timer.Stop();
         StopPreview();   // der Vorschau-Loop darf den Prozess nicht am Leben halten
+        StopLocalControl();   // der Steuer-Endpoint haengt am Fenster und endet mit ihm
         // Der Dienst laeuft bewusst weiter: OBS liest den Ring ueber den DirectShow-Filter,
         // das Schliessen des Steuerfensters darf den Stream nicht abreissen.
         if (_service is { HasExited: false })

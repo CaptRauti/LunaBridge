@@ -65,6 +65,38 @@ public sealed class NdiSender : IDisposable
     public bool HasReceivers => ReceiverCount > 0;
 
     /// <summary>
+    /// Who is taking this picture right now, or null when nobody can say — the loaded runtime does
+    /// not offer the call, or the sender is already gone.
+    /// </summary>
+    /// <remarks>
+    /// Null is not the same as <see cref="NdiTally.Off"/>: "off" is a real answer from a runtime
+    /// that was asked, null means nobody was asked. The GUI draws no frame for null and a green one
+    /// for "off".
+    /// Timeout 0 because this is read from the status line several times per second: the answer is
+    /// either ready or not interesting, and the video loop must never wait for a receiver.
+    /// </remarks>
+    public NdiTally? Tally
+    {
+        get
+        {
+            lock (_gate)
+            {
+                if (_disposed || _instance == IntPtr.Zero) return null;
+                if (_api.SendGetTally is not { } getTally) return null;
+
+                var tally = default(NdiNative.NDIlib_tally_t);
+                if (getTally(_instance, ref tally, 0) == 0) return null;
+
+                // Program wins over preview: a source that is on air is on air, even if some
+                // receiver also happens to hold it in its preview pane.
+                if (tally.on_program) return NdiTally.Program;
+                if (tally.on_preview) return NdiTally.Preview;
+                return NdiTally.Off;
+            }
+        }
+    }
+
+    /// <summary>
     /// Creates a sender. Never throws: when the runtime is missing or the name is
     /// unusable, <paramref name="sender"/> is null and <paramref name="reason"/>
     /// explains why (English, ready for the log).

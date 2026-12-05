@@ -62,6 +62,24 @@ public sealed class LunaBridgeSettings
     /// </summary>
     public string Language { get; set; } = "en";
 
+    /// <summary>
+    /// Lokaler Steuer-Endpoint (127.0.0.1) fuer Stream Deck, Companion und Skripte. Standard aus:
+    /// ein Dienst, der auf einem Port lauscht, wird nur eingeschaltet, wenn der Anwender das will —
+    /// nicht, weil er die Anwendung gestartet hat.
+    /// </summary>
+    public bool LocalControlEnabled { get; set; }
+
+    /// <summary>Port des lokalen Steuer-Endpoints.</summary>
+    public int LocalControlPort { get; set; } = Http.LocalControlServer.DefaultPort;
+
+    /// <summary>
+    /// PTZ-Presets je Kamera-Instanz. Schluessel ist der Pipe-Name des Dienstes, denn er ist die
+    /// stabile Kennung einer Kamera: dieselbe Kamera laeuft immer unter demselben Kanal, auch wenn
+    /// sich Reihenfolge oder Beschriftung in der Oberflaeche aendern. Ein Preset-Satz gehoert
+    /// deshalb an den Kanal, nicht an den Index in einer Liste.
+    /// </summary>
+    public Dictionary<string, Presets.PtzPresetSet>? CameraPresets { get; set; }
+
     [JsonIgnore]
     public bool HasWifiAdapter => !string.IsNullOrWhiteSpace(WifiAdapterId);
 
@@ -99,7 +117,37 @@ public static class SettingsStore
     public static void Save(LunaBridgeSettings settings, string? path = null)
     {
         path ??= DefaultPath;
+
+        // Leere Preset-Saetze nicht in die Datei schreiben: eine frische settings.json soll nicht
+        // mit sechs leeren Slots je Kamera beginnen. Die Datei ist auch ein Nachschlagewerk fuer
+        // Anwender — was nie benutzt wurde, gehoert nicht hinein.
+        if (settings.CameraPresets is { } presets)
+        {
+            foreach (var key in presets.Where(p => p.Value is null || p.Value.IsEmpty)
+                                       .Select(p => p.Key).ToList())
+            {
+                presets.Remove(key);
+            }
+            if (presets.Count == 0) settings.CameraPresets = null;
+        }
+
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, JsonSerializer.Serialize(settings, Options));
+    }
+
+    /// <summary>
+    /// Der Preset-Satz einer Kamera — vorhanden oder neu angelegt. Wird beim Speichern eines
+    /// Presets gebraucht; die GUI haelt den Satz zusaetzlich im Speicher, damit ein Speichern
+    /// nicht bei jeder Aenderung die Datei liest.
+    /// </summary>
+    public static Presets.PtzPresetSet PresetsFor(LunaBridgeSettings settings, string pipeName)
+    {
+        settings.CameraPresets ??= new Dictionary<string, Presets.PtzPresetSet>();
+        if (!settings.CameraPresets.TryGetValue(pipeName, out var set) || set is null)
+        {
+            set = new Presets.PtzPresetSet();
+            settings.CameraPresets[pipeName] = set;
+        }
+        return set;
     }
 }

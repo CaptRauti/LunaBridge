@@ -236,7 +236,16 @@ public sealed record LunaStatus(
     /// registration, so only the service can say what is really in effect - the client never
     /// guesses from its own settings. Null from an older service without the field.
     /// </summary>
-    string? Pipeline = null);
+    string? Pipeline = null,
+    /// <summary>
+    /// NDI tally of this service's sender: <c>off</c>, <c>preview</c> or <c>program</c> - i.e. who
+    /// is taking this picture right now. Only the NDI sender can ask (<c>NDIlib_send_get_tally</c>),
+    /// so the service polls it and passes the answer on; the GUI draws its tally frame from it and
+    /// the local control endpoint reports it as <c>Tally</c>. Null from an older service, and while
+    /// the service is not sending NDI at all - which is not the same as "off" and must not be shown
+    /// as a green "nobody is taking this" frame.
+    /// </summary>
+    string? NdiTally = null);
 
 /// <summary>JSON options shared by both ends; the format is newline-delimited JSON in UTF-8.</summary>
 public static class LunaControlJson

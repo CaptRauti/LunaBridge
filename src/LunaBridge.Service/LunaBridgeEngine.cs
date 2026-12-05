@@ -63,6 +63,8 @@ internal static class LunaBridgeEngine
         SharpenMode sharpen = SharpenMode.Off;
         float sharpenStrength = 0.4f;
         DenoiseMode denoise = DenoiseMode.Off;
+        bool flip = false;              // 180° (Ueberkopf-/Galgenmontage)
+        bool mirror = false;            // horizontale Spiegelung
 
         for (int i = 0; i < args.Length; i++)
         {
@@ -112,6 +114,8 @@ internal static class LunaBridgeEngine
                     sharpenStrength = float.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture);
                     break;
                 case "--denoise": denoise = VideoPipelineOptions.ParseDenoise(args[++i]); break;
+                case "--flip": flip = SwitchValue(args, ref i, "--flip"); break;
+                case "--mirror": mirror = SwitchValue(args, ref i, "--mirror"); break;
             }
         }
 
@@ -123,6 +127,8 @@ internal static class LunaBridgeEngine
             Sharpen = sharpen,
             SharpenStrength = sharpenStrength,
             Denoise = denoise,
+            Flip180 = flip,
+            Mirror = mirror,
         };
 
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -444,6 +450,9 @@ internal static class LunaBridgeEngine
                 // NDI gewuenscht, aber kein Sender -> die Runtime fehlt. Genau dann bietet die GUI
                 // den Download an; "off" (bewusst abgeschaltet) darf den Knopf nicht zeigen.
                 NdiRuntimeMissing: ndiOn && ndi is null,
+                // Wer das Bild gerade abgreift (OBS auf Programm, vMix im Vorschaufenster). Nur der
+                // Sender kann das fragen - die Kamera weiss es nicht. null = keine Auskunft moeglich.
+                NdiTally: ndiOn ? ndi?.TallyText : null,
                 Version: LunaVersion.Current),
                 // Every control round trip goes into the same log as the link traffic: when a button in the
                 // app does nothing, the first question is always "which command actually reached the camera".
@@ -530,6 +539,20 @@ internal static class LunaBridgeEngine
         vcam?.Dispose();
         Console.WriteLine($"stopped — {ring.PublishedSeq} frames written to '{ringName}'");
         return 0;
+    }
+
+    /// <summary>
+    /// Liest einen Ja/Nein-Schalter der CLI, der auch ohne Wert stehen darf: <c>--flip</c> (an)
+    /// oder <c>--flip on|off</c>. Ohne die zweite Form koennte das Qualitaets-Skript einen
+    /// gesetzten Schalter nicht mehr entfernen — es muesste den binPath umbauen, und genau das
+    /// tut es nirgends. Ein Folgeargument, das selbst ein Schalter ist (<c>--</c>...), gehoert
+    /// nicht zu diesem Flag.
+    /// </summary>
+    private static bool SwitchValue(string[] args, ref int i, string flag)
+    {
+        if (i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal))
+            return VideoPipelineOptions.ParseSwitch(args[++i], flag);
+        return true;
     }
 
     /// <summary>

@@ -68,6 +68,9 @@ param(
     [ValidateSet('', 'off', 'cas', 'unsharp')][string]$Sharpen = '',
     [ValidateRange(-1.0, 2.0)][double]$SharpenStrength = -1,
     [ValidateSet('', 'off', 'hqdn3d')][string]$Denoise = '',
+    # Geometrie (Block A): '' = uebernehmen, 'on' = setzen, 'off' = entfernen.
+    [ValidateSet('', 'off', 'on')][string]$Flip = '',
+    [ValidateSet('', 'off', 'on')][string]$Mirror = '',
     [switch]$ResetQuality,
     [string]$RepoRoot = ''
 )
@@ -291,6 +294,23 @@ function Resolve-Quality2 {
         $inv = $SharpenStrength.ToString([System.Globalization.CultureInfo]::InvariantCulture)
         $args += ' --sharpen-strength {0}' -f $inv
         $text += ('sharpen-strength={0}' -f $inv)
+    }
+
+    # Geometrie: --flip (180°, Ueberkopf-/Galgenmontage) und --mirror stehen OHNE Wert im binPath.
+    # Der Wert 'on'/'off' ist nur die Schreibweise dieses Skripts; der Dienst liest beide Formen.
+    # Das Muster beim Streichen darf nicht das naechste Flag fressen - (?!-{2}) haelt an jeder
+    # Flag-Grenze an, sonst wuerde aus '--flip --mirror' beim Entfernen von flip auch mirror weg.
+    foreach ($t in @(
+        @{ Flag = '--flip';   Given = $Flip;   Pattern = '--flip(\s+(?!-{2})\S+)?';   Label = 'flip' },
+        @{ Flag = '--mirror'; Given = $Mirror; Pattern = '--mirror(\s+(?!-{2})\S+)?'; Label = 'mirror' })) {
+
+        $v = $t.Given
+        if (-not $v) {
+            if ($oldBin -match $t.Pattern) { $v = 'on'; $kept = $true }
+        }
+        if (-not $v -or $v -eq 'off') { continue }
+        $args += ' {0}' -f $t.Flag
+        $text += ('{0}={1}' -f $t.Label, $v)
     }
 
     return @{ Args = $args; Text = ($text -join ' '); Kept = $kept }

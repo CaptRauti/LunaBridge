@@ -56,6 +56,25 @@ internal static class NdiNative
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     public delegate IntPtr SendGetSourceNameFn(IntPtr instance);
 
+    /// <summary>
+    /// <c>NDIlib_send_get_tally</c>: asks the runtime who is taking this picture right now. The
+    /// answer is what OBS (DistroAV), vMix or a TriCaster set when they put the source on program
+    /// or preview - it is a property of the NDI connection, so only the sender can read it.
+    /// </summary>
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate byte SendGetTallyFn(IntPtr instance, ref NDIlib_tally_t tally, uint timeoutMs);
+
+    /// <summary>
+    /// <c>NDIlib_tally_t</c> - two C++ bools, i.e. one byte each. A <c>bool</c> field here would be
+    /// marshalled as a four-byte Win32 BOOL and the second flag would be read from the wrong offset.
+    /// </summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct NDIlib_tally_t
+    {
+        [MarshalAs(UnmanagedType.I1)] public bool on_program;
+        [MarshalAs(UnmanagedType.I1)] public bool on_preview;
+    }
+
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     public delegate IntPtr FindCreateV2Fn(ref NDIlib_find_create_t createSettings);
 

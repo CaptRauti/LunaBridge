@@ -109,4 +109,71 @@ public class VideoPipelineOptionsTests
     [Fact]
     public void ParseUpscale_rejects_unknown_backend() =>
         Assert.Throws<ArgumentException>(() => VideoPipelineOptions.ParseUpscale("qualcomm"));
+
+    // --- Block A: Bild-Geometrie (180°-Flip / Spiegelung) ----------------------
+
+    [Fact]
+    public void Flip180_rotates_the_finished_picture_inside_ffmpeg()
+    {
+        var o = VideoPipelineOptions.Default with { Flip180 = true };
+        var vf = Vf(o);
+
+        // Echte Drehung (hflip+vflip), angehaengt an die bestehende Kette - nicht als zweiter
+        // Durchlauf hinter dem Ring, sonst rechneten virtuelle Kamera, NDI und Vorschau je einzeln.
+        Assert.EndsWith(",hflip,vflip", vf);
+        Assert.StartsWith(FfmpegHevcDecoder.ScaleFilter(1280, 720), vf);
+        Assert.Equal("flip180", o.Describe());
+    }
+
+    [Fact]
+    public void Mirror_appends_hflip()
+    {
+        var o = VideoPipelineOptions.Default with { Mirror = true };
+        Assert.EndsWith(",hflip", Vf(o));
+        Assert.Equal("mirror", o.Describe());
+    }
+
+    [Fact]
+    public void Flip_and_mirror_together_collapse_to_a_single_vflip()
+    {
+        var o = VideoPipelineOptions.Default with { Flip180 = true, Mirror = true };
+        Assert.EndsWith(",vflip", Vf(o));
+        Assert.DoesNotContain("hflip", Vf(o));
+        Assert.Equal("flip180+mirror", o.Describe());
+    }
+
+    [Fact]
+    public void Geometry_lands_before_sharpen_and_denoise()
+    {
+        var o = VideoPipelineOptions.Default with
+        {
+            Flip180 = true,
+            Sharpen = SharpenMode.Cas,
+            Denoise = DenoiseMode.Hqdn3d,
+        };
+        Assert.EndsWith(",hflip,vflip,cas=strength=0.4,hqdn3d", Vf(o));
+    }
+
+    [Fact]
+    public void Geometry_alone_is_not_reported_as_off()
+    {
+        // Vorher stand bei "keine Bildqualitaet, aber gedreht" die Zeile "off": der Bediener haette
+        // ein gedrehtes Bild ohne jeden Hinweis in der Statuszeile gehabt.
+        var o = VideoPipelineOptions.Default with { Flip180 = true };
+        Assert.NotEqual("off", o.Describe());
+        Assert.Equal("flip180", o.Describe());
+    }
+
+    [Theory]
+    [InlineData("", true)]
+    [InlineData("on", true)]
+    [InlineData("ON", true)]
+    [InlineData("off", false)]
+    [InlineData("OFF", false)]
+    public void ParseSwitch_accepts_the_written_forms(string text, bool expected) =>
+        Assert.Equal(expected, VideoPipelineOptions.ParseSwitch(text, "--flip"));
+
+    [Fact]
+    public void ParseSwitch_rejects_a_value_that_is_not_a_switch() =>
+        Assert.Throws<ArgumentException>(() => VideoPipelineOptions.ParseSwitch("180", "--flip"));
 }

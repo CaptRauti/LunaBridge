@@ -47,6 +47,11 @@
 .PARAMETER Denoise
   hqdn3d | off ('' = behalten).
 
+.PARAMETER Flip / Mirror
+  Geometrie des fertigen Bildes: -Flip on dreht um 180° (Ueberkopf-/Galgenmontage),
+  -Mirror on spiegelt horizontal. '' = behalten, 'off' = entfernen. Die Drehung passiert im
+  ffmpeg-Kindprozess vor dem Ring, gilt also fuer virtuelle Kamera, NDI und Vorschau zugleich.
+
 .PARAMETER ResetQuality
   Alle Qualitaetsflags entfernen (Standardpfad).
 
@@ -72,6 +77,9 @@ param(
     [ValidateSet('', 'off', 'cas', 'unsharp')][string]$Sharpen = '',
     [ValidateRange(-1.0, 2.0)][double]$SharpenStrength = -1,
     [ValidateSet('', 'off', 'hqdn3d')][string]$Denoise = '',
+    # Geometrie (Block A): '' = behalten, 'on' = setzen, 'off' = entfernen.
+    [ValidateSet('', 'off', 'on')][string]$Flip = '',
+    [ValidateSet('', 'off', 'on')][string]$Mirror = '',
     [switch]$ResetQuality,
     [switch]$DryRun,
     [switch]$NoRestart
@@ -124,9 +132,16 @@ function OldFlag([string]$pattern) {
 
 $qualityFlags = @('--width', '--height', '--upscale', '--upscale-algo', '--hwdec', '--sharpen', '--sharpen-strength', '--denoise')
 
+# Geometrie-Schalter stehen OHNE Wert im binPath ('--flip', nicht '--flip on'). Beim Streichen darf
+# das Muster deshalb nicht das naechste Flag fressen: '--flip --mirror' muss zu '--mirror' werden.
+# Die Negativ-Vorausschau (?!-{2}) haelt an jeder Flag-Grenze an; ein manuell geschriebenes
+# '--flip on' wird trotzdem mitentfernt (der Dienst akzeptiert beide Schreibweisen).
+$switchFlags = @('--flip', '--mirror')
+
 # binPath ohne Qualitaetsflags - daran wird neu angebaut, damit nichts doppelt steht.
 $base = $oldBin
 foreach ($f in $qualityFlags) { $base = [regex]::Replace($base, ('\s*' + [regex]::Escape($f) + '\s+\S+'), '') }
+foreach ($f in $switchFlags)  { $base = [regex]::Replace($base, ('\s*' + [regex]::Escape($f) + '(\s+(?!-{2})\S+)?'), '') }
 $base = $base.TrimEnd()
 
 $newArgs = ''
@@ -164,6 +179,27 @@ if ($ResetQuality) {
         $newArgs += ' --sharpen-strength {0}' -f $inv
         $text += ('sharpen-strength={0}' -f $inv)
     }
+}
+
+# --- Geometrie: --flip (180°, Ueberkopf-/Galgenmontage), --mirror ------------
+# Steht AUSSERHALB der beiden Zweige: -ResetQuality raeumt die Bildqualitaet weg, aber wer
+# dabei -Flip on sagt, will die Drehung behalten. Innerhalb des else-Zweigs waere genau das
+# stillschweigend verlorengegangen - der Dienst haette sich neu gestartet und das Bild waere
+# ungedreht zurueckgekommen, ohne dass irgendwo ein Fehler stand.
+# Ohne Wert schreiben heisst "an" - das ist die Form, die der Dienst liest (--flip bzw.
+# --flip on sind gleichwertig). 'off' laesst den Schalter weg; der Wert 'on' im binPath
+# waere unnoetiger Text.
+foreach ($t in @(
+    @{ Flag = '--flip';   Given = $Flip;   Pattern = '--flip(\s+(?!-{2})\S+)?';   Label = 'flip' },
+    @{ Flag = '--mirror'; Given = $Mirror; Pattern = '--mirror(\s+(?!-{2})\S+)?'; Label = 'mirror' })) {
+    $v = $t.Given
+    if (-not $v) {
+        # Beim Zuruecksetzen gibt es nichts zu uebernehmen: dort gilt nur, was ausdruecklich kommt.
+        if (-not $ResetQuality -and $oldBin -match $t.Pattern) { $v = 'on' }
+    }
+    if (-not $v -or $v -eq 'off') { continue }
+    $newArgs += ' {0}' -f $t.Flag
+    $text += ('{0}={1}' -f $t.Label, $v)
 }
 
 $binPath = ($base + $newArgs).Trim()

@@ -584,7 +584,26 @@ decodes on the GPU and sharpens contrast-adaptively.
 | `--hwdec` | `off`, `cuda` | `off` |
 | `--sharpen` / `--sharpen-strength` | `off`, `cas`, `unsharp` / `0.1 … 2.0` | `off` / `0.5` |
 | `--denoise` | `off`, `hqdn3d` | `off` |
+| `--flip` | `on`, `off` | `off` |
+| `--mirror` | `on`, `off` | `off` |
 | `--width` / `--height` | announced size (ring, virtual camera, NDI) | `1280` / `720` |
+
+**Overhead and mirror (`--flip`, `--mirror`).** `--flip on` rotates the picture by 180° — for
+cameras hanging upside down from a truss or a boom. It is a real rotation, not an axis mirror: the
+service computes `hflip,vflip`. `--mirror on` mirrors horizontally (`hflip`), for teleprompter and
+mirror rigs. Both sit **before** the shared ring, so they are computed once and are then right for
+the virtual camera, NDI and the preview at the same time — not three times.
+
+In the app the two switches are under **Advanced → Image quality of the service** ("Rotate 180°
+(overhead)" and "Mirror horizontally"). Like scaling and sharpening they belong to the service
+registration: **Apply** writes them along with the other quality flags and restarts the service
+(UAC). As long as the running service's geometry is unknown the switches are locked — better to
+leave them alone than to accidentally cancel an existing rotation.
+
+**Pan/tilt follow the rotation.** With a rotated picture the app reverses the slider and preset
+direction automatically, so "left" really goes left. With a mirrored picture the horizontal axis is
+reversed; with 180° both axes. This covers the sliders, the arrow keys and the presets — a stored
+preset always drives to the same place in the picture, whatever geometry is running.
 
 **Practical note on `--hwdec cuda`:** with hardware decoding the decoded frames are copied back from
 VRAM into system RAM (`hwdownload`) before they reach the shared ring `LunaBridgeFrames` and NDI. On a
@@ -638,6 +657,90 @@ hand without a service restart gives you no picture.
 **Two cameras:** the setting belongs to *one* service each. For camera 2 pick the `LunaBridge2`
 service (`-ServiceName LunaBridge2`), or switch the camera in the app's camera list — the list then
 shows that camera's values.
+
+---
+
+## 19. Presets, Stream Deck/Companion and tally
+
+### Presets (fixed camera positions)
+
+Six slots per camera. Each slot is a button in the bar above the axes: **left-click recalls**,
+**right-click** opens the menu (recall, save/overwrite, rename, clear). The **Store position**
+button saves the current position onto a chosen slot.
+
+A preset remembers **pan, tilt, zoom step and lens** (wide or tele). The lens is driven first,
+because the tele lens shifts the whole zoom window — a "6×" from the wide lens is a different
+picture size afterwards. The zoom step is only applied when it fits the announced lens's range;
+otherwise the zoom stays as it is and the move is still correct.
+
+**What is stored is a measurement.** On saving, the app reads the angle back from the camera
+instead of taking the slider position: the slider is the last *command*, and a sleeping head never
+executed it. After a hand movement on the gimbal no preset matches the actual angle any more — the
+slot's highlight then disappears by itself instead of glowing on.
+
+Presets belong **to the camera**, not to the list: they are stored under the service's pipe name.
+Two cameras therefore have separate sets, and renaming a camera in the UI does not lose them. They
+live in `settings.json` next to the other settings.
+
+| Key | Effect |
+|---|---|
+| `Ctrl+1` … `Ctrl+6` | recall preset 1–6 (numeric keypad too) |
+| `Ctrl+R` | start/stop recording |
+
+The shortcuts work as long as the main window has focus — whatever field is selected.
+
+### Local control endpoint (Stream Deck, Companion)
+
+A small HTTP service on **`127.0.0.1`**, **off** by default. Switch it on in the **Settings**
+("Local control endpoint", default port **17823**). It listens on the loopback only, so it is not
+reachable from outside; a program that opens a port does so only on an explicit request.
+
+| Call | Effect |
+|---|---|
+| `POST /api/preset/1` … `/api/preset/6` | recall preset |
+| `POST /api/recording/start` | start recording |
+| `POST /api/recording/stop` | stop recording |
+| `POST /api/recording/toggle` | toggle recording |
+| `POST /api/tracking/toggle` | toggle deep tracking |
+| `POST /api/replay/save` | save the instant-replay buffer |
+| `GET /api/status` | state as JSON |
+
+Answers are JSON — errors too, so `curl | jq` does not choke on an HTML page. An unknown path gives
+`404`, a wrong verb `405` (a `GET /api/recording/start` switches nothing), a preset outside 1–6
+`400`. The status comes from the same poll the window shows; commands update it immediately, so a
+query right after a `POST` does not report the state from before. Fields the service does not know
+are **left out** of the JSON rather than reporting `0` — "unknown" and "0 %" are different
+statements.
+
+```powershell
+# look
+curl.exe -s http://127.0.0.1:17823/api/status | jq
+
+# recall preset 3, toggle recording
+curl.exe -s -X POST http://127.0.0.1:17823/api/preset/3
+curl.exe -s -X POST http://127.0.0.1:17823/api/recording/toggle
+```
+
+In **Bitfocus Companion** a *Generic HTTP* button with `POST` to
+`http://127.0.0.1:17823/api/preset/3` is enough; a status field reads `GET /api/status` and shows
+e.g. `Recording` or `Tally`. **Note:** `/api/replay/save` is wired up already, but the instant-replay
+buffer is not built yet — the call honestly answers `501` and writes nothing instead of reporting
+success.
+
+### Recording and tally indication
+
+On the preview picture the app shows what the camera and the NDI receiver report:
+
+| Indication | Meaning |
+|---|---|
+| red frame + `REC` | the camera is recording |
+| green frame + `PROGRAM` | an NDI receiver has the picture on air (OBS DistroAV, vMix, TriCaster) |
+| orange frame + `PREVIEW` | an NDI receiver is showing it in preview |
+
+The tally comes from `NDIlib_send_get_tally` in the service's NDI sender and also appears in
+`GET /api/status` (field `Tally`). If the NDI runtime is missing or the service says nothing about
+the tally, the app shows **no** frame: a green frame would be a claim here, and "nobody is
+capturing" and "I don't know" are not the same thing.
 
 ---
 

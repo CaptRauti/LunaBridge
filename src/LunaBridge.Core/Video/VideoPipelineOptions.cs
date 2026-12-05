@@ -62,6 +62,18 @@ public sealed record VideoPipelineOptions
 
     public DenoiseMode Denoise { get; init; } = DenoiseMode.Off;
 
+    /// <summary>
+    /// 180°-Drehung des fertigen Bildes (hflip+vflip) fuer Ueberkopf- und Galgenmontage.
+    /// Rein geometrisch: das Ausgabebild bleibt Width x Height NV12, der Ring aendert sich nicht.
+    /// </summary>
+    public bool Flip180 { get; init; }
+
+    /// <summary>Horizontale Spiegelung (hflip) — Teleprompter-/Spiegelaufbauten.</summary>
+    public bool Mirror { get; init; }
+
+    /// <summary>Die Geometrie als eigener Wert (Filterkette und Bedienachsen in einem).</summary>
+    public ImageTransform Transform => new(Flip180, Mirror);
+
     public static VideoPipelineOptions Default { get; } = new();
 
     // ---- CLI-Parsing -------------------------------------------------------
@@ -97,19 +109,32 @@ public sealed record VideoPipelineOptions
         _ => throw new ArgumentException($"unbekanntes --denoise: '{v}' (off|hqdn3d)"),
     };
 
-    /// <summary>Eine Beschreibung fuer die Statuszeile, z. B. "cuda(lanczos)+cas" oder "off".</summary>
+    /// <summary>
+    /// Ein Ja/Nein-Schalter aus der CLI (<c>--flip</c>, <c>--mirror</c>). Beide Schreibweisen
+    /// sind erlaubt: <c>--flip</c> allein (der Dienst setzt dann "on") und <c>--flip on|off</c>,
+    /// damit das Setz-Skript einen Schalter auch wieder entfernen kann, ohne den binPath zu
+    /// zerlegen. Alles Unbekannte fliegt auf — ein stillschweigend ignoriertes <c>--flip 180</c>
+    /// waere ein Bild, das niemand gedreht hat.
+    /// </summary>
+    public static bool ParseSwitch(string v, string flag) => v.Trim().ToLowerInvariant() switch
+    {
+        "" or "on" or "1" or "yes" or "true" => true,
+        "off" or "none" or "0" or "no" or "false" => false,
+        _ => throw new ArgumentException($"unbekanntes {flag}: '{v}' (on|off)"),
+    };
+
+    /// <summary>Eine Beschreibung fuer die Statuszeile, z. B. "upscale=cuda(lanczos)+hwdec=cuda+flip180" oder "off".</summary>
     public string Describe()
     {
-        if (Upscale == UpscaleBackend.Off && HwDecode == HwDecodeBackend.Off
-            && Sharpen == SharpenMode.Off && Denoise == DenoiseMode.Off)
-            return "off";
-
         var parts = new List<string>();
-        parts.Add($"upscale={Upscale.ToString().ToLowerInvariant()}({Algo()})");
+        if (Upscale != UpscaleBackend.Off) parts.Add($"upscale={Upscale.ToString().ToLowerInvariant()}({Algo()})");
         if (HwDecode != HwDecodeBackend.Off) parts.Add($"hwdec={HwDecode.ToString().ToLowerInvariant()}");
         if (Sharpen != SharpenMode.Off) parts.Add($"sharpen={Sharpen.ToString().ToLowerInvariant()}");
         if (Denoise != DenoiseMode.Off) parts.Add($"denoise={Denoise.ToString().ToLowerInvariant()}");
-        return string.Join("+", parts);
+        // Die Geometrie kommt aus ImageTransform — dieselbe Stelle, die auch die Filterkette baut.
+        var geometry = Transform.Describe();
+        if (geometry != "off") parts.Add(geometry);
+        return parts.Count == 0 ? "off" : string.Join("+", parts);
     }
 
     private string Algo() => UpscaleAlgo ?? Upscale switch
@@ -170,6 +195,16 @@ public sealed record VideoPipelineOptions
                 $"hwdownload,format=nv12,{pad}",
             _ => FfmpegHevcDecoder.ScaleFilter(width, height),
         };
+
+        // Geometrie (180°-Flip / Spiegelung) direkt nach dem Skalieren und VOR Schaerfen/Entrauschen.
+        // Beide Filterketten sind ortsinvariant, die Reihenfolge aendert das Bild also nicht — sie
+        // steht hier, damit "erst skalieren, dann drehen, dann nachbearbeiten" auch im Code so
+        // dasteht. Die Filter selbst kommen aus ImageTransform (eine Quelle der Wahrheit: dieselbe
+        // Geometrie bestimmt auch die Bedienachsen im Client).
+        // Wichtig: das passiert im ffmpeg-Kindprozess, also VOR dem Ring — virtuelle Kamera,
+        // NDI-Ausgabe und Client-Vorschau sehen das gedrehte Bild, ohne dass jemand doppelt rechnet.
+        var geometry = Transform.Filters();
+        if (geometry.Length > 0) chain += "," + geometry;
 
         // Schärfen/Entrauschen laufen auf CPU-NV12 (nach dem Download), damit die Wirkung
         // backend-unabhängig identisch ist. cas/unsharp auf reinem Luma ist billig.

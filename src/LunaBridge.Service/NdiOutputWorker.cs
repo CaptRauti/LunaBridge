@@ -72,6 +72,14 @@ internal sealed class NdiOutputWorker : IDisposable
     }
 
     /// <summary>
+    /// NDI tally as one word for the status line (<c>off</c>, <c>preview</c> or <c>program</c>), or
+    /// null when the runtime cannot answer — no sender, or a runtime without the call. Read on
+    /// demand instead of being polled into a field: the call does not block, and a stale tally is
+    /// worse than a fresh one.
+    /// </summary>
+    public string? TallyText => _sender?.Tally is { } tally ? NdiTallyText.Describe(tally) : null;
+
+    /// <summary>
     /// Creates the sender and returns the worker, or null when NDI cannot be used -
     /// in which case the reason has already been logged.
     /// </summary>

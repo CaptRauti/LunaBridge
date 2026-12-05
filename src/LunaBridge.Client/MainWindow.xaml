@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="{DynamicResource App_Title}" Height="1000" Width="1060"
         MinHeight="780" MinWidth="900"
+        PreviewKeyDown="Window_PreviewKeyDown"
         WindowStartupLocation="CenterScreen">
     <Grid Margin="14">
         <Grid.RowDefinitions>
@@ -122,6 +123,25 @@
                             <TextBlock x:Name="PreviewHint" Foreground="#AAA" HorizontalAlignment="Center"
                                        VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"
                                        Margin="12" Text="{DynamicResource Val_PreviewUnavailable}"/>
+
+                            <!-- Was gerade mit dem Bild passiert, direkt am Bild: ein roter Rahmen,
+                                 solange die Kamera aufnimmt, und ein Abzeichen fuer den NDI-Abgriff
+                                 (Programm/Vorschau). Beides liegt ueber dem Bild und faengt keine
+                                 Klicks ab - die Vorschau soll bedienbar bleiben. -->
+                            <Border x:Name="PreviewFrame" BorderThickness="4" BorderBrush="Transparent"
+                                    IsHitTestVisible="False"/>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                        Margin="6" IsHitTestVisible="False">
+                                <Border x:Name="RecBadge" Background="#C62828" CornerRadius="3" Padding="7,2"
+                                        Margin="0,0,4,0" Visibility="Collapsed">
+                                    <TextBlock Foreground="White" FontWeight="Bold"
+                                               Text="{DynamicResource Tally_Rec}"/>
+                                </Border>
+                                <Border x:Name="TallyBadge" Background="#2E7D32" CornerRadius="3" Padding="7,2"
+                                        Visibility="Collapsed">
+                                    <TextBlock x:Name="TallyBadgeText" Foreground="White" FontWeight="Bold"/>
+                                </Border>
+                            </StackPanel>
                         </Grid>
                         <TextBlock Foreground="#777" TextWrapping="Wrap" Margin="0,4,0,0"
                                    Text="{DynamicResource Txt_PreviewNote}"/>
@@ -226,6 +246,22 @@
                         <TextBlock Foreground="#777" TextWrapping="Wrap" Margin="0,2,0,0"
                                    Text="{DynamicResource Txt_QualityNote}"/>
                         <TextBlock x:Name="QualityHintValue" Foreground="#777" TextWrapping="Wrap" Margin="0,4,0,0"/>
+
+                        <Separator Margin="0,10,0,8"/>
+
+                        <!-- Bild-Geometrie (Block A): 180°-Drehung fuer Ueberkopf-/Galgenmontage und
+                             horizontale Spiegelung. Beides sind Schalter im Dienst ("flip", "mirror");
+                             "Anwenden" schreibt sie zusammen mit dem gewaehlten Profil und startet den
+                             Dienst neu. Die Kaestchen zeigen den Zustand des DIENSTES - was hier noch
+                             nicht steht, laeuft auch noch nicht. -->
+                        <TextBlock Text="{DynamicResource Grp_Transform}" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                        <CheckBox x:Name="FlipCheck" Content="{DynamicResource Chk_Flip}"
+                                  ToolTip="{DynamicResource Tip_Flip}"
+                                  Checked="Transform_Changed" Unchecked="Transform_Changed"/>
+                        <CheckBox x:Name="MirrorCheck" Content="{DynamicResource Chk_Mirror}"
+                                  ToolTip="{DynamicResource Tip_Mirror}" Margin="0,2,0,0"
+                                  Checked="Transform_Changed" Unchecked="Transform_Changed"/>
+                        <TextBlock x:Name="TransformHintValue" Foreground="#777" TextWrapping="Wrap" Margin="0,4,0,0"/>
                     </StackPanel>
                 </Expander>
                 </StackPanel>
@@ -347,6 +383,19 @@
                                 ToolTip="{DynamicResource Tip_ZoomReset}"
                                 Click="ZoomReset_Click"/>
                     </WrapPanel>
+
+                    <GroupBox Header="{DynamicResource Grp_Presets}" Margin="0,10,0,0">
+                        <StackPanel Margin="8">
+                            <WrapPanel x:Name="PresetBar"/>
+                            <WrapPanel Margin="0,2,0,0">
+                                <Button x:Name="PresetSaveBtn" Content="{DynamicResource Btn_PresetSaveAll}"
+                                        Padding="10,4" ToolTip="{DynamicResource Tip_PresetSaveAll}"
+                                        Click="PresetSave_Click"/>
+                            </WrapPanel>
+                            <TextBlock Foreground="#777" TextWrapping="Wrap" Margin="0,4,0,0"
+                                       Text="{DynamicResource Txt_PresetNote}"/>
+                        </StackPanel>
+                    </GroupBox>
 
                     <TextBlock Foreground="#777" TextWrapping="Wrap" Margin="0,4,0,0"
                                Text="{DynamicResource Txt_AngleNote}"/>

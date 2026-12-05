@@ -591,7 +591,27 @@ er mit Lanczos, dekodiert auf der GPU und schärft kontrastadaptiv.
 | `--hwdec` | `off`, `cuda` | `off` |
 | `--sharpen` / `--sharpen-strength` | `off`, `cas`, `unsharp` / `0.1 … 2.0` | `off` / `0.5` |
 | `--denoise` | `off`, `hqdn3d` | `off` |
+| `--flip` | `on`, `off` | `off` |
+| `--mirror` | `on`, `off` | `off` |
 | `--width` / `--height` | angesagte Größe (Ring, virtuelle Kamera, NDI) | `1280` / `720` |
+
+**Überkopf und Spiegel (`--flip`, `--mirror`).** `--flip on` dreht das Bild um 180° — für Kameras,
+die über Kopf an Traverse oder Galgen hängen. Es ist eine echte Drehung, keine Achsenspiegelung:
+der Dienst rechnet `hflip,vflip`. `--mirror on` spiegelt waagerecht (`hflip`), für Teleprompter-
+und Spiegelaufbauten. Beides steckt **vor** dem Shared-Memory-Ring, also einmal gerechnet und
+danach für virtuelle Kamera, NDI und Vorschau gemeinsam richtig — nicht dreimal.
+
+In der App stehen die beiden Schalter unter **Erweitert → Bildqualität des Dienstes** („180° drehen
+(Überkopf)" und „Waagerecht spiegeln"). Sie gehören wie Skalierung und Schärfe zur
+Dienst-Registrierung: **Anwenden** schreibt sie mit den übrigen Qualitäts-Flags und startet den
+Dienst neu (UAC). Solange die Geometrie des laufenden Dienstes unbekannt ist, sind die Schalter
+gesperrt — lieber nicht anfassen als versehentlich eine bestehende Drehung aufheben.
+
+**Pan/Tilt folgen der Drehung.** Bei gedrehtem Bild kehrt die App die Regler- und Preset-Richtung
+automatisch um, damit „nach links" auch nach links führt. Bei gespiegeltem Bild ist die
+Waagerechte umgekehrt; bei 180° beide Achsen. Das gilt für die Regler, für die Pfeiltasten und für
+die Presets — ein gespeichertes Preset fährt immer an dieselbe Stelle im Bild, egal welche
+Geometrie gerade läuft.
 
 **Praxishinweis zu `--hwdec cuda`:** Bei Hardware-Decoding werden die decodierten Bilder vor dem
 Shared-Memory-Ring `LunaBridgeFrames` und NDI aus dem VRAM zurück in den System-RAM kopiert
@@ -647,6 +667,94 @@ verstellte Größe ohne Dienst-Neustart ergibt kein Bild.
 **Zwei Kameras:** Die Einstellung gehört jeweils zu *einem* Dienst. Für Kamera 2 den Dienst
 `LunaBridge2` wählen (`-ServiceName LunaBridge2`) bzw. in der App die Kamera in der Kamera-Liste
 umschalten — die Liste zeigt dann deren Werte.
+
+---
+
+## 19. Presets, Stream Deck/Companion und Tally
+
+### Presets (feste Kamerapositionen)
+
+Sechs Plätze je Kamera. In der Leiste über den Achsen steht jeder Platz als Knopf: **Linksklick
+fährt an**, **Rechtsklick** öffnet das Menü (anfahren, speichern/überschreiben, umbenennen,
+leeren). Der Knopf **Position speichern** speichert die aktuelle Position auf einen gewählten
+Platz.
+
+Ein Preset merkt sich **Pan, Tilt, Zoomstufe und Objektiv** (Weitwinkel oder Tele). Das Objektiv
+wird vor dem Winkel angefahren, denn die Telelinse verschiebt das ganze Zoom-Fenster — ein „6×" aus
+dem Weitwinkel ist hinterher eine andere Bildgröße. Die Zoomstufe wird nur gesetzt, wenn sie in den
+Bereich des angesagten Objektivs passt; sonst bleibt der Zoom, wie er ist, und die Fahrt ist
+trotzdem richtig.
+
+**Was gespeichert wird, ist eine Messung.** Beim Speichern liest die App den Winkel von der Kamera
+zurück, statt den Reglerstand zu übernehmen: der Regler ist der letzte *Befehl*, und ein
+schlafender Kopf hat ihn nie ausgeführt. Nach einer Handbewegung am Gimbal passt kein Preset mehr
+zum Ist-Winkel — die Hervorhebung des Platzes fällt dann von selbst weg, statt weiterzuleuchten.
+
+Die Presets gehören **zur Kamera**, nicht zur Liste: gespeichert wird unter dem Kanalnamen des
+Dienstes. Zwei Kameras haben also getrennte Sätze, und ein Umbenennen der Kamera in der Oberfläche
+verliert sie nicht. Sie stehen in `settings.json` neben den übrigen Einstellungen.
+
+| Taste | Wirkung |
+|---|---|
+| `Strg+1` … `Strg+6` | Preset 1–6 anfahren (auch Ziffernblock) |
+| `Strg+R` | Aufnahme starten/stoppen |
+
+Die Kürzel greifen, solange das Hauptfenster den Fokus hat — unabhängig davon, welches Feld gerade
+ausgewählt ist.
+
+### Lokaler Steuer-Endpoint (Stream Deck, Companion)
+
+Ein kleiner HTTP-Dienst auf **`127.0.0.1`**, standardmäßig **aus**. Einschalten in den
+**Einstellungen** („Lokaler Steuer-Endpoint", Vorgabe-Port **17823**). Er lauscht nur auf der
+lokalen Schleife, ist also von außen nicht erreichbar; ein Programm, das einen Port öffnet, tut das
+nur auf ausdrücklichen Wunsch.
+
+| Aufruf | Wirkung |
+|---|---|
+| `POST /api/preset/1` … `/api/preset/6` | Preset anfahren |
+| `POST /api/recording/start` | Aufnahme starten |
+| `POST /api/recording/stop` | Aufnahme stoppen |
+| `POST /api/recording/toggle` | Aufnahme umschalten |
+| `POST /api/tracking/toggle` | Deep Tracking umschalten |
+| `POST /api/replay/save` | Instant-Replay-Puffer speichern |
+| `GET /api/status` | Zustand als JSON |
+
+Die Antworten sind JSON — auch die Fehler, damit `curl | jq` nicht an einer HTML-Seite scheitert.
+Unbekannter Pfad ergibt `404`, falsches Verb `405` (ein `GET /api/recording/start` schaltet nichts),
+ein Preset außerhalb 1–6 `400`. Der Status kommt aus demselben Statuslauf, den das Fenster zeigt;
+Befehle ziehen ihn sofort nach, damit die Abfrage direkt nach einem `POST` nicht den Stand von
+vorher meldet. Felder, die der Dienst nicht kennt, **fehlen** im JSON statt `0` zu sagen —
+„unbekannt" und „0 %" sind verschiedene Aussagen.
+
+```powershell
+# nachsehen
+curl.exe -s http://127.0.0.1:17823/api/status | jq
+
+# Preset 3 anfahren, Aufnahme umschalten
+curl.exe -s -X POST http://127.0.0.1:17823/api/preset/3
+curl.exe -s -X POST http://127.0.0.1:17823/api/recording/toggle
+```
+
+In **Bitfocus Companion** genügt ein *Generic HTTP*-Knopf mit `POST` auf
+`http://127.0.0.1:17823/api/preset/3`; ein Status-Feld liest `GET /api/status` und zeigt z. B.
+`Recording` oder `Tally`. **Hinweis:** `/api/replay/save` ist schon verdrahtet, aber der
+Instant-Replay-Puffer ist noch nicht gebaut — der Aufruf antwortet ehrlich mit `501` und schreibt
+nichts, statt einen Erfolg zu melden.
+
+### Aufnahme- und Tally-Anzeige
+
+Am Vorschaubild zeigt die App, was die Kamera und der NDI-Empfänger melden:
+
+| Anzeige | Bedeutung |
+|---|---|
+| Roter Rahmen + `REC` | die Kamera nimmt auf |
+| Grüner Rahmen + `PROGRAM` | ein NDI-Empfänger hat das Bild auf Sendung (OBS DistroAV, vMix, TriCaster) |
+| Oranger Rahmen + `PREVIEW` | ein NDI-Empfänger zeigt es in der Vorschau |
+
+Der Tally kommt aus `NDIlib_send_get_tally` im NDI-Sender des Dienstes und steht auch in
+`GET /api/status` (Feld `Tally`). Fehlt das NDI-Laufzeitpaket oder sagt der Dienst nichts über den
+Tally, zeigt die App **keinen** Rahmen: ein grüner Rahmen wäre hier eine Behauptung, und „niemand
+greift ab" und „weiß ich nicht" sind nicht dasselbe.
 
 ---
 

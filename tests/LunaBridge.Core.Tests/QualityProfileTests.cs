@@ -52,7 +52,7 @@ public class QualityProfileTests
     {
         var script = Read("packaging/install/Set-LunaBridgeQuality.ps1");
 
-        foreach (var flag in new[] { "Upscale", "UpscaleAlgo", "Hwdec", "Sharpen", "Denoise" })
+        foreach (var flag in new[] { "Upscale", "UpscaleAlgo", "Hwdec", "Sharpen", "Denoise", "Flip", "Mirror" })
         {
             var start = script.IndexOf("[string]$" + flag + " =", StringComparison.Ordinal);
             Assert.True(start > 0, "quality script has no -" + flag + " parameter any more");
@@ -95,7 +95,7 @@ public class QualityProfileTests
         foreach (var script in new[] { "packaging/install/Install-LunaBridge.ps1", "scripts/install-lunabridge2.ps1" })
         {
             var text = Read(script);
-            foreach (var flag in new[] { "Upscale", "UpscaleAlgo", "Hwdec", "Sharpen", "Denoise" })
+            foreach (var flag in new[] { "Upscale", "UpscaleAlgo", "Hwdec", "Sharpen", "Denoise", "Flip", "Mirror" })
             {
                 var start = text.IndexOf("[string]$" + flag + " =", StringComparison.Ordinal);
                 Assert.True(start > 0, script + " has no -" + flag + " parameter any more");
@@ -103,6 +103,88 @@ public class QualityProfileTests
                 Assert.Contains("= ''", line);
             }
         }
+    }
+
+    [Fact]
+    public void GeometrySwitchesAreWrittenWithoutAValueAndNeverEatTheNextFlag()
+    {
+        foreach (var (script, target) in new[]
+                 {
+                     ("packaging/install/Set-LunaBridgeQuality.ps1", "$newArgs"),
+                     ("scripts/install-lunabridge2.ps1", "$args"),
+                 })
+        {
+            var text = Read(script);
+
+            // Beide Geometrie-Schalter in EINER Tabelle: nur den gewuenschten zu schreiben hiesse,
+            // den anderen aus der alten Registrierung zu uebernehmen - und das faellt erst am Bild auf.
+            Assert.Contains("@{ Flag = '--flip';", text);
+            Assert.Contains("@{ Flag = '--mirror';", text);
+            // Ohne Wert: '--flip', nicht '--flip on'. Der Dienst liest beide Formen, aber im
+            // ImagePath ist die kurze die richtige.
+            Assert.Contains(target + " += ' {0}' -f $t.Flag", text);
+            // Beim Streichen darf das Muster nicht das naechste Flag fressen: aus
+            // '--flip --mirror' wuerde sonst beim Entfernen von flip auch mirror verschwinden.
+            Assert.Contains("(?!-{2})", text);
+        }
+    }
+
+    [Fact]
+    public void GeometrySurvivesAResetOfTheImageQuality()
+    {
+        // -ResetQuality raeumt die Bildqualitaet weg, aber wer dabei -Flip on sagt, will die Drehung
+        // behalten. Stuende die Geometrie im else-Zweig, waere der Dienst neu gestartet und das Bild
+        // ungedreht zurueckgekommen - ohne Fehlermeldung.
+        var text = Read("packaging/install/Set-LunaBridgeQuality.ps1");
+        Assert.Contains("-not $ResetQuality -and $oldBin -match", text);
+
+        // Gegenprobe strukturell: der Reset-Zweig selbst darf die Geometrie nicht anfassen. Stuende
+        // der Block darin, waere der Dienst neu gestartet und das Bild ungedreht zurueckgekommen -
+        // ohne Fehlermeldung, denn "kein Flip" sieht im ImagePath wie "nie gedreht" aus.
+        var reset = text.IndexOf("if ($ResetQuality)", StringComparison.Ordinal);
+        Assert.True(reset > 0, "the reset branch is gone");
+        var branchEnd = text.IndexOf("} else {", reset, StringComparison.Ordinal);
+        Assert.True(branchEnd > reset, "the reset branch is no longer a branch");
+        Assert.DoesNotContain("--flip", text[reset..branchEnd]);
+
+        // Und hinter dem Zweig steht er wirklich - die Tabelle ist der einzige Ort, der die beiden
+        // Schalter schreibt.
+        Assert.Contains("@{ Flag = '--flip';", text[branchEnd..]);
+    }
+
+    [Fact]
+    public void TheClientSendsBothGeometrySwitchesWithEveryProfile()
+    {
+        var code = Read("src/LunaBridge.Client/MainWindow.xaml.cs");
+
+        // Immer beide, mit 'on'/'off' - sonst uebernimmt das Skript den nicht genannten Schalter aus
+        // der bestehenden Registrierung und das alte Bild bleibt stehen.
+        Assert.Contains("[\"-Flip\", want.Flip180 ? \"on\" : \"off\", \"-Mirror\", want.Mirror ? \"on\" : \"off\"]", code);
+        // Ein Dienst, der die Geometrie nicht meldet, wird nicht angefasst: lieber unveraendert als
+        // versehentlich aufgehoben.
+        Assert.Contains("if (!FlipCheck.IsEnabled) return [];", code);
+    }
+
+    [Fact]
+    public void BothLanguageFilesCarryTheSameKeys()
+    {
+        // Ein fehlender Schluessel zeigt im Fenster seinen Namen ("Grp_Transform") statt Text - und
+        // zwar nur in der einen Sprache, also faellt es im Alltag nicht auf.
+        static HashSet<string> Keys(string path)
+        {
+            var text = File.ReadAllText(path);
+            return System.Text.RegularExpressions.Regex
+                .Matches(text, "x:Key=\"([^\"]+)\"")
+                .Select(m => m.Groups[1].Value)
+                .ToHashSet(StringComparer.Ordinal);
+        }
+
+        var root = Path.Combine(RepoRoot(), "src", "LunaBridge.Client", "Localization");
+        var de = Keys(Path.Combine(root, "Strings.de.xaml"));
+        var en = Keys(Path.Combine(root, "Strings.en.xaml"));
+
+        Assert.Empty(de.Except(en).OrderBy(k => k, StringComparer.Ordinal));
+        Assert.Empty(en.Except(de).OrderBy(k => k, StringComparer.Ordinal));
     }
 
     /// <summary>Die Preset-Tabelle als einzelne Eintraege, beginnend bei <c>new("Qp_</c>.</summary>
