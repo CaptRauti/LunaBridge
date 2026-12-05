@@ -52,6 +52,45 @@
   installation is kept; if that one only knows --if-index, the GUID is derived from
   it while the adapter still answers under that number.
 
+.PARAMETER WlanSsid
+  WiFi profile (SSID) of the camera network. Only needed when two cameras are
+  saved and the target cannot be derived unambiguously. Without -WlanSsid the
+  value of an existing installation is kept, otherwise the service derives it
+  from the saved Windows profiles at startup.
+
+.PARAMETER Width
+.PARAMETER Height
+  Size of the published video ring. Give BOTH or none; 0 (default) = keep the
+  value of an existing installation, otherwise the service's own default
+  (1280x720). The camera delivers a 1080p preview; 1920x1080 is the size every
+  consumer (Teams, Zoom, OBS) sees. The service writes the size into the registry
+  for the camera at startup, so a reader never announces a stale size.
+
+.PARAMETER Upscale
+  Scaling of the decoded picture: cpu (default ffmpeg scaler), cuda, vulkan, or
+  off. '' (default) = keep the value of an existing installation.
+
+.PARAMETER UpscaleAlgo
+  Scaling algorithm (lanczos, ewa_lanczos, bicubic, bilinear, spline). '' = let
+  the backend pick its default (lanczos, vulkan: ewa_lanczos).
+
+.PARAMETER Hwdec
+  Hardware decoding: cuda (off = software). '' (default) = keep.
+
+.PARAMETER Sharpen
+.PARAMETER SharpenStrength
+  Sharpening after scaling: cas or unsharp, with -SharpenStrength
+  (0.1 .. 2.0, default 0.5). '' / -1 (default) = keep.
+
+.PARAMETER Denoise
+  Denoising of the camera picture: hqdn3d. '' (default) = keep.
+
+  All quality switches are meant for capable machines and are OFF unless you ask
+  for them: with none of them the service runs exactly the old pipeline
+  (byte-identical ffmpeg call). They are stored in the service registration and
+  survive later updates of an installation (see
+  docs\design\upscaling-and-image-quality.md).
+
 .PARAMETER Language
   auto (default) | de | en - language of all messages.
 
@@ -71,6 +110,16 @@ param(
     [int]$IfIndex       = 0,
     [string]$IfGuid     = '',
     [string]$WlanSsid   = '',
+    # --- Bildqualitaet / image quality (Vorgaben: 0/'' = uebernehmen) -----------
+    [ValidateRange(0, 3840)][int]$Width = 0,
+    [ValidateRange(0, 2160)][int]$Height = 0,
+    [ValidateSet('', 'off', 'cpu', 'cuda', 'vulkan')][string]$Upscale = '',
+    [ValidateSet('', 'lanczos', 'ewa_lanczos', 'bicubic', 'bilinear', 'spline', 'nearest')][string]$UpscaleAlgo = '',
+    [ValidateSet('', 'off', 'cuda')][string]$Hwdec = '',
+    [ValidateSet('', 'off', 'cas', 'unsharp')][string]$Sharpen = '',
+    [ValidateRange(-1.0, 2.0)][double]$SharpenStrength = -1,
+    [ValidateSet('', 'off', 'hqdn3d')][string]$Denoise = '',
+    [switch]$ResetQuality,
     [switch]$Uninstall,
     [switch]$Purge,
     [switch]$DryRun,
@@ -148,6 +197,10 @@ $script:Msg = @{
     'svc.wlanSsidKept'    = @('  WLAN-Ziel uebernommen: --wlan-ssid "{0}" (aus der vorhandenen Installation)',
                               '  kept Wi-Fi target: --wlan-ssid "{0}" (from the existing installation)')
     'svc.created'         = @('  Dienst angelegt: {0}', '  service created: {0}')
+    'svc.pipelineOff'     = @('  Bildqualitaet: aus - der Dienst laeuft den originalen Pfad (unveraendert)', '  image quality: off - the service runs the original path (unchanged)')
+    'svc.pipelineKept'    = @('  Bildqualitaet aus der vorhandenen Installation uebernommen: {0}', '  image quality adopted from the existing installation: {0}')
+    'svc.pipelineSet'     = @('  Bildqualitaet: {0}', '  image quality: {0}')
+    'svc.whPair'          = @('-Width und -Height gehoeren zusammen: entweder beide oder keine (0 = uebernehmen).', '-Width and -Height belong together: give both or neither (0 = keep).')
     'svc.startRight'      = @('  Start-Recht fuer angemeldete Benutzer gesetzt (RP): die Oberflaeche kann den Dienst ohne Admin-Klick starten',
                               '  start right granted to interactive users (RP): the UI can start the service without an admin click')
     'svc.createFail'      = @('sc create fehlgeschlagen (exit={0}) - laeuft das Skript erhoeht?',
@@ -242,8 +295,10 @@ $script:Msg = @{
     'run.logPath'         = @('Protokoll: {0}', 'log: {0}')
     'dry.header'          = @('--- DryRun: es wird nichts geaendert ---', '--- dry run: nothing will be changed ---')
     'dry.target'          = @('geplantes Ziel:   {0}', 'planned install dir: {0}')
-    'dry.service'         = @('geplanter Dienst: {0}  binPath: "{1}" --service --ip {2}{5} --ffmpeg "{3}" --vcam-name {4} --vcam-lifetime session --vcam-access all',
-                              'planned service:  {0}  binPath: "{1}" --service --ip {2}{5} --ffmpeg "{3}" --vcam-name {4} --vcam-lifetime session --vcam-access all')
+    'dry.service'         = @('geplanter Dienst: {0}  binPath: "{1}" --service --ip {2}{5} --ffmpeg "{3}" --vcam-name {4} --vcam-lifetime session --vcam-access all{6}',
+                              'planned service:  {0}  binPath: "{1}" --service --ip {2}{5} --ffmpeg "{3}" --vcam-name {4} --vcam-lifetime session --vcam-access all{6}')
+    'dry.quality'         = @('geplante Bildqualitaet: {0}', 'planned image quality: {0}')
+    'dry.qualityOff'      = @('geplante Bildqualitaet: aus (originaler Pfad - keine Qualitaetsflags)', 'planned image quality: off (original path - no quality flags)')
     'dry.reg'             = @('geplante Registrierung: {0} und {1} (HKLM\SOFTWARE\Classes\CLSID)',
                               'planned registration: {0} and {1} (HKLM\SOFTWARE\Classes\CLSID)')
     'dry.problems'        = @('Probleme: {0}', 'problems: {0}')
@@ -549,8 +604,11 @@ function Copy-Payload {
 
     # Die Skripte mitkopieren, die "Apps & Features" und der Deinstallations-Knopf der Oberflaeche
     # aufrufen. Der Download-Ordner ist schnell geloescht - dann liefe die Deinstallation ins Leere.
+    # Set-LunaBridgeQuality.ps1 gehoert dazu: der Knopf "Bildqualitaet -> Anwenden" der App ruft es
+    # auf, und es muss auch dann da sein, wenn der Download-Ordner laengst weg ist.
     New-Item -ItemType Directory -Force -Path $InstallScriptDir | Out-Null
-    foreach ($name in @('Install-LunaBridge.ps1', 'Install.cmd', 'Uninstall.cmd', 'Diagnose.cmd', 'README-INSTALL.md')) {
+    foreach ($name in @('Install-LunaBridge.ps1', 'Install.cmd', 'Uninstall.cmd', 'Diagnose.cmd',
+                        'Set-LunaBridgeQuality.ps1', 'README-INSTALL.md')) {
         $src = Join-Path $PSScriptRoot $name
         if (Test-Path $src) { Copy-Item $src (Join-Path $InstallScriptDir $name) -Force }
     }
@@ -661,6 +719,71 @@ function Resolve-WlanSsid {
     return ''
 }
 
+function Resolve-Quality {
+    # Was der Decoder tun soll, steckt im binPath des Dienstes (--upscale, --hwdec, --sharpen,
+    # --denoise, --width/--height). Wer hier nichts angibt, BEHAELT die vorhandene Einstellung:
+    # sonst setzte jedes Update eine eingestellte Bildqualitaet stillschweigend auf "aus" zurueck
+    # (dieselbe Uebernahme wie bei --if-guid/--wlan-ssid).
+    # Rueckgabe: @{ Args = ' --width ...'; Text = 'width=1920 ...'; Kept = $true|$false }
+    if (($Width -gt 0) -xor ($Height -gt 0)) { throw (Tr 'svc.whPair') }
+
+    $oldBin = (Get-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Services\$ServiceName" -Name ImagePath -ErrorAction SilentlyContinue).ImagePath
+    if (-not $oldBin) { $oldBin = '' }
+    # -ResetQuality: nichts uebernehmen, alles auf die Vorgabe des Dienstes zurueck.
+    if ($ResetQuality) { $oldBin = '' }
+
+    function OldFlag([string]$pattern) {
+        # Wert des Flags aus der vorhandenen Registrierung; '' wenn er dort nicht steht.
+        $m = [regex]::Match($oldBin, $pattern)
+        if ($m.Success) { return $m.Groups[1].Value }
+        return ''
+    }
+
+    $args = ''
+    $text = @()
+    $kept = $false
+
+    # --- Groesse: ein Paar, beide oder keine -----------------------------------
+    $gw = $Width
+    $gh = $Height
+    if ($gw -le 0) {
+        $ow = OldFlag '--width\s+(\d+)'
+        $oh = OldFlag '--height\s+(\d+)'
+        if ($ow -and $oh) { $gw = [int]$ow; $gh = [int]$oh; $kept = $true }
+    }
+    if ($gw -gt 0) {
+        $args += ' --width {0} --height {1}' -f $gw, $gh
+        $text += ('{0}x{1}' -f $gw, $gh)
+    }
+
+    # --- Schalter: angegeben schlaegt uebernommen; 'off' entfernt den Flag ----
+    foreach ($t in @(
+        @{ Flag = '--upscale';        Given = $Upscale;     Pattern = '--upscale\s+(\S+)';       Label = 'upscale' },
+        @{ Flag = '--upscale-algo';   Given = $UpscaleAlgo; Pattern = '--upscale-algo\s+(\S+)';  Label = 'algo' },
+        @{ Flag = '--hwdec';          Given = $Hwdec;       Pattern = '--hwdec\s+(\S+)';         Label = 'hwdec' },
+        @{ Flag = '--sharpen';        Given = $Sharpen;     Pattern = '--sharpen\s+(\S+)';       Label = 'sharpen' },
+        @{ Flag = '--denoise';        Given = $Denoise;     Pattern = '--denoise\s+(\S+)';       Label = 'denoise' })) {
+
+        $v = $t.Given
+        if (-not $v) {
+            $v = OldFlag $t.Pattern
+            if ($v) { $kept = $true }
+        }
+        if (-not $v -or $v -eq 'off') { continue }   # 'off' = Flag weg, der Dienst faehrt die Vorgabe
+        $args += ' {0} {1}' -f $t.Flag, $v
+        $text += ('{0}={1}' -f $t.Label, $v)
+    }
+
+    # --- Schaerfestaerke gehoert zu --sharpen/-unsharp ------------------------
+    if ($SharpenStrength -ge 0) {
+        $args += ' --sharpen-strength {0}' -f $SharpenStrength.ToString([System.Globalization.CultureInfo]::InvariantCulture)
+        $text += ('sharpen-strength={0}' -f $SharpenStrength.ToString([System.Globalization.CultureInfo]::InvariantCulture))
+    }
+
+    $label = if ($text.Count -gt 0) { $text -join ' ' } else { '' }
+    return @{ Args = $args; Text = $label; Kept = $kept }
+}
+
 function Register-Service {
     Write-Log (Tr 'svc.header')
 
@@ -690,8 +813,18 @@ function Register-Service {
     # falls der Adapter einmal nicht da ist - und damit ein Update die Bindung nie verliert.
     $guidArg = if ($IfGuid) { ' --if-guid "{0}"' -f $IfGuid } else { '' }
     $wlanArg = if ($WlanTarget) { ' --wlan-ssid "{0}"' -f $WlanTarget } else { '' }
-    $binPath = '"{0}" --service --ip {1}{2} --ffmpeg "{3}" --vcam-name {4} --vcam-lifetime session --vcam-access all' `
-               -f $exe, $Ip, ($ifArg + $guidArg + $wlanArg), $ffmpeg, $VcamName
+    # Bildqualitaet und Groesse: angegebene Schalter, sonst die Werte der vorhandenen
+    # Installation (siehe Resolve-Quality).
+    $quality = Resolve-Quality
+    $binPath = '"{0}" --service --ip {1}{2} --ffmpeg "{3}" --vcam-name {4} --vcam-lifetime session --vcam-access all{5}' `
+               -f $exe, $Ip, ($ifArg + $guidArg + $wlanArg), $ffmpeg, $VcamName, $quality.Args
+
+    if ($quality.Text) {
+        if ($quality.Kept) { Write-Log (Tr 'svc.pipelineKept' @($quality.Text)) }
+        else { Write-Log (Tr 'svc.pipelineSet' @($quality.Text)) }
+    } else {
+        Write-Log (Tr 'svc.pipelineOff')
+    }
 
     # sc.exe legt einen binPath mit eigenen Anfuehrungszeichen nicht an: die von PowerShell erzeugte
     # Quotierung laesst sc.exe mit Exit 1639 abbrechen (gemessen 2026-12-01, sobald --wlan-ssid ein
@@ -919,8 +1052,11 @@ if ($DryRun) {
     $guidArg = if ($ifG) { ' --if-guid "{0}"' -f $ifG } else { '' }
     $wlanDry = Resolve-WlanSsid
     $wlanArg = if ($wlanDry) { ' --wlan-ssid "{0}"' -f $wlanDry } else { '' }
+    $qualityDry = Resolve-Quality
     Write-Log (Tr 'dry.service' @($ServiceName, (Join-Path $AppDir 'lunabridge-service.exe'), $Ip,
-        (Join-Path $BinDir 'ffmpeg.exe'), $VcamName, ($ifArg + $guidArg + $wlanArg)))
+        (Join-Path $BinDir 'ffmpeg.exe'), $VcamName, ($ifArg + $guidArg + $wlanArg), $qualityDry.Args))
+    if ($qualityDry.Text) { Write-Log (Tr 'dry.quality' @($qualityDry.Text)) }
+    else { Write-Log (Tr 'dry.qualityOff') }
     Write-Log (Tr 'dry.reg' @($FilterClsid, $MediaSourceClsid))
     Write-Log (Tr 'dry.problems' @($script:Problems))
     if ($script:Problems -gt 0) { exit 1 }

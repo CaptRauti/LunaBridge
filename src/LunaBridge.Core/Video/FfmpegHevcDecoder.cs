@@ -21,6 +21,9 @@ public sealed class FfmpegHevcDecoder : IDisposable
     public int FrameBytes { get; }
 
     public FfmpegHevcDecoder(int width, int height, string ffmpegPath = "ffmpeg")
+        : this(width, height, VideoPipelineOptions.Default, ffmpegPath) { }
+
+    public FfmpegHevcDecoder(int width, int height, VideoPipelineOptions options, string ffmpegPath = "ffmpeg")
     {
         Width = width; Height = height; Stride = width;
         FrameBytes = width * height * 3 / 2;
@@ -33,21 +36,8 @@ public sealed class FfmpegHevcDecoder : IDisposable
             UseShellExecute = false,
             CreateNoWindow = true,
         };
-        foreach (var a in new[]
-        {
-            "-hide_banner", "-loglevel", "error",
-            "-fflags", "nobuffer", "-flags", "low_delay",
-            "-f", "hevc", "-i", "pipe:0",
-            // Die Stream-Groesse bestimmt die Kamera (Aufloesungsfeld in cmd 1, Firmware, Ausrichtung).
-            // Ring und DirectShow-Filter sind aber fest auf Width x Height verdrahtet, und gelesen wird
-            // stur FrameBytes pro Bild: kommt der Stream anders, wird jedes Bild ein verschobener
-            // Ausschnitt (diagonale Treppen, Geisterbilder, Chroma im Y-Bereich = Graustufen).
-            // Deshalb hier auf die Zielgroesse skalieren - aber seitenverhaeltnis-treu (ScaleFilter):
-            // ein blosses scale=W:H streckt jeden Stream, der nicht zufaellig 16:9 ist (verzerrtes
-            // Bild im Filter/virtuellen Kamera, gemeldet 1.12.2026).
-            "-vf", ScaleFilter(width, height),
-            "-pix_fmt", "nv12", "-f", "rawvideo", "pipe:1"
-        }) psi.ArgumentList.Add(a);
+        foreach (var a in options.BuildFfmpegArguments(width, height))
+            psi.ArgumentList.Add(a);
 
         _proc = Process.Start(psi) ?? throw new InvalidOperationException("could not start ffmpeg");
         _stdin = _proc.StandardInput.BaseStream;

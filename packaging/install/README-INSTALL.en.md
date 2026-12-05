@@ -60,6 +60,21 @@ All messages follow the Windows display language. Force it with
 powershell -ExecutionPolicy Bypass -File Install-LunaBridge.ps1 -DryRun -Language en
 ```
 
+### Image quality (optional)
+
+By default the service delivers **720p with no filters** — exactly the picture you had before. If
+you want more, you can pass that at install time (this sets only the service's quality flags):
+
+```bat
+powershell -ExecutionPolicy Bypass -File Install-LunaBridge.ps1 -Upscale cuda -Hwdec cuda -Width 1920 -Height 1080
+```
+
+Switches: `-Upscale off|cpu|cuda|vulkan`, `-UpscaleAlgo lanczos|ewa_lanczos|bicubic|bilinear|spline|nearest`,
+`-Hwdec off|cuda`, `-Sharpen off|cas|unsharp`, `-SharpenStrength 0.1…2.0`, `-Denoise off|hqdn3d`,
+`-Width` / `-Height`. An **update without these switches keeps the existing setting.** Changing it
+later works any time in the client via **Advanced → Image quality of the service** (the same
+`Set-LunaBridgeQuality.ps1` script, one UAC prompt, the service restarts). Details: manual §18.
+
 ### Second camera (optional)
 
 Every camera needs **its own Wi-Fi adapter** — Windows cannot be in your home/office network
@@ -156,6 +171,10 @@ reinstall.
 * **Stream and camera-display preview at the same time** is still an open project
   goal (the camera's Android app can do both); in Wi-Fi mode LunaBridge only
   streams.
-* 64-bit Windows only; the virtual camera requires Windows 10 2004+.
+* 64-bit Windows only; the virtual camera needs Windows 10 2004+.
+* **Image quality** is read when the **service starts**: changing it costs a service restart
+  (a few seconds without picture). The upscaling/GPU numbers are ffmpeg measurements of the
+  candidate pipelines, not measured through the ring; `vulkan` is implemented but unmeasured on an
+  NVIDIA box.
 * One PC per camera session: while LunaBridge runs, the phone app should not
   stream at the same time.

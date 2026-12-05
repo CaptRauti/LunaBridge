@@ -59,6 +59,16 @@ param(
     [string]$IfGuid = '',
     [string]$AdapterLabel = 'WLAN 4',
     [string]$WlanSsid = '',
+    # --- image quality (0/'' = keep the value of the existing installation) -----
+    [ValidateRange(0, 3840)][int]$Width = 0,
+    [ValidateRange(0, 2160)][int]$Height = 0,
+    [ValidateSet('', 'off', 'cpu', 'cuda', 'vulkan')][string]$Upscale = '',
+    [ValidateSet('', 'lanczos', 'ewa_lanczos', 'bicubic', 'bilinear', 'spline', 'nearest')][string]$UpscaleAlgo = '',
+    [ValidateSet('', 'off', 'cuda')][string]$Hwdec = '',
+    [ValidateSet('', 'off', 'cas', 'unsharp')][string]$Sharpen = '',
+    [ValidateRange(-1.0, 2.0)][double]$SharpenStrength = -1,
+    [ValidateSet('', 'off', 'hqdn3d')][string]$Denoise = '',
+    [switch]$ResetQuality,
     [string]$RepoRoot = ''
 )
 
@@ -226,6 +236,66 @@ function Resolve-IfGuid {
     return $derived
 }
 
+function Resolve-Quality2 {
+    # Decode/scale flags live in the binPath of service 2. Anything not given here is KEPT from
+    # the existing registration - otherwise every update would silently reset a configured
+    # image quality (same adoption rule as --if-guid / --wlan-ssid).
+    # Returns @{ Args = ' --width ...'; Text = 'width=1920 ...'; Kept = $true|$false }
+    if (($Width -gt 0) -xor ($Height -gt 0)) { throw '-Width and -Height belong together: give both or neither (0 = keep).' }
+
+    $oldBin = (Get-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Services\$ServiceName" -Name ImagePath -ErrorAction SilentlyContinue).ImagePath
+    if (-not $oldBin) { $oldBin = '' }
+    # -ResetQuality: adopt nothing, everything back to the service's own default.
+    if ($ResetQuality) { $oldBin = '' }
+
+    function OldFlag([string]$pattern) {
+        $m = [regex]::Match($oldBin, $pattern)
+        if ($m.Success) { return $m.Groups[1].Value }
+        return ''
+    }
+
+    $args = ''
+    $text = @()
+    $kept = $false
+
+    $gw = $Width
+    $gh = $Height
+    if ($gw -le 0) {
+        $ow = OldFlag '--width\s+(\d+)'
+        $oh = OldFlag '--height\s+(\d+)'
+        if ($ow -and $oh) { $gw = [int]$ow; $gh = [int]$oh; $kept = $true }
+    }
+    if ($gw -gt 0) {
+        $args += ' --width {0} --height {1}' -f $gw, $gh
+        $text += ('{0}x{1}' -f $gw, $gh)
+    }
+
+    foreach ($t in @(
+        @{ Flag = '--upscale';      Given = $Upscale;     Pattern = '--upscale\s+(\S+)';      Label = 'upscale' },
+        @{ Flag = '--upscale-algo'; Given = $UpscaleAlgo; Pattern = '--upscale-algo\s+(\S+)'; Label = 'algo' },
+        @{ Flag = '--hwdec';        Given = $Hwdec;       Pattern = '--hwdec\s+(\S+)';        Label = 'hwdec' },
+        @{ Flag = '--sharpen';      Given = $Sharpen;     Pattern = '--sharpen\s+(\S+)';      Label = 'sharpen' },
+        @{ Flag = '--denoise';      Given = $Denoise;     Pattern = '--denoise\s+(\S+)';      Label = 'denoise' })) {
+
+        $v = $t.Given
+        if (-not $v) {
+            $v = OldFlag $t.Pattern
+            if ($v) { $kept = $true }
+        }
+        if (-not $v -or $v -eq 'off') { continue }   # 'off' = no flag, the service runs its default
+        $args += ' {0} {1}' -f $t.Flag, $v
+        $text += ('{0}={1}' -f $t.Label, $v)
+    }
+
+    if ($SharpenStrength -ge 0) {
+        $inv = $SharpenStrength.ToString([System.Globalization.CultureInfo]::InvariantCulture)
+        $args += ' --sharpen-strength {0}' -f $inv
+        $text += ('sharpen-strength={0}' -f $inv)
+    }
+
+    return @{ Args = $args; Text = ($text -join ' '); Kept = $kept }
+}
+
 Assert-Admin
 Write-Log ('=== install-lunabridge2.ps1 started (ifIndex {0}, repo {1}) ===' -f $IfIndex, $RepoRoot)
 
@@ -259,8 +329,13 @@ $wlanArg = if ($WlanSsid) { ' --wlan-ssid "{0}"' -f $WlanSsid } else { '' }
 # --if-guid neben --if-index: die GUID bindet (stabil ueber Reboots), der Index bleibt als Rueckfall.
 $IfGuidResolved = Resolve-IfGuid
 $guidArg = if ($IfGuidResolved) { ' --if-guid "{0}"' -f $IfGuidResolved } else { '' }
-$binPath = '"{0}" --service --ip 192.168.42.1 --if-index {1}{2}{3} --ffmpeg "{4}" --ring {5} --control-pipe {6} --vcam-name "{7}" --vcam-clsid {8} --vcam-lifetime system --vcam-access all --log "{9}"' `
-           -f $exe, $IfIndex, $guidArg, $wlanArg, $ffmpeg, $Ring, $ControlPipe, $VcamFriendly, $VcamClsid, $ServiceLog
+# Bildqualitaet/Groesse: angegebene Schalter, sonst die Werte der vorhandenen Installation.
+$quality = Resolve-Quality2
+$binPath = '"{0}" --service --ip 192.168.42.1 --if-index {1}{2}{3} --ffmpeg "{4}" --ring {5} --control-pipe {6} --vcam-name "{7}" --vcam-clsid {8} --vcam-lifetime system --vcam-access all --log "{9}"{10}' `
+           -f $exe, $IfIndex, $guidArg, $wlanArg, $ffmpeg, $Ring, $ControlPipe, $VcamFriendly, $VcamClsid, $ServiceLog, $quality.Args
+
+if ($quality.Text) { Write-Log ("image quality: {0}{1}" -f $quality.Text, $(if ($quality.Kept) { ' (kept from the existing installation)' } else { '' })) }
+else { Write-Log 'image quality: off - the service runs its default path' }
 
 # sc.exe kann diesen binPath nicht anlegen: er enthaelt den Anzeigenamen der zweiten MF-Kamera
 # in Anfuehrungszeichen (`--vcam-name "LunaBridge 2"`), und die von PowerShell erzeugte Quotierung

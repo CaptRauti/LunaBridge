@@ -139,6 +139,7 @@ in the settings and is **not** written to the log.
 | **Wi-Fi adapter** | the bound adapter + `ifIndex` — this is what tells two cameras apart; without a selection `(no Wi-Fi adapter selected — open settings)` |
 | **Camera** | paired camera (name/serial) or `(not paired)` |
 | **NDI** | NDI output state: `active (1 receiver)` / `active (waiting for receivers)` / `off` / `runtime not found` / `unknown`. While the runtime is missing, a **Download NDI runtime** button next to the line opens the official page (ndi.video). Details: §17. |
+| **Image quality** | what the service **actually** computes: `off`, or e.g. `upscale=cuda(lanczos)+hwdec=cuda+sharpen=cas`. The flags live in the service registration and only the service knows them — the app only mirrors them here. A service too old to know the field reports `unknown (older service)` instead of a guessed line. Details: §18. |
 
 ### Video
 
@@ -174,6 +175,7 @@ Recording, deep tracking and preview in detail: §10.
 | **Start service** / **Stop service** | starts/stops the Windows service (starting may need administrator rights). If it is already running, nothing happens. |
 | **Restart video** | emergency help when the picture stalls. |
 | **Stop video** | ends live transmission cleanly — the camera gets its display back. |
+| **Image quality of the service** | a drop-down of ready-made profiles (720p as before, 1080p Lanczos, with/without CAS sharpening, with/without GPU, 1440p) plus the **Apply** button. The list is set to the service's **actual** state: only when pipeline *and* picture size match a profile exactly is it preselected; otherwise nothing is selected and the line below says what the service reports — a wrongly preselected profile would be a claim about a setting that is not running. **Apply** asks for administrator rights (UAC), restarts the service (the picture drops for a few seconds) and is available for the **installed** version only. Details: §18. |
 
 **One instance per camera.** The service normally runs in the background automatically.
 
@@ -515,6 +517,7 @@ For a support request please attach **one** export ZIP and state:
 | `Zweite-Kamera.cmd` | create the second service for the second camera |
 | `install-lunabridge2.ps1` | the script behind it (`-IfIndex`, `-WlanSsid`) |
 | `Diagnose.cmd` | status report of the PC |
+| `Set-LunaBridgeQuality.ps1` | change the image quality of a service (flags + restart); also what the **Apply** button in the app calls (§18) |
 | `VERSION` | version of the package (the client shows it too) |
 | `Bedienungsanleitung.pdf` / `User-Manual.pdf` | this manual as PDF |
 | `README-INSTALL.md` / `.en.md` | short install guide |
@@ -565,6 +568,68 @@ means running the install script again as administrator.
 **Two cameras, two sources:** camera 1 and camera 2 run as separate services with separate rings
 (`LunaBridgeFrames`, `LunaBridgeFrames2`) — which is why two independent NDI devices show up in OBS,
 each of which can be captured on its own.
+
+## 18. Image quality (scaling, GPU, sharpening)
+
+The camera sends **720p over Wi-Fi**. The service decodes HEVC and puts NV12 frames into the shared
+ring that the virtual camera, the preview and NDI read from. *How* it does that is a service
+setting: the default is exactly the behaviour you had, and on request it scales with Lanczos,
+decodes on the GPU and sharpens contrast-adaptively.
+
+| Switch | Values | Default |
+|---|---|---|
+| `--upscale` | `off`, `cpu`, `cuda`, `vulkan` | `off` (= old behaviour) |
+| `--upscale-algo` | `lanczos`, `ewa_lanczos`, `bicubic`, `bilinear`, `spline`, `nearest` | `lanczos` |
+| `--hwdec` | `off`, `cuda` | `off` |
+| `--sharpen` / `--sharpen-strength` | `off`, `cas`, `unsharp` / `0.1 … 2.0` | `off` / `0.5` |
+| `--denoise` | `off`, `hqdn3d` | `off` |
+| `--width` / `--height` | announced size (ring, virtual camera, NDI) | `1280` / `720` |
+
+**Changing it in the app:** *Advanced → Image quality of the service* → pick a profile → **Apply**.
+The list is set to the **actual** state (see §5): if pipeline *and* size match no profile, nothing is
+preselected and the line below says what the service really reports. **Apply** needs administrator
+rights (UAC) and restarts the service — the picture drops for a few seconds. The camera entry in
+Teams/OBS stays; the virtual camera is **not** recreated, because recreating it would leave
+duplicate entries.
+
+**Changing it in a terminal** (the same script the button calls):
+
+```powershell
+# 1080p, Lanczos, GPU decoding
+.\Set-LunaBridgeQuality.ps1 -Upscale cuda -Hwdec cuda -Width 1920 -Height 1080
+
+# 1080p, CPU Lanczos + CAS sharpening
+.\Set-LunaBridgeQuality.ps1 -Upscale cpu -UpscaleAlgo lanczos -Sharpen cas -SharpenStrength 0.5
+
+# look, change nothing
+.\Set-LunaBridgeQuality.ps1 -DryRun
+
+# back to the default (720p, no filters)
+.\Set-LunaBridgeQuality.ps1 -ResetQuality
+
+# without a restart (the new flags apply on the next service start)
+.\Set-LunaBridgeQuality.ps1 -Upscale cuda -NoRestart
+```
+
+The script needs **administrator rights** (it writes to the service registration). It changes only
+the quality flags; camera name, Wi-Fi adapter, NDI name and everything else in the registration stay
+as they were. It logs to `C:\ProgramData\LunaBridge\quality.log`.
+
+**At install or update time** `Install-LunaBridge.ps1` accepts the same settings (`-Upscale`,
+`-UpscaleAlgo`, `-Hwdec`, `-Sharpen`, `-SharpenStrength`, `-Denoise`, `-Width`, `-Height`). An
+update **without** those switches keeps what the service already had — the setting survives updates,
+and uninstalling removes it with the service.
+
+**Two honest notes.** Upscaling invents no detail: the source stays 720p, and the win is *one* good
+scaling step with Lanczos instead of a second, cheap one inside Teams or OBS, plus CAS sharpening
+against the softness Wi-Fi compression leaves behind. 1440p/2160p make the picture bigger, not
+better. And the flags **must** match the ring's picture size — which is why the virtual camera reads
+the size from the ring header and announces exactly what the service produces; a size changed by
+hand without a service restart gives you no picture.
+
+**Two cameras:** the setting belongs to *one* service each. For camera 2 pick the `LunaBridge2`
+service (`-ServiceName LunaBridge2`), or switch the camera in the app's camera list — the list then
+shows that camera's values.
 
 ---
 

@@ -411,6 +411,9 @@ internal static class LunaBridgeEngine
                 Host: ip,
                 PipeName: controlPipe,
                 VcamName: vcamOn ? vcamName : null,
+                // What the decoder really does (the flags sit in the service registration, the UI
+                // only mirrors them). "off" means the byte-for-byte old path.
+                Pipeline: pipeline.Describe(),
                 // The camera's own zoom report ("6x"), or null while unknown. Only the camera can say
                 // where the lens really is: a mode change resets it to 1x without anyone asking. Reported
                 // in DISPLAY units, i.e. multiplied by the fitted lens (only the handler knows which one;

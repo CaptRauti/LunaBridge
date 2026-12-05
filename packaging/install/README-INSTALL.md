@@ -53,6 +53,22 @@ Andere Kamera-IP als `192.168.42.1`? Dann in der Eingabeaufforderung:
 powershell -ExecutionPolicy Bypass -File Install-LunaBridge.ps1 -Ip 192.168.42.2
 ```
 
+### Bildqualität (optional)
+
+Der Dienst liefert standardmäßig **720p ohne Filter** — genau das bisherige Bild. Wer mehr will,
+kann das schon bei der Installation mitgeben (es werden nur die Qualitäts-Flags des Dienstes
+gesetzt):
+
+```bat
+powershell -ExecutionPolicy Bypass -File Install-LunaBridge.ps1 -Upscale cuda -Hwdec cuda -Width 1920 -Height 1080
+```
+
+Schalter: `-Upscale off|cpu|cuda|vulkan`, `-UpscaleAlgo lanczos|ewa_lanczos|bicubic|bilinear|spline|nearest`,
+`-Hwdec off|cuda`, `-Sharpen off|cas|unsharp`, `-SharpenStrength 0.1…2.0`, `-Denoise off|hqdn3d`,
+`-Width` / `-Height`. Ein **Update ohne diese Schalter behält die vorhandene Einstellung.** Später
+umstellen geht jederzeit im Client über **Erweitert → Bildqualität des Dienstes** (dasselbe Skript
+`Set-LunaBridgeQuality.ps1`, eine UAC-Abfrage, Dienst startet dabei neu). Details: Handbuch §18.
+
 ### Zweite Kamera (optional)
 
 Jede Kamera braucht ihren **eigenen WLAN-Adapter** — Windows kann auf einem Adapter nicht
@@ -153,5 +169,9 @@ wenn man nur neu installieren will.
   Projektziel (die Android-App der Kamera kann beides); im WLAN-Betrieb streamt
   LunaBridge nur.
 * Nur 64-Bit-Windows; die virtuelle Kamera braucht Windows 10 2004+.
+* Die **Bildqualität** wird beim **Dienststart** gelesen: Umstellen kostet einen Dienst-Neustart
+  (einige Sekunden kein Bild). Die Zahlen zu Hochskalierung und GPU-Dekodierung sind
+  ffmpeg-Messungen der Pfade, nicht durch den Ring gemessen; `vulkan` ist implementiert, aber auf
+  einer NVIDIA-Box nicht gemessen.
 * Ein PC pro Kamera-Session: während LunaBridge läuft, sollte die Handy-App
   nicht gleichzeitig streamen.

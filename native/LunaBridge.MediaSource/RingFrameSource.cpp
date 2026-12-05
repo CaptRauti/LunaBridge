@@ -43,3 +43,22 @@ bool RingFrameSource::ReadFrame(std::vector<unsigned char>& dest, int& width, in
 	}
 	return _reader->ReadFrame(dest, width, height, stride);
 }
+
+bool RingFrameSource::TryGetGeometry(int& width, int& height, int& stride)
+{
+	width = height = stride = 0;
+	if (!_reader)
+		return false;
+	// Die Medientyp-Aushandlung passiert vor dem ersten Bild; der Dienst hat den
+	// Ring aber in aller Regel schon angelegt. Kurz warten, um nicht mit der
+	// Vorgabe zu starten, obwohl der Ring gleich danach da ist.
+	if (!_reader->IsOpen() && !_reader->Open(1000))
+		return false;
+	const RingHeader* hdr = _reader->Header();
+	if (!hdr || hdr->width <= 0 || hdr->height <= 0 || hdr->stride <= 0)
+		return false;
+	width = hdr->width;
+	height = hdr->height;
+	stride = hdr->stride;
+	return true;
+}

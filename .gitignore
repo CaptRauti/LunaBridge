@@ -76,6 +76,8 @@ native/**/x64/**/*.lib
 # Auslieferungs-DLLs (die werden von build-release.ps1 mitgepackt).
 native/*/x64/Release/*
 !native/*/x64/Release/LunaBridge*.dll
+# Debug-Builds werden nie ausgeliefert:
+native/*/x64/Debug/
 
 # Interne Protokoll-/Reverse-Engineering-Doku bleibt lokal
 # (C:\Users\stefa\Documents\LunaBridge-RE-Doku) und darf nicht ins Repo:

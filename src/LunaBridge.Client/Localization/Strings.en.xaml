@@ -270,6 +270,30 @@
     <!-- Several cameras: picker and overview line in the main window -->
     <sys:String x:Key="Lb_ActiveCamera">Manage camera:</sys:String>
     <sys:String x:Key="Lb_AllCameras">Cameras:</sys:String>
+
+    <!-- Image quality (status line + profiles in "Advanced") -->
+    <sys:String x:Key="Lb_Pipeline">Image quality:</sys:String>
+    <sys:String x:Key="Val_PipelineUnknown">unknown (older service)</sys:String>
+    <sys:String x:Key="Grp_Quality">Image quality of the service</sys:String>
+    <sys:String x:Key="Btn_QualityApply">Apply</sys:String>
+    <sys:String x:Key="Tip_QualityApply">Writes the selected profile into this camera's service and restarts it. The video feed drops for a few seconds; Windows asks for rights (UAC).</sys:String>
+    <sys:String x:Key="Txt_QualityNote">The profiles are meant for capable machines — with nothing selected everything stays as it was. The setting lives in the service and survives updates; uninstalling removes it too. What is really running is shown above under "Image quality".</sys:String>
+    <sys:String x:Key="Txt_QualityUnknown">The service has not reported a pipeline yet (unreachable, or an older version).</sys:String>
+    <sys:String x:Key="Txt_QualityCurrent">Running on the service: {0} at {1}×{2} — this matches no profile. "Apply" would overwrite it.</sys:String>
+    <sys:String x:Key="Qp_Off">Default — unchanged (720p, no filters)</sys:String>
+    <sys:String x:Key="Qp_1080Cpu">1080p, Lanczos, CPU</sys:String>
+    <sys:String x:Key="Qp_1080CpuCas">1080p, Lanczos + CAS sharpen, CPU</sys:String>
+    <sys:String x:Key="Qp_1080Cuda">1080p, Lanczos + hardware decoder (CUDA)</sys:String>
+    <sys:String x:Key="Qp_1080CudaCas">1080p, Lanczos + CAS sharpen + hardware decoder (CUDA)</sys:String>
+    <sys:String x:Key="Qp_1440Cuda">1440p (bigger, not sharper), CUDA</sys:String>
+    <sys:String x:Key="Msg_QualityTitle">Image quality</sys:String>
+    <sys:String x:Key="Msg_QualityDone">Camera {0} ({1}) now runs: {2}&#10;&#10;The service was restarted, the video feed drops for a few seconds. The new state appears above under "Image quality" once the camera is connected again.</sys:String>
+    <sys:String x:Key="Msg_QualityFailed">Camera {0} ({1}) could not be changed (code {2}).&#10;&#10;Details are in {3}.</sys:String>
+    <sys:String x:Key="Msg_QualityNoScript">The script that sets the image quality is missing:&#10;{0}&#10;&#10;This feature belongs to the installed version — please update LunaBridge through the installer.</sys:String>
+    <sys:String x:Key="Log_QualityApplying">Image quality {0}: applying "{1}" (service restarts)</sys:String>
+    <sys:String x:Key="Log_QualityApplied">Image quality {0}: "{1}" applied</sys:String>
+    <sys:String x:Key="Log_QualityFailed">Image quality {0}: failed (code {1})</sys:String>
+    <sys:String x:Key="Log_QualityDenied">Image quality: needs Windows rights (UAC declined), nothing changed</sys:String>
     <sys:String x:Key="Cam_Line">{0} — {1}×{2}{3} · {4} frames</sys:String>
     <sys:String x:Key="Cam_AtFps"> @ {0} fps</sys:String>
     <sys:String x:Key="Cam_NoImage"> (no image)</sys:String>

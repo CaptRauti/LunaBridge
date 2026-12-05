@@ -81,6 +81,58 @@ public partial class MainWindow : Window
     /// </summary>
     private const string NdiDownloadUrl = "https://ndi.video/tools/download/";
 
+    // ------------------------------------------------------------- Bildqualitaet
+    // Die Qualitaetsflags (--width/--height/--upscale/--hwdec/--sharpen/--denoise) stehen in der
+    // Dienst-Registrierung und werden beim Start gelesen. Die App schreibt sie daher nicht selbst,
+    // sondern ruft Set-LunaBridgeQuality.ps1 erhoeht auf; das Skript aendert ausschliesslich diese
+    // Flags und startet den Dienst neu. Die Kamera-Registrierung bleibt unberuehrt - ein
+    // Neuanlegen der virtuellen Kamera hinterliesse Doppel-Eintraege in Teams/Zoom.
+    //
+    // Jedes Profil kennt seinen "Fingerabdruck": genau den Text, den VideoPipelineOptions.Describe()
+    // im Status meldet, plus die Bildgroesse. Nur so kann die Liste den IST-Zustand des Dienstes
+    // vorauswaehlen, statt einen Wunsch zu behaupten.
+    private sealed record QualityPreset(string LabelKey, string[] Args, string MatchPipeline, int Width, int Height);
+
+    private static readonly QualityPreset[] QualityPresets =
+    [
+        new("Qp_Off", ["-ResetQuality"], "off", 1280, 720),
+        new("Qp_1080Cpu",
+            ["-Width", "1920", "-Height", "1080", "-Upscale", "cpu", "-UpscaleAlgo", "lanczos"],
+            "upscale=cpu(lanczos)", 1920, 1080),
+        new("Qp_1080CpuCas",
+            ["-Width", "1920", "-Height", "1080", "-Upscale", "cpu", "-UpscaleAlgo", "lanczos",
+             "-Sharpen", "cas", "-SharpenStrength", "0.5"],
+            "upscale=cpu(lanczos)+sharpen=cas", 1920, 1080),
+        new("Qp_1080Cuda",
+            ["-Width", "1920", "-Height", "1080", "-Upscale", "cuda", "-UpscaleAlgo", "lanczos", "-Hwdec", "cuda"],
+            "upscale=cuda(lanczos)+hwdec=cuda", 1920, 1080),
+        new("Qp_1080CudaCas",
+            ["-Width", "1920", "-Height", "1080", "-Upscale", "cuda", "-UpscaleAlgo", "lanczos", "-Hwdec", "cuda",
+             "-Sharpen", "cas", "-SharpenStrength", "0.5"],
+            "upscale=cuda(lanczos)+hwdec=cuda+sharpen=cas", 1920, 1080),
+        new("Qp_1440Cuda",
+            ["-Width", "2560", "-Height", "1440", "-Upscale", "cuda", "-UpscaleAlgo", "lanczos", "-Hwdec", "cuda",
+             "-Sharpen", "cas", "-SharpenStrength", "0.5"],
+            "upscale=cuda(lanczos)+hwdec=cuda+sharpen=cas", 2560, 1440),
+    ];
+
+    private bool _qualityUiReady;   // erst nach dem Fuellen darf ein Wechsel als Bedienung gelten
+
+    /// <summary>Skript, das die Qualitaetsflags eines Dienstes setzt (liegt neben dem Installer).</summary>
+    private static string QualityScriptPath() => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+        "LunaBridge", "install", "Set-LunaBridgeQuality.ps1");
+
+    /// <summary>Log und Exit-Code-Datei des Skripts (der Exit-Code kommt ueber die Datei zurueck:
+    /// mit "runas" laesst sich der Kindprozess-Status nicht auslesen).</summary>
+    private static string QualityExitPath() => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+        "LunaBridge", "quality.exit");
+
+    private static string QualityLogPath() => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+        "LunaBridge", "quality.log");
+
     /// <summary>Eine steuerbare Kamera: eigener Kanal, eigener letzter Status.</summary>
     private sealed class CameraEntry(string label, string pipeName, string serviceName)
     {
@@ -150,6 +202,7 @@ public partial class MainWindow : Window
         UpdateCameraValue();
         UpdateZoomLabel();   // Startwert der Zoom-Anzeige (siehe UpdateZoomLabel)
         FillImagePickers();  // Auswahllisten der Bildeinstellungen (Werte = die der Kamera)
+        FillQualityBox();    // Profile der Bildqualitaet (Beschriftungen in der aktuellen Sprache)
         UpdateImageLabels();
         _imageUiReady = true;   // ab hier darf ein Ereignis als Bedienung gelten
 
@@ -318,6 +371,8 @@ public partial class MainWindow : Window
             if (cam.Client.IsConnected) StreamValue.Text = Loc.T("Val_NoImage");
             NdiValue.Text = Loc.T("Val_NdiUnknown");
             NdiDownloadBtn.Visibility = Visibility.Collapsed;
+            PipelineValue.Text = Loc.T("Val_PipelineUnknown");
+            UpdateQualityPresetSelection(null);
             return;
         }
 
@@ -332,6 +387,11 @@ public partial class MainWindow : Window
         // Der Download-Knopf erscheint nur, wenn NDI eingeschaltet ist und die Runtime fehlt -
         // dann steht direkt daneben "runtime not found" und der Nutzer weiss, was zu tun ist.
         NdiDownloadBtn.Visibility = status.NdiRuntimeMissing ? Visibility.Visible : Visibility.Collapsed;
+        // Bildqualitaet: den Zustand kennt nur der Dienst (die Flags stehen in seiner
+        // Registrierung). Ein aelterer Dienst ohne das Feld liefert null - dann steht dort
+        // "unbekannt" und nicht faelschlich "aus".
+        PipelineValue.Text = status.Pipeline ?? Loc.T("Val_PipelineUnknown");
+        UpdateQualityPresetSelection(status);
         // Die Winkelzeile gehoert der letzten Messung: der Dienst liefert im Status (Stand heute)
         // keinen Winkel, und ihn jede Sekunde auf "nicht im Status" zurueckzusetzen loeschte genau
         // das Ergebnis von "Winkel lesen". Nur ein wirklich gelieferter Winkel ueberschreibt sie;
@@ -1817,6 +1877,150 @@ public partial class MainWindow : Window
         Log(Loc.T("Log_UninstallStarted"));
         Application.Current.Shutdown();
     }
+
+    // ---------------------------------------------------- Bildqualitaet (Bedienung)
+
+    /// <summary>Fuellt die Profilliste der Bildqualitaet.</summary>
+    private void FillQualityBox()
+    {
+        _qualityUiReady = false;
+        try
+        {
+            QualityBox.Items.Clear();
+            foreach (var p in QualityPresets)
+                QualityBox.Items.Add(new ComboBoxItem { Content = Loc.T(p.LabelKey), Tag = p });
+            QualityBox.SelectedIndex = -1;
+        }
+        finally { _qualityUiReady = true; }
+    }
+
+    /// <summary>
+    /// Stellt die Liste auf den IST-Zustand des Dienstes: nur wenn Pipeline UND Bildgroesse genau
+    /// zu einem Profil passen, ist es vorausgewaehlt. Sonst bleibt die Liste leer und darunter
+    /// steht, was der Dienst tatsaechlich meldet - ein falsch vorausgewaehltes Profil waere eine
+    /// Behauptung ueber eine Einstellung, die so gar nicht laeuft.
+    /// </summary>
+    private void UpdateQualityPresetSelection(LunaStatus? status)
+    {
+        _qualityUiReady = false;
+        try
+        {
+            if (status?.Pipeline is { } pipe)
+            {
+                int idx = -1;
+                for (int i = 0; i < QualityBox.Items.Count; i++)
+                {
+                    if (QualityBox.Items[i] is ComboBoxItem it && it.Tag is QualityPreset p
+                        && p.MatchPipeline == pipe && p.Width == status.Width && p.Height == status.Height)
+                    { idx = i; break; }
+                }
+                QualityBox.SelectedIndex = idx;
+                QualityHintValue.Text = idx >= 0
+                    ? ""
+                    : Loc.F("Txt_QualityCurrent", pipe, status.Width, status.Height);
+            }
+            else
+            {
+                QualityBox.SelectedIndex = -1;
+                QualityHintValue.Text = Loc.T("Txt_QualityUnknown");
+            }
+        }
+        finally { _qualityUiReady = true; }
+    }
+
+    private void QualityBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_qualityUiReady) return;   // Vorauswahl aus dem Status, keine Bedienung
+    }
+
+    private async void QualityApply_Click(object sender, RoutedEventArgs e)
+    {
+        if (QualityBox.SelectedItem is not ComboBoxItem item || item.Tag is not QualityPreset preset) return;
+
+        var cam = _cameras[_selected];
+        var script = QualityScriptPath();
+        if (!File.Exists(script))
+        {
+            MessageBox.Show(this, Loc.F("Msg_QualityNoScript", script), Loc.T("Msg_QualityTitle"),
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var label = Loc.T(preset.LabelKey);
+        QualityApplyBtn.IsEnabled = false;
+        Log(Loc.F("Log_QualityApplying", cam.ServiceName, label));
+        try
+        {
+            var (ok, code) = await Task.Run(() => RunQualityScript(script, cam.ServiceName, preset.Args));
+
+            if (ok)
+            {
+                Log(Loc.F("Log_QualityApplied", cam.ServiceName, label));
+                MessageBox.Show(this, Loc.F("Msg_QualityDone", cam.Label, cam.ServiceName, label),
+                    Loc.T("Msg_QualityTitle"), MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            else if (code == 1223)
+            {
+                Log(Loc.T("Log_QualityDenied"));
+            }
+            else
+            {
+                Log(Loc.F("Log_QualityFailed", cam.ServiceName, code));
+                MessageBox.Show(this, Loc.F("Msg_QualityFailed", cam.Label, cam.ServiceName, code, QualityLogPath()),
+                    Loc.T("Msg_QualityTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+        finally { QualityApplyBtn.IsEnabled = true; }
+    }
+
+    /// <summary>
+    /// Ruft Set-LunaBridgeQuality.ps1 erhoeht auf und wartet auf das Ergebnis. Der Status des
+    /// Kindprozesses ist ueber "runas" nicht auslesbar, deshalb schreibt das Skript seinen
+    /// Exit-Code in quality.exit - die Datei wird hier vorher geloescht, damit kein alter Wert
+    /// als Erfolg durchgeht.
+    /// </summary>
+    private static (bool Ok, int Code) RunQualityScript(string script, string service, string[] args)
+    {
+        try { File.Delete(QualityExitPath()); } catch { /* gibt es nicht: egal */ }
+
+        var argv = new List<string>
+        {
+            "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", Quote(script),
+            "-ServiceName", service,
+        };
+        argv.AddRange(args.Select(Quote));
+
+        var psi = new ProcessStartInfo
+        {
+            FileName = "powershell.exe",
+            Arguments = string.Join(' ', argv),
+            UseShellExecute = true,          // fuer "runas" zwingend
+            Verb = "runas",                  // sc.exe config braucht Adminrechte
+            WindowStyle = ProcessWindowStyle.Hidden,
+        };
+
+        try
+        {
+            using var p = Process.Start(psi);
+            if (p is null) return (false, -1);
+            p.WaitForExit(240_000);          // Dienst stoppen, schreiben, starten
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            return (false, 1223);            // 1223 = UAC abgelehnt
+        }
+
+        var code = -1;
+        try
+        {
+            if (File.Exists(QualityExitPath()))
+                _ = int.TryParse(File.ReadAllText(QualityExitPath()).Trim(), out code);
+        }
+        catch { /* unlesbar: dann bleibt -1 */ }
+        return (code == 0, code);
+    }
+
+    private static string Quote(string s) => s.Contains(' ') ? $"\"{s}\"" : s;
 
     /// <summary>Pfad des Deinstallations-Skripts aus "Apps &amp; Features" (null = nicht installiert,
     /// zum Beispiel ein Entwicklerbuild).</summary>

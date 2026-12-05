@@ -228,7 +228,15 @@ public sealed record LunaStatus(
     /// where the GUI offers the download link. False when NDI is off or running, and false from
     /// an older service that does not know the field.
     /// </summary>
-    bool NdiRuntimeMissing = false);
+    bool NdiRuntimeMissing = false,
+    /// <summary>
+    /// The decode/scale pipeline this service was started with, as one line for the UI:
+    /// <c>off</c>, or e.g. <c>upscale=cuda(lanczos)+hwdec=cuda</c> (from
+    /// <see cref="Video.VideoPipelineOptions.Describe"/>). The flags live in the service
+    /// registration, so only the service can say what is really in effect - the client never
+    /// guesses from its own settings. Null from an older service without the field.
+    /// </summary>
+    string? Pipeline = null);
 
 /// <summary>JSON options shared by both ends; the format is newline-delimited JSON in UTF-8.</summary>
 public static class LunaControlJson

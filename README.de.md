@@ -63,6 +63,16 @@ Jede Luna Ultra bekommt ihren eigenen WLAN-Adapter und ihren eigenen Dienst — 
 und zwei NDI-Geräte, die sich getrennt abgreifen lassen.
 *Warum man das braucht:* zwei Perspektiven ohne Switcher und ohne zweiten PC.
 
+**Schärferes Bild — am Dienst entschieden, im Betrieb umschaltbar.**
+Dekodieren und Skalieren sind nicht mehr fest verdrahtet: `--upscale`, `--hwdec`, `--sharpen` und
+`--denoise` schalten Lanczos-Skalierung, GPU-Dekodierung und kontrastadaptive Schärfe ein — und die
+App stellt es pro Kamera um (**Erweitert → Bildqualität des Dienstes**) über eine Profilliste, die
+zeigt, was *wirklich* läuft.
+*Warum man das braucht:* Die Kamera liefert 720p über WLAN, und Teams/OBS skalieren das selbst —
+billig. Einmal richtig skalieren, bevor das Bild überhaupt in der Anwendung ankommt, sieht besser
+aus und kostet weniger CPU; die Dekodierung auf der GPU macht die CPU für den Rest der Maschine
+frei.
+
 **WLAN, das sich selbst heilt.**
 Der Dienst verbindet sich beim Start selbst mit dem gespeicherten WLAN-Profil der Kamera und
 wiederholt den Verbindungsversuch einmal pro Minute, solange kein Bild ankommt.
@@ -156,7 +166,7 @@ beide liegen auch im Release-Archiv und neben dem Client in `help\`.
 Das Release-Archiv selbst bauen:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.1.15
+powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.2.0
 ```
 
 ## Zwei Kameras, zwei Adapter
@@ -194,6 +204,75 @@ einziges Bild und sendet nichts — der Ring wird erst gelesen, wenn sich ein Em
 `--no-ndi` schaltet die Ausgabe ab, `--ndi-name` benennt sie um (Installer: `-NoNdi`, `-NdiName`).
 Details: Handbuch Abschnitt 17.
 
+## Bildqualität (Hochskalieren, GPU-Dekodierung, Schärfe)
+
+Entwurf, Messungen und was bewusst nicht gebaut wurde: [`docs/design/upscaling-and-image-quality.md`](docs/design/upscaling-and-image-quality.md).
+
+Die Kamera liefert 720p über WLAN; der Dienst dekodiert HEVC und schreibt NV12-Bilder in den
+gemeinsamen Ring, aus dem die virtuelle Kamera und NDI lesen. **Wie** das passiert, ist eine
+Einstellung des Dienstes und kein fest verdrahteter Pfad:
+
+| Schalter des Dienstes | Werte | Vorgabe |
+|---|---|---|
+| `--upscale` | `off`, `cpu`, `cuda`, `vulkan` | `off` (= bisheriges Verhalten) |
+| `--upscale-algo` | `lanczos`, `ewa_lanczos`, `bicubic`, `bilinear`, `spline`, `nearest` | `lanczos` |
+| `--hwdec` | `off`, `cuda` | `off` |
+| `--sharpen` / `--sharpen-strength` | `off`, `cas`, `unsharp` / `0.1 … 2.0` | `off` / `0.5` |
+| `--denoise` | `off`, `hqdn3d` | `off` |
+| `--width` / `--height` | angesagte Geometrie (Ring, virtuelle Kamera, NDI) | `1280` / `720` |
+
+Alles passiert im ffmpeg-Kindprozess (die `-vf`-Kette und die hwaccel-Optionen). Keine neue native
+Abhängigkeit, kein GPU-Speicher im Ring: ffmpeg schreibt weiterhin genau ein NV12-Bild der
+Zielgröße nach `pipe:1`.
+
+**Die Vorgaben ergeben Zeichen für Zeichen das bisherige Verhalten.** Ein Unit-Test vergleicht die
+komplette Argumentliste von `VideoPipelineOptions.Default` mit der früher fest verdrahteten, damit
+„nichts ausgewählt" das Bild nicht still verändern kann.
+
+### Was es bringt (gemessen auf dem Entwicklungsrechner, HEVC 720p → 1080p, CPU-Zeit pro Bild)
+
+| Pfad | CPU/Bild |
+|---|---|
+| Durchreichen 720p (ohne Skalierung) | ~1,2 ms |
+| CPU `scale` bilinear *(der alte Pfad)* | 4,4 ms |
+| CPU `scale` lanczos | 5,4 ms |
+| CUDA `scale_cuda` lanczos (+ Hoch-/Herunterladen) | 0,9 ms |
+| NVDEC-Dekodierung + `scale_cuda` | 0,53 ms |
+| Software-Dekodierung + CPU-Lanczos | 8,5 ms |
+
+Zwei ehrliche Anmerkungen. Hochskalieren erfindet keine Details — die Quelle bleibt 720p, und der
+Gewinn ist *ein* guter Skalierungsschritt mit Lanczos statt eines zweiten, billigen in Teams oder
+OBS, dazu CAS-Schärfe gegen die Weichheit, die die WLAN-Kompression hinterlässt. Und 1440p/2160p
+machen das Bild größer, nicht besser.
+
+### Umstellen
+
+* **In der App:** **Erweitert → Bildqualität des Dienstes**, Profil wählen, **Anwenden**. Der Knopf
+  ruft `Set-LunaBridgeQuality.ps1` auf; das Skript schreibt nur die Qualitätsflags in die
+  Dienst-Registrierung (`sc.exe config`) und startet den Dienst neu. Die Registrierung der
+  virtuellen Kamera bleibt unangetastet — ein Neuanlegen hinterließe Doppel-Einträge in Teams und
+  Zoom. Die Statuskarte zeigt unter **Bildqualität:** das, was der Dienst meldet; ein zu alter
+  Dienst kennt das Feld nicht, meldet nichts, und die App sagt das, statt zu raten.
+* **Im Terminal:**
+  `powershell -ExecutionPolicy Bypass -File Set-LunaBridgeQuality.ps1 -Upscale cuda -Hwdec cuda -Width 1920 -Height 1080`
+  — `-ResetQuality` entfernt alle Flags, `-DryRun` druckt nur, `-NoRestart` schreibt ohne Neustart.
+* **Bei Installation und Update:** `Install-LunaBridge.ps1` nimmt dieselben Schalter (`-Upscale`,
+  `-UpscaleAlgo`, `-Hwdec`, `-Sharpen`, `-SharpenStrength`, `-Denoise`, `-Width`, `-Height`); ein
+  Update ohne diese Schalter behält, was der Dienst schon hatte.
+
+Windows fragt für das Profil nach Rechten (UAC), weil die Dienst-Registrierung in
+`HKLM\SYSTEM\CurrentControlSet\Services` liegt. Dort liegt auch das Profil — es übersteht Updates
+und verschwindet beim Deinstallieren mit dem Dienst.
+
+### Warum die virtuelle Kamera mitzieht
+
+`--width/--height` war früher eine Falle: Ring und DirectShow-Filter waren auf 1280x720 verdrahtet,
+ein größerer Ring bedeutete also, dass jedes Bild als verschobener Ausschnitt gelesen wurde
+(diagonale Treppen, Geisterbilder, Chroma in der Luma-Ebene = Graustufen). Sowohl der
+DirectShow-Filter als auch die Media-Foundation-Quelle lesen die Geometrie jetzt aus dem
+**Ring-Header** und sagen genau das an, was der Dienst erzeugt — mit Rückfall auf 1280x720, solange
+kein Ring läuft.
+
 ## Warum das überhaupt geht
 
 Die Kamera spricht ihr eigenes Bluetooth- und WLAN-Protokoll. Was dieses Projekt baut,
@@ -208,7 +287,8 @@ Gerät für die virtuelle Kamera, das sie konsumiert.
                                           |
                                 UCD2-Demux -> HEVC Annex-B Access Units
                                           |
-                              Decode (Media Foundation / GPU) -> NV12-Frames
+                                Dekodieren (ffmpeg-Kindprozess: CPU oder NVDEC) ->
+                                NV12-Bilder, optional Lanczos-Skalierung + CAS-Schaerfe
                                           |
                                 Shared-Memory-Ringpuffer  <----+
                                                                  |
@@ -223,6 +303,11 @@ Gerät für die virtuelle Kamera, das sie konsumiert.
   registriert per `regsvr32`. Er läuft im Prozess der konsumierenden Anwendung und
   liest die Frames aus dem Ringpuffer. Das ist dasselbe Modell, das OBS Virtual Camera
   verwendet — deshalb taucht die Kamera in jedem DirectShow-Konsumenten auf.
+* **Videopfad** — Das Dekodieren läuft in einem ffmpeg-Kindprozess, konfiguriert über
+  `VideoPipelineOptions` (`src/LunaBridge.Core/Video/`). Seine Schalter sind Einstellungen des
+  Dienstes (`--upscale`, `--hwdec`, `--sharpen`, `--denoise`, `--width/--height`); die Vorgaben
+  ergeben genau den früheren, fest verdrahteten Pfad — ein Unit-Test prüft das. Die App stellt sie
+  in *Erweitert → Bildqualität des Dienstes* über `Set-LunaBridgeQuality.ps1` um.
 * **Steuerkanal** — eine Named Pipe (`lunabridge-control`) mit einem kleinen
   JSON-Befehlssatz (Live starten/stoppen, Status, Gimbal-Winkel). Die WPF-Oberfläche
   ist nur ein schmales Frontend über dieser Pipe; alles funktioniert auch ohne GUI.
@@ -256,9 +341,10 @@ LAN behält.
 | 18 | Kamera vom PC steuern: Aufnahme, Deep Tracking, Live-Vorschau in der App und der Dateiname einer Aufnahme | ✅ fertig (1.1.14) |
 | 19 | Virtuelle Kamera überlebt den Dienst-Neustart (der stehende Ring wird ersetzt statt das Gerät zu verlieren) | ✅ fertig (1.1.15) |
 | 20 | NDI-Ausgabe: Jeder Dienst meldet sein Bild als eigene NDI-Quelle an (OBS/DistroAV, vMix) | ✅ fertig (1.1.15) |
+| 21 | Bildqualität am Dienst: `--upscale`/`--hwdec`/`--sharpen`/`--denoise`, Geometrie aus dem Ring-Header, Profile in der App | ✅ fertig (1.2.0) |
 
 Die Phasen 0–5 sind gegen eine echte Luna Ultra verifiziert: BLE-Bootstrap und
-WLAN-Beitritt an der echten Hardware, danach Live-HEVC-Demux, Media-Foundation-Decode
+WLAN-Beitritt an der echten Hardware, danach Live-HEVC-Demux, Decode
 (720p30) in den Shared Ring und ein ffmpeg-Capture von der virtuellen DirectShow-Kamera.
 
 **Mehrere Kameras laufen:** jede mit eigenem Dienst auf eigenem Adapter — siehe
@@ -273,10 +359,9 @@ WLAN-Beitritt an der echten Hardware, danach Live-HEVC-Demux, Media-Foundation-D
 
 Diagonale Treppen, mehrfach versetzte Geisterbilder, Graustufen mit Farbstich: das ist kein
 OBS-Formatfehler, und in den Eigenschaften der Kamera lässt sich dafür auch nichts einstellen —
-der Filter bietet nur 1280×720 (NV12/RGB32) an. Ursache ist eine **Geometrie-Abweichung zwischen
-Ring und Filter**: der Filter kündigt fest 1280×720 (Stride 1280) an, und wenn der Kamerastream in
-einer anderen Größe ankommt (Firmware, Ausrichtung, anderes Modell), wird jedes Bild als falscher
-Ausschnitt gelesen.
+Ursache ist eine **Geometrie-Abweichung zwischen Ring und Leser**: wer eine andere Größe
+(oder Zeilenlänge) annimmt als der Ring tatsächlich schreibt, liest jedes Bild als falschen
+Ausschnitt.
 
 Seit dem Skalierungs-Fix:
 
@@ -286,8 +371,11 @@ Seit dem Skalierungs-Fix:
   Balken** aufgefüllt; bis 1.1.8 wurde er stattdessen gestreckt (verzogenes Bild, gemeldet 1.12.2026).
   Die Schärfe folgt der Stream-Größe; der Dienst schreibt beim ersten Abweichen einen `Hinweis` mit
   beiden Größen und der Balkenrichtung ins Log.
-- Der Filter liest jetzt den Ring-Header. Passt er nicht zu dem, was der Filter ankündigt, liefert
-  er **schwarz** und schreibt den Grund ins Kamera-Log, statt ein versetztes Bild zu zeigen.
+- Der Filter liest den Ring-Header und kündigt seit 1.2.0 **genau die Größe an, die der Ring
+  schreibt** (Rückfall 1280×720, solange kein Ring läuft). Passt der Header trotzdem nicht zu dem,
+  was der Filter anbietet, liefert er **schwarz** und schreibt den Grund ins Kamera-Log, statt ein
+  versetztes Bild zu zeigen. Eine per `--width/--height` geänderte Größe wirkt daher ohne
+  Neuinstallation der Kamera.
 
 Prüfen beim Tester:
 
@@ -304,7 +392,7 @@ kein Geometrie-Problem, sondern Doppelbetrieb.
 
 ```bash
 dotnet build
-dotnet test          # 267 Tests, inkl. echter HEVC-Roundtrip, mit ffprobe verifiziert
+dotnet test          # 279 Tests, inkl. echter HEVC-Roundtrip, mit ffprobe verifiziert
 ```
 
 ## Session-Hygiene (warum der Gimbal wach bleibt)

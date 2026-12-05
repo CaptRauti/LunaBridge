@@ -28,6 +28,11 @@ public:
 	// Geometrie. false = kein Ring / noch kein Frame / kein konsistenter Schnappschuss.
 	bool ReadFrame(std::vector<unsigned char>& dest, int& width, int& height, int& stride);
 
+	// Geometrie des Rings, ohne einen Frame zu lesen: fuer die Aushandlung des
+	// Medien-Typs, die VOR dem ersten Frame stattfindet. Oeffnet den Ring bei
+	// Bedarf kurz selbst. false = (noch) kein Ring, Aufrufer nutzt seine Vorgabe.
+	bool TryGetGeometry(int& width, int& height, int& stride);
+
 	// Anzahl der erfolgreich gelesenen Ring-Frames (Diagnose).
 	unsigned long long FrameCount() const;
 

@@ -271,6 +271,30 @@
     <!-- Mehrere Kameras: Auswahl und Sammelzeile im Hauptfenster -->
     <sys:String x:Key="Lb_ActiveCamera">Kamera steuern:</sys:String>
     <sys:String x:Key="Lb_AllCameras">Kameras:</sys:String>
+
+    <!-- Bildqualitaet (Statuszeile + Profile in "Erweitert") -->
+    <sys:String x:Key="Lb_Pipeline">Bildqualität:</sys:String>
+    <sys:String x:Key="Val_PipelineUnknown">unbekannt (älterer Dienst)</sys:String>
+    <sys:String x:Key="Grp_Quality">Bildqualität des Dienstes</sys:String>
+    <sys:String x:Key="Btn_QualityApply">Anwenden</sys:String>
+    <sys:String x:Key="Tip_QualityApply">Schreibt das gewählte Profil in den Dienst dieser Kamera und startet ihn neu. Der Bildstrom setzt dabei kurz aus; Windows fragt nach Rechten (UAC).</sys:String>
+    <sys:String x:Key="Txt_QualityNote">Die Profile sind für leistungsfähige Rechner gedacht — ohne Auswahl bleibt alles wie bisher. Die Einstellung steht im Dienst und übersteht Updates; die Deinstallation räumt sie mit weg. Was wirklich läuft, steht oben unter „Bildqualität“.</sys:String>
+    <sys:String x:Key="Txt_QualityUnknown">Der Dienst meldet noch keinen Stand (nicht erreichbar oder ältere Version).</sys:String>
+    <sys:String x:Key="Txt_QualityCurrent">Am Dienst läuft: {0} bei {1}×{2} — das passt zu keinem Profil. „Anwenden“ würde es überschreiben.</sys:String>
+    <sys:String x:Key="Qp_Off">Standard — unverändert (720p, ohne Filter)</sys:String>
+    <sys:String x:Key="Qp_1080Cpu">1080p, Lanczos, CPU</sys:String>
+    <sys:String x:Key="Qp_1080CpuCas">1080p, Lanczos + CAS-Schärfe, CPU</sys:String>
+    <sys:String x:Key="Qp_1080Cuda">1080p, Lanczos + Hardware-Decoder (CUDA)</sys:String>
+    <sys:String x:Key="Qp_1080CudaCas">1080p, Lanczos + CAS-Schärfe + Hardware-Decoder (CUDA)</sys:String>
+    <sys:String x:Key="Qp_1440Cuda">1440p (größer, nicht schärfer), CUDA</sys:String>
+    <sys:String x:Key="Msg_QualityTitle">Bildqualität</sys:String>
+    <sys:String x:Key="Msg_QualityDone">Kamera {0} ({1}) läuft jetzt mit: {2}&#10;&#10;Der Dienst wurde neu gestartet, der Bildstrom setzt kurz aus. Der neue Stand erscheint oben unter „Bildqualität“, sobald sich die Kamera wieder verbunden hat.</sys:String>
+    <sys:String x:Key="Msg_QualityFailed">Kamera {0} ({1}) ließ sich nicht umstellen (Code {2}).&#10;&#10;Einzelheiten stehen in {3}.</sys:String>
+    <sys:String x:Key="Msg_QualityNoScript">Das Skript zum Setzen der Bildqualität fehlt:&#10;{0}&#10;&#10;Diese Funktion gehört zur installierten Version — bitte LunaBridge über den Installer aktualisieren.</sys:String>
+    <sys:String x:Key="Log_QualityApplying">Bildqualität {0}: setze „{1}“ (Dienst wird neu gestartet)</sys:String>
+    <sys:String x:Key="Log_QualityApplied">Bildqualität {0}: „{1}“ gesetzt</sys:String>
+    <sys:String x:Key="Log_QualityFailed">Bildqualität {0}: fehlgeschlagen (Code {1})</sys:String>
+    <sys:String x:Key="Log_QualityDenied">Bildqualität: ohne Windows-Rechte nicht änderbar (UAC abgelehnt), nichts geändert</sys:String>
     <sys:String x:Key="Cam_Line">{0} — {1}×{2}{3} · {4} Frames</sys:String>
     <sys:String x:Key="Cam_AtFps"> @ {0} fps</sys:String>
     <sys:String x:Key="Cam_NoImage"> (kein Bild)</sys:String>

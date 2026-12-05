@@ -141,6 +141,7 @@ Das Passwort landet in den Einstellungen und wird **nicht** protokolliert.
 | **WLAN-Karte** | der gebundene Adapter + `ifIndex` — das unterscheidet zwei Kameras; ohne Auswahl `(keine WLAN-Karte gewaehlt — Einstellungen oeffnen)` |
 | **Kamera** | gekoppelte Kamera (Name/Seriennummer) oder `(nicht gekoppelt)` |
 | **NDI** | Zustand der NDI-Ausgabe: `active (1 receiver)` / `active (waiting for receivers)` / `off` / `runtime not found` / `unbekannt`. Fehlt die Runtime, öffnet ein Knopf **NDI-Runtime herunterladen** neben der Zeile die offizielle Seite (ndi.video). Details: §17. |
+| **Bildqualität** | was der Dienst **wirklich** rechnet: `off` oder z. B. `upscale=cuda(lanczos)+hwdec=cuda+sharpen=cas`. Die Flags stehen in der Dienst-Registrierung, nur der Dienst kennt sie — die App spiegelt sie hier nur. Kennt ein älterer Dienst das Feld nicht, steht dort `unbekannt (älterer Dienst)` statt einer geratenen Zeile. Details: §18. |
 
 ### Bild
 
@@ -177,6 +178,7 @@ Aufnahme, Deep Tracking und Vorschau im Detail: §10.
 | **Dienst starten** / **Dienst stoppen** | startet bzw. stoppt den Windows-Dienst (Starten braucht ggf. Administratorrechte). Läuft er bereits, passiert nichts. |
 | **Bild neu starten** | Notfallhilfe, wenn das Bild steht. |
 | **Bild stoppen** | beendet die Live-Übertragung sauber — die Kamera bekommt ihr Display zurück. |
+| **Bildqualität des Dienstes** | Auswahlliste mit fertigen Profilen (720p wie bisher, 1080p Lanczos, mit/ohne CAS-Schärfe, mit/ohne GPU, 1440p) und der Knopf **Anwenden**. Die Liste ist auf den **IST-Zustand** des Dienstes gestellt: nur wenn Rechenweg *und* Bildgröße genau zu einem Profil passen, ist es vorausgewählt; sonst bleibt sie leer und darunter steht, was der Dienst meldet — ein falsch vorausgewähltes Profil wäre eine Behauptung über eine Einstellung, die so nicht läuft. **Anwenden** fragt nach Administratorrechten (UAC), startet den Dienst neu (Bild setzt kurz aus) und ist nur für die **installierte** Fassung vorhanden. Details: §18. |
 
 **Nur eine Instanz pro Kamera.** Der Dienst läuft normalerweise automatisch im Hintergrund.
 
@@ -521,6 +523,7 @@ Für eine Support-Anfrage bitte **ein** Export-ZIP anhängen und darin nennen:
 | `Zweite-Kamera.cmd` | zweiten Dienst für die zweite Kamera anlegen |
 | `install-lunabridge2.ps1` | das Skript dahinter (`-IfIndex`, `-WlanSsid`) |
 | `Diagnose.cmd` | Statusbericht des PCs |
+| `Set-LunaBridgeQuality.ps1` | Bildqualität eines Dienstes umstellen (Flags + Neustart); ruft auch der Knopf **Anwenden** in der App auf (§18) |
 | `VERSION` | Fassung des Pakets (zeigt auch der Client an) |
 | `Bedienungsanleitung.pdf` / `User-Manual.pdf` | diese Anleitung als PDF |
 | `README-INSTALL.md` / `.en.md` | Installations-Kurzfassung |
@@ -572,6 +575,69 @@ Ohne Angabe ist NDI **an** und trägt den Namen der virtuellen Kamera (`--vcam-n
 **Zwei Kameras, zwei Quellen:** Kamera 1 und Kamera 2 laufen als getrennte Dienste mit getrennten
 Ringen (`LunaBridgeFrames`, `LunaBridgeFrames2`) — deshalb erscheinen in OBS zwei unabhängige
 NDI-Geräte, die sich getrennt abgreifen lassen.
+
+## 18. Bildqualität (Skalieren, GPU, Schärfe)
+
+Die Kamera liefert **720p über WLAN**. Der Dienst dekodiert HEVC und legt NV12-Bilder in den
+gemeinsamen Bildspeicher (Ring), aus dem virtuelle Kamera, Vorschau und NDI lesen. Wie er das tut,
+ist eine Einstellung des Dienstes: Standard ist genau das bisherige Verhalten, auf Wunsch skaliert
+er mit Lanczos, dekodiert auf der GPU und schärft kontrastadaptiv.
+
+| Schalter | Werte | Vorgabe |
+|---|---|---|
+| `--upscale` | `off`, `cpu`, `cuda`, `vulkan` | `off` (= bisheriges Verhalten) |
+| `--upscale-algo` | `lanczos`, `ewa_lanczos`, `bicubic`, `bilinear`, `spline`, `nearest` | `lanczos` |
+| `--hwdec` | `off`, `cuda` | `off` |
+| `--sharpen` / `--sharpen-strength` | `off`, `cas`, `unsharp` / `0.1 … 2.0` | `off` / `0.5` |
+| `--denoise` | `off`, `hqdn3d` | `off` |
+| `--width` / `--height` | angesagte Größe (Ring, virtuelle Kamera, NDI) | `1280` / `720` |
+
+**Umstellen in der App:** **Erweitert → Bildqualität des Dienstes** → Profil wählen → **Anwenden**.
+Die Liste ist auf den **IST-Zustand** gestellt (siehe §5): passt Rechenweg *und* Bildgröße zu keinem
+Profil, ist nichts vorausgewählt und darunter steht, was der Dienst tatsächlich meldet. **Anwenden**
+braucht Administratorrechte (UAC) und startet den Dienst neu — das Bild setzt dabei einige Sekunden
+aus. Der Kameraeintrag in Teams/OBS bleibt bestehen; die virtuelle Kamera wird **nicht** neu
+angelegt, denn ein Neuanlegen hinterließe Doppel-Einträge.
+
+**Umstellen im Terminal** (dasselbe Skript, das der Knopf aufruft):
+
+```powershell
+# 1080p, Lanczos, GPU-Dekodierung
+.\Set-LunaBridgeQuality.ps1 -Upscale cuda -Hwdec cuda -Width 1920 -Height 1080
+
+# 1080p, CPU-Lanczos + CAS-Schärfe
+.\Set-LunaBridgeQuality.ps1 -Upscale cpu -UpscaleAlgo lanczos -Sharpen cas -SharpenStrength 0.5
+
+# nachsehen, nichts ändern
+.\Set-LunaBridgeQuality.ps1 -DryRun
+
+# alles zurück auf die Vorgabe (720p, keine Filter)
+.\Set-LunaBridgeQuality.ps1 -ResetQuality
+
+# ohne Neustart (die neuen Flag greifen erst beim nächsten Dienststart)
+.\Set-LunaBridgeQuality.ps1 -Upscale cuda -NoRestart
+```
+
+Das Skript braucht **Administratorrechte** (es schreibt in die Dienstregistrierung). Es ändert
+ausschließlich die Qualitäts-Flags; Kameraname, WLAN-Karte, NDI-Name und alles andere an der
+Registrierung bleiben, wie sie waren. Ein Protokoll steht in
+`C:\ProgramData\LunaBridge\quality.log`.
+
+**Bei Installation und Update** nimmt `Install-LunaBridge.ps1` dieselben Einstellungen entgegen
+(`-Upscale`, `-UpscaleAlgo`, `-Hwdec`, `-Sharpen`, `-SharpenStrength`, `-Denoise`, `-Width`,
+`-Height`). Ein Update **ohne** diese Schalter behält, was der Dienst schon hatte — die Einstellung
+übersteht Updates; die Deinstallation entfernt sie mit dem Dienst.
+
+**Zwei ehrliche Anmerkungen.** Hochskalieren erfindet keine Details: die Quelle bleibt 720p, der
+Gewinn ist *ein* guter Skalierungsschritt mit Lanczos statt eines zweiten, billigen in Teams oder
+OBS, plus CAS-Schärfe gegen die Weichheit der WLAN-Kompression. 1440p/2160p machen das Bild größer,
+nicht besser. Und die Flags **müssen** zur Bildgröße im Ring passen — deshalb liest die virtuelle
+Kamera die Größe aus dem Ring-Header und sagt genau die an, die der Dienst erzeugt; eine von Hand
+verstellte Größe ohne Dienst-Neustart ergibt kein Bild.
+
+**Zwei Kameras:** Die Einstellung gehört jeweils zu *einem* Dienst. Für Kamera 2 den Dienst
+`LunaBridge2` wählen (`-ServiceName LunaBridge2`) bzw. in der App die Kamera in der Kamera-Liste
+umschalten — die Liste zeigt dann deren Werte.
 
 ---
 

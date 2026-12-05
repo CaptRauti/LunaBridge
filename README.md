@@ -61,6 +61,14 @@ Every Luna Ultra gets its own Wi-Fi adapter and its own service — two virtual 
 devices that can be captured independently.
 *Why you need it:* two angles without a switcher and without a second PC.
 
+**Sharper picture, decided at the service, switchable at runtime.**
+Decoding and scaling are no longer hard-wired: `--upscale`, `--hwdec`, `--sharpen` and `--denoise`
+turn on Lanczos scaling, GPU decoding and contrast-adaptive sharpening, and the client switches it
+per camera (Advanced → Image quality) from a profile list that shows what is *really* running.
+*Why you need it:* the camera sends 720p over Wi-Fi and Teams/OBS scale that themselves — cheaply.
+Scaling once, properly, before the picture reaches the app looks better and costs less CPU, and
+decoding on the GPU frees the CPU for the rest of the machine.
+
 **Wi-Fi that heals itself.**
 The service joins the camera's saved Wi-Fi profile by itself when it starts and repeats the join
 once a minute while no picture arrives.
@@ -150,7 +158,7 @@ both ship in the release archive and next to the client in `help\`.
 Rebuilding the release archive yourself:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.1.15
+powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.2.0
 ```
 
 ## Two cameras, two adapters
@@ -186,6 +194,74 @@ service copies no frame and sends nothing — the ring is only read once a recei
 `--no-ndi` disables the output, `--ndi-name` renames it (installer: `-NoNdi`, `-NdiName`). Details:
 manual section 17.
 
+## Image quality (upscaling, GPU decoding, sharpening)
+
+Design, measurements and what was left out: [`docs/design/upscaling-and-image-quality.md`](docs/design/upscaling-and-image-quality.md).
+
+The camera sends 720p over Wi-Fi; the service decodes HEVC and writes NV12 frames into the shared
+ring that the virtual camera and NDI read. **How** that happens is a setting of the service, not a
+fixed code path:
+
+| Service switch | Values | Default |
+|---|---|---|
+| `--upscale` | `off`, `cpu`, `cuda`, `vulkan` | `off` (= old behaviour) |
+| `--upscale-algo` | `lanczos`, `ewa_lanczos`, `bicubic`, `bilinear`, `spline`, `nearest` | `lanczos` |
+| `--hwdec` | `off`, `cuda` | `off` |
+| `--sharpen` / `--sharpen-strength` | `off`, `cas`, `unsharp` / `0.1 … 2.0` | `off` / `0.5` |
+| `--denoise` | `off`, `hqdn3d` | `off` |
+| `--width` / `--height` | published geometry (ring, virtual camera, NDI) | `1280` / `720` |
+
+Everything happens inside the ffmpeg child process (the `-vf` chain and the hwaccel options). No new
+native dependency, no GPU memory in the ring: ffmpeg still writes exactly one NV12 frame of the
+target size to `pipe:1`.
+
+**The defaults reproduce the old behaviour byte for byte.** A unit test compares the complete
+argument list of `VideoPipelineOptions.Default` with the previously hard-wired one, so "nothing
+selected" cannot quietly change the picture.
+
+### What it buys (measured on the dev box, HEVC 720p → 1080p, CPU time per frame)
+
+| Path | CPU/frame |
+|---|---|
+| passthrough 720p (no scaling) | ~1.2 ms |
+| CPU `scale` bilinear *(the old path)* | 4.4 ms |
+| CPU `scale` lanczos | 5.4 ms |
+| CUDA `scale_cuda` lanczos (+ upload/download) | 0.9 ms |
+| NVDEC decode + `scale_cuda` | 0.53 ms |
+| software decode + CPU lanczos | 8.5 ms |
+
+Two honest notes. Upscaling invents no detail — the source stays 720p, and the win is *one* good
+scaling step with Lanczos instead of a second, cheap one inside Teams or OBS, plus CAS sharpening
+against the softness Wi-Fi compression leaves behind. And 1440p/2160p output makes the picture
+bigger, not better.
+
+### Switching it
+
+* **In the client:** *Advanced → Image quality of the service*, pick a profile, **Apply**. The button
+  calls `Set-LunaBridgeQuality.ps1`, which rewrites only the quality flags in the service
+  registration (`sc.exe config`) and restarts the service. The virtual camera's registration is
+  never touched — recreating it would leave duplicate entries in Teams and Zoom. The status card
+  shows under **Image quality:** what the service reports; a service too old to know the field
+  reports nothing and the app says so instead of guessing.
+* **In a terminal:**
+  `powershell -ExecutionPolicy Bypass -File Set-LunaBridgeQuality.ps1 -Upscale cuda -Hwdec cuda -Width 1920 -Height 1080`
+  — `-ResetQuality` removes all flags, `-DryRun` only prints, `-NoRestart` writes without restarting.
+* **At install or update time:** `Install-LunaBridge.ps1` accepts the same switches (`-Upscale`,
+  `-UpscaleAlgo`, `-Hwdec`, `-Sharpen`, `-SharpenStrength`, `-Denoise`, `-Width`, `-Height`); an
+  update without them keeps what the service already had.
+
+Windows asks for rights (UAC) for the profile change, because the service registration lives in
+`HKLM\SYSTEM\CurrentControlSet\Services`. The profile sits there too, so it survives updates and
+disappearing with the service on uninstall.
+
+### Why the virtual camera follows along
+
+`--width/--height` used to be a trap: ring and DirectShow filter were hard-wired to 1280x720, so a
+larger ring meant every frame was read as a shifted slice (diagonal staircases, ghost images, chroma
+in the luma plane = greyscale). Both the DirectShow filter and the Media Foundation source now take
+the geometry from the **ring header** and announce exactly what the service produces, falling back
+to 1280x720 while no ring is running.
+
 ## Why this is possible
 
 The camera speaks its own Bluetooth and Wi-Fi protocol. What this project builds is the
@@ -200,7 +276,8 @@ device that consumes it.
                                           |
                                 UCD2 demux -> HEVC Annex-B access units
                                           |
-                                decode (Media Foundation / GPU) -> NV12 frames
+                                decode (ffmpeg child: CPU or NVDEC) -> NV12 frames,
+                                optional Lanczos scale + CAS sharpen (see "Image quality")
                                           |
                                 shared-memory ring buffer  <----+
                                                                  |
@@ -214,6 +291,11 @@ device that consumes it.
   `regsvr32`. It runs inside the consuming app's process and reads frames from
   the ring buffer. This is the same model OBS Virtual Camera uses, and it is why
   the camera shows up in every DirectShow consumer.
+* **Video pipeline** — the decode step is an ffmpeg child process, configured by
+  `VideoPipelineOptions` (`src/LunaBridge.Core/Video/`). Its flags are service settings
+  (`--upscale`, `--hwdec`, `--sharpen`, `--denoise`, `--width/--height`); the defaults are the
+  previous hard-wired pipeline, verified by a unit test. The client switches them in
+  *Advanced → Image quality of the service* via `Set-LunaBridgeQuality.ps1`.
 
 **Networking:** a **dedicated second Wi-Fi adapter** joins the camera AP and
 carries a `192.168.42.0/24` route, so the main adapter keeps internet/LAN.
@@ -243,9 +325,10 @@ carries a `192.168.42.0/24` route, so the main adapter keeps internet/LAN.
 | 18 | Camera control from the PC: recording, deep tracking, live preview in the app, and the file name of a recording | ✅ done (1.1.14) |
 | 19 | Virtual camera survives a service restart (the stale ring is replaced instead of the device going dead) | ✅ done (1.1.15) |
 | 20 | NDI output: every service announces its picture as its own NDI source (OBS/DistroAV, vMix) | ✅ done (1.1.15) |
+| 21 | Image quality on the service: `--upscale`/`--hwdec`/`--sharpen`/`--denoise`, geometry from the ring header, profiles in the client | ✅ done (1.2.0) |
 
 Phases 0–5 are verified against a real Luna Ultra: BLE bootstrap and Wi-Fi join on
-the real hardware, then live HEVC demux, Media Foundation decode (720p30) into the
+the real hardware, then live HEVC demux, decode (720p30) into the
 shared ring and an ffmpeg capture from the DirectShow virtual camera.
 
 **Multiple cameras work:** each with its own service on its own adapter — see
@@ -259,10 +342,9 @@ shared ring and an ffmpeg capture from the DirectShow virtual camera.
 ## When the picture arrives skewed or colourless
 
 Diagonal stair-steps, several times offset ghosts, greyscale with a colour cast: this is not an OBS
-format problem, and the camera properties dialog cannot fix it — the filter only offers 1280×720
-(NV12/RGB32). The cause is a **geometry mismatch between the ring and the filter**: the filter
-announces a fixed 1280×720 (stride 1280), and if the camera stream arrives in another size
-(firmware, orientation, another model), every frame is read as a wrong slice.
+format problem, and the camera properties dialog cannot fix it. The cause is a **geometry mismatch
+between the ring and whoever reads it**: a reader assuming another size (or row stride) than the ring
+actually writes reads every frame as a wrong slice.
 
 Since the scaling fix:
 
@@ -272,8 +354,10 @@ Since the scaling fix:
   padded in; up to 1.1.8 it was stretched instead (distorted picture, reported 1 Dec 2026). Sharpness
   follows the stream size; the service logs a `Hinweis` with both sizes and the bar direction the first
   time they differ.
-- The filter now reads the ring header. If it does not match what the filter announces, the filter
-  returns **black** and logs the reason, instead of showing a shifted image.
+- The filter reads the ring header and, since 1.2.0, announces **exactly the size the ring writes**
+  (falling back to 1280×720 while no ring runs). If the header still does not match what the filter
+  offers, it returns **black** and logs the reason instead of showing a shifted image. A size changed
+  via `--width/--height` therefore takes effect without reinstalling the camera.
 
 Check on the tester's machine:
 
@@ -290,7 +374,7 @@ geometry problem but double operation.
 
 ```bash
 dotnet build
-dotnet test          # 267 tests, incl. a real HEVC round trip verified with ffprobe
+dotnet test          # 279 tests, incl. a real HEVC round trip verified with ffprobe
 ```
 
 ## Session hygiene (why the gimbal stays awake)
@@ -355,7 +439,8 @@ src/LunaBridge.Mock.Cli/  runnable mock
 src/LunaBridge.Probe/     bring-up CLI: probe a real camera (TCP 6666, live capture)
 src/LunaBridge.Service/   Windows service: camera link, decode, frame ring, control pipe
 src/LunaBridge.Client/    WPF control app (status, live, gimbal)
-native/                   DirectShow virtual-camera filter (C++)
+native/                   DirectShow virtual-camera filter (C++) + Media Foundation source
+packaging/install/        installer, updater, Set-LunaBridgeQuality.ps1 (service image quality)
 tests/LunaBridge.Core.Tests/
 scripts/                  install/uninstall helpers (services, autostart)
 ```

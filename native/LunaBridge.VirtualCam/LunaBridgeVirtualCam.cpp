@@ -126,11 +126,15 @@ DEFINE_GUID(CLSID_LunaBridgeVirtualCam,
 #define LBCAM_PIN_NAME      L"LunaBridge Out"
 
 static const wchar_t* kRingName = L"LunaBridgeFrames";
-static const int kWidth = 1280;
-static const int kHeight = 720;
+// Vorgabe-Geometrie, solange (noch) kein Ring laeuft. Sobald ein Ring offen ist,
+// gilt die Geometrie aus dem Ring-Header: der Dienst bestimmt sie mit
+// --width/--height, und dieser Filter kuendigt dann genau das an, was er
+// tatsaechlich vorfindet - kein Format-Mismatch mehr, wenn der Dienst z.B. auf
+// 1920x1080 hochskaliert.
+static const int kDefaultWidth = 1280;
+static const int kDefaultHeight = 720;
 static const int kFps = 25;
 static const REFERENCE_TIME kFrameLength = 10000000LL / kFps;
-static const int kNv12Bytes = kWidth * kHeight * 3 / 2;
 
 //---------------------------------------------------------------------------
 // Shared-memory ring reader — gemeinsam mit LunaBridge.MediaSource, inklusive
@@ -714,6 +718,10 @@ public:
     CLbVideoProcAmp* ProcAmpInterface();
 
 private:
+    // Uebernimmt die Geometrie aus dem Ring-Header (falls ein Ring offen ist).
+    // Ohne Ring bleibt es bei kDefaultWidth x kDefaultHeight.
+    void RefreshGeometry();
+
     RingFrameReader m_ring;
     CLbProcAmp* m_procAmp;
     CLbVideoProcAmp* m_procAmpInterface;
@@ -726,24 +734,56 @@ private:
     bool m_rgb32BottomUp;
     REFERENCE_TIME m_rtNext;
     DWORD m_lastTick;
+
+    // Geometrie, die dieser Pin ankuendigt. Kommt aus dem Ring-Header und wird
+    // vor der Typaushandlung gesetzt (RefreshGeometry); Vorgabe = kDefault*.
+    int m_width;
+    int m_height;
+    int m_stride;
+    int m_frameBytes;   // NV12: stride * height * 3 / 2
 };
+
+// Geometrie aus dem Ring-Header uebernehmen. Der Dienst schreibt genau die
+// Groesse, die er mit --width/--height skaliert hat, und der Header sagt es uns.
+// Ohne (lebendigen) Ring bleibt die Vorgabe stehen; sobald er hochkommt, wird
+// beim naechsten Ankuendigen/Aushandeln nachgezogen.
+void CLunaBridgeStream::RefreshGeometry()
+{
+    const RingHeader* hdr = m_ring.Header();
+    if (!hdr || hdr->width <= 0 || hdr->height <= 0 || hdr->stride <= 0)
+        return;
+    if (hdr->width == m_width && hdr->height == m_height && hdr->stride == m_stride)
+        return;
+    m_width = hdr->width;
+    m_height = hdr->height;
+    m_stride = hdr->stride;
+    m_frameBytes = m_stride * m_height * 3 / 2;
+}
 
 CLunaBridgeStream::CLunaBridgeStream(HRESULT* phr, CSource* pParent, LPCWSTR pPinName, CLbProcAmp* pProcAmp)
     : CSourceStream(L"LunaBridge", phr, pParent, pPinName),
       m_ring(kRingName, &CamLog),
       m_procAmp(pProcAmp), m_procAmpInterface(nullptr),
-      m_rotate180(false), m_loggedFirstFrame(false), m_geometryMismatch(false), m_bRgb32(false), m_rgb32BottomUp(true), m_rtNext(0), m_lastTick(0)
+      m_rotate180(false), m_loggedFirstFrame(false), m_geometryMismatch(false), m_bRgb32(false), m_rgb32BottomUp(true), m_rtNext(0), m_lastTick(0),
+      m_width(kDefaultWidth), m_height(kDefaultHeight), m_stride(kDefaultWidth),
+      m_frameBytes(kDefaultWidth * kDefaultHeight * 3 / 2)
 {
-    m_frame.resize(kNv12Bytes);
-    m_rotated.resize(kNv12Bytes);
     m_rotate180 = (ReadRotationDegrees() == 180.0f);
     if (m_procAmp) m_procAmpInterface = new CLbVideoProcAmp(m_procAmp, "Pin/ProcAmp");
     // Kurz auf einen lebendigen Ring warten: liegt beim Anlegen des Streams noch
     // ein verwaister Ring (Dienst gerade gestoppt/installiert), wird nicht mehr
     // dieser, sondern der geschriebene genommen.
     m_ring.Open(1500);
-    CamLog("Stream created: %dx%d@%d, ring open=%s, rotation=%s",
-        kWidth, kHeight, kFps, m_ring.Header() ? "yes" : "no", m_rotate180 ? "180" : "0");
+    // Geometrie VOR der Typaushandlung uebernehmen: sie bestimmt, was dieser Pin
+    // ankuendigt und wie gross die Puffer sind. Ein spaeterer Wechsel laesst sich
+    // in einem laufenden Graphen nicht mehr aushandeln (siehe FillBuffer).
+    RefreshGeometry();
+    m_frame.resize(m_frameBytes);
+    m_rotated.resize(m_frameBytes);
+    CamLog("Stream created: %dx%d (stride %d, %d bytes/frame)@%d, ring open=%s, rotation=%s%s",
+        m_width, m_height, m_stride, m_frameBytes, kFps,
+        m_ring.Header() ? "yes" : "no", m_rotate180 ? "180" : "0",
+        m_ring.Header() ? "" : " (no ring yet - default geometry, taken over when it appears)");
     if (phr) *phr = S_OK;
 }
 
@@ -768,25 +808,27 @@ HRESULT CLunaBridgeStream::FillBuffer(IMediaSample* pSample)
     __int64 ts = 0;
     const bool haveFrame = m_ring.ReadFrame(m_frame, ts);
 
-    // Ring-Header ist die einzige Wahrheit ueber die Geometrie; kWidth/kHeight sagen nur, was
-    // dieser Filter ankuendigt. Weicht beides ab, wuerde unten ein falscher Ausschnitt entstehen
-    // (Stride-Versatz: diagonale Treppen, Geisterbilder, Chroma landet im Y-Bereich = Graustufen).
-    // Dann lieber schwarz als Muell — und den Grund laut ins Log.
+    // Der Ring-Header ist die Wahrheit ueber die Geometrie, und dieser Filter
+    // kuendigt bei der Aushandlung genau die an, die er vorfindet (RefreshGeometry).
+    // Aendert der Dienst sie danach (Neustart mit anderen --width/--height), laesst
+    // sich das in einem laufenden Graphen nicht mehr nachverhandeln: dann wuerde
+    // ein falscher Ausschnitt entstehen (Stride-Versatz: diagonale Treppen,
+    // Geisterbilder, Chroma landet im Y-Bereich = Graustufen). Dann lieber schwarz
+    // als Muell — und den Grund laut ins Log.
     const RingHeader* hdr = m_ring.Header();
     const int rw = hdr ? hdr->width : 0;
     const int rh = hdr ? hdr->height : 0;
     const int rs = hdr ? hdr->stride : 0;
     const bool mismatch = haveFrame && hdr &&
-                          (rw != kWidth || rh != kHeight || rs != kWidth);
+                          (rw != m_width || rh != m_height || rs != m_stride);
     if (mismatch != m_geometryMismatch)
     {
         m_geometryMismatch = mismatch;
         if (mismatch)
-            CamLog("warning: ring provides %dx%d (Stride %d), this filter advertises %dx%d (Stride %d) - "
-                   "so black is delivered instead of a shifted frame. Fix: start the service with "
-                   "--width %d --height %d (or restart it if the ring comes from an old "
-                   "instance).",
-                rw, rh, rs, kWidth, kHeight, kWidth, kWidth, kHeight);
+            CamLog("warning: ring now provides %dx%d (Stride %d), but this pin negotiated %dx%d "
+                   "(Stride %d) - so black is delivered instead of a shifted frame. Fix: reconnect "
+                   "this pin, or restart the consumer, so the ring geometry is negotiated again.",
+                rw, rh, rs, m_width, m_height, m_stride);
         else
             CamLog("ring again %dx%d (Stride %d) - frame is back", rw, rh, rs);
     }
@@ -798,14 +840,15 @@ HRESULT CLunaBridgeStream::FillBuffer(IMediaSample* pSample)
             rw, rh, rs, m_bRgb32 ? "RGB32" : "NV12", ts);
     }
 
-    // Invariante: die Puffer unten sind immer kNv12Bytes gross (ReadFrame waechst nur).
-    if (m_frame.size() < (size_t)kNv12Bytes) m_frame.resize(kNv12Bytes);
-    if (m_rotated.size() < (size_t)kNv12Bytes) m_rotated.resize(kNv12Bytes);
+    // Invariante: die Puffer unten sind immer mindestens m_frameBytes gross
+    // (ReadFrame waechst nur, die Groesse kann also je nach Ring schwanken).
+    if (m_frame.size() < (size_t)m_frameBytes) m_frame.resize(m_frameBytes);
+    if (m_rotated.size() < (size_t)m_frameBytes) m_rotated.resize(m_frameBytes);
 
     if (!haveFrame || m_geometryMismatch)
     {
         // no publisher yet / falsche Geometrie: schwarz liefern statt den Graphen zu blockieren
-        memset(m_frame.data(), 0x10, kNv12Bytes);
+        memset(m_frame.data(), 0x10, m_frameBytes);
     }
 
     // Die Regler wirken auf unsere Kopie (m_frame/m_rotated), nie auf den
@@ -813,27 +856,27 @@ HRESULT CLunaBridgeStream::FillBuffer(IMediaSample* pSample)
     const unsigned char* frame = m_frame.data();
     if (m_rotate180)
     {
-        RotateNv12_180(m_frame.data(), m_rotated.data(), kWidth, kHeight, kWidth);
+        RotateNv12_180(m_frame.data(), m_rotated.data(), m_width, m_height, m_stride);
         frame = m_rotated.data();
         if (m_procAmp && !m_procAmp->Neutral())
-            LbApplyProcAmp(m_rotated.data(), kWidth, kHeight, kWidth,
+            LbApplyProcAmp(m_rotated.data(), m_width, m_height, m_stride,
                 m_procAmp->Value(LB_VPAC_BRIGHTNESS), m_procAmp->Value(LB_VPAC_CONTRAST),
                 m_procAmp->Value(LB_VPAC_SATURATION));
     }
     else if (m_procAmp && !m_procAmp->Neutral())
     {
-        LbApplyProcAmp(m_frame.data(), kWidth, kHeight, kWidth,
+        LbApplyProcAmp(m_frame.data(), m_width, m_height, m_stride,
             m_procAmp->Value(LB_VPAC_BRIGHTNESS), m_procAmp->Value(LB_VPAC_CONTRAST),
             m_procAmp->Value(LB_VPAC_SATURATION));
     }
 
     if (m_bRgb32)
     {
-        Nv12ToBgra(frame, kWidth, kHeight, kWidth, pData);
+        Nv12ToBgra(frame, m_width, m_height, m_stride, pData);
         // Nur umkehren, wenn bottom-up angefragt wurde (positives biHeight)
-        if (m_rgb32BottomUp) FlipRgb32Rows((unsigned char*)pData, kWidth * 4, kHeight);
+        if (m_rgb32BottomUp) FlipRgb32Rows((unsigned char*)pData, m_width * 4, m_height);
     }
-    else memcpy(pData, frame, kNv12Bytes);
+    else memcpy(pData, frame, m_frameBytes);
 
     REFERENCE_TIME rtStart = m_rtNext;
     REFERENCE_TIME rtStop = rtStart + kFrameLength;
@@ -858,14 +901,18 @@ HRESULT CLunaBridgeStream::GetMediaType(int iPosition, CMediaType* pmt)
     if (iPosition < 0) return E_INVALIDARG;
     if (iPosition > 1) return VFW_S_NO_MORE_ITEMS;
 
+    // Der Ring kann seit dem Anlegen des Streams erst hochgekommen sein: vor dem
+    // Ankuendigen noch einmal nachsehen, welche Geometrie tatsaechlich anliegt.
+    RefreshGeometry();
+
     VIDEOINFOHEADER vih;
     ZeroMemory(&vih, sizeof(vih));
     vih.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-    vih.bmiHeader.biWidth = kWidth;
-    vih.bmiHeader.biHeight = kHeight;   // top-down for direct fan-out
+    vih.bmiHeader.biWidth = m_width;
+    vih.bmiHeader.biHeight = m_height;   // top-down for direct fan-out
     vih.bmiHeader.biPlanes = 1;
     vih.AvgTimePerFrame = kFrameLength;
-    RECT rc = { 0, 0, kWidth, kHeight };
+    RECT rc = { 0, 0, m_width, m_height };
     vih.rcSource = rc;
     vih.rcTarget = rc;
 
@@ -877,17 +924,17 @@ HRESULT CLunaBridgeStream::GetMediaType(int iPosition, CMediaType* pmt)
     {
         vih.bmiHeader.biBitCount = 12;
         vih.bmiHeader.biCompression = MAKEFOURCC('N', 'V', '1', '2');
-        vih.bmiHeader.biSizeImage = kNv12Bytes;
+        vih.bmiHeader.biSizeImage = m_frameBytes;
         pmt->SetSubtype(&MEDIASUBTYPE_NV12);
-        pmt->SetSampleSize(kNv12Bytes);
+        pmt->SetSampleSize(m_frameBytes);
     }
     else
     {
         vih.bmiHeader.biBitCount = 32;
         vih.bmiHeader.biCompression = BI_RGB;
-        vih.bmiHeader.biSizeImage = kWidth * kHeight * 4;
+        vih.bmiHeader.biSizeImage = m_width * m_height * 4;
         pmt->SetSubtype(&MEDIASUBTYPE_RGB32);
-        pmt->SetSampleSize(kWidth * kHeight * 4);
+        pmt->SetSampleSize(m_width * m_height * 4);
     }
 
     pmt->SetFormat((BYTE*)&vih, sizeof(VIDEOINFOHEADER));
@@ -908,7 +955,8 @@ HRESULT CLunaBridgeStream::CheckMediaType(const CMediaType* pmt)
     // Das Vorzeichen von biHeight bestimmt die Zeilenlage: positiv = bottom-up
     // (DShow-Standard fuer unkomprimiertes RGB), negativ = top-down. Beide
     // annehmen und die Ausgabe danach richten.
-    if (pvih->bmiHeader.biWidth != kWidth || abs((int)pvih->bmiHeader.biHeight) != kHeight)
+    RefreshGeometry();
+    if (pvih->bmiHeader.biWidth != m_width || abs((int)pvih->bmiHeader.biHeight) != m_height)
         return E_INVALIDARG;
 
     m_rgb32BottomUp = (pvih->bmiHeader.biHeight > 0);
@@ -926,7 +974,7 @@ HRESULT CLunaBridgeStream::DecideBufferSize(IMemAllocator* pAlloc, ALLOCATOR_PRO
 
     if (pRequest->cBuffers == 0) pRequest->cBuffers = 2;
 
-    const int bytes = m_bRgb32 ? kWidth * kHeight * 4 : kNv12Bytes;
+    const int bytes = m_bRgb32 ? m_width * m_height * 4 : m_frameBytes;
     if (pRequest->cbBuffer < (long)bytes) pRequest->cbBuffer = bytes;
 
     ALLOCATOR_PROPERTIES actual;
@@ -1048,8 +1096,9 @@ STDMETHODIMP CLunaBridgeStream::SetFormat(AM_MEDIA_TYPE* pmt)
 
     if (pmt->pbFormat == NULL) return E_INVALIDARG;
     VIDEOINFOHEADER* pvih = (VIDEOINFOHEADER*)pmt->pbFormat;
-    if (pvih->bmiHeader.biWidth != kWidth || pvih->bmiHeader.biHeight != kHeight)
-        return E_INVALIDARG; // we publish one fixed geometry
+    RefreshGeometry();
+    if (pvih->bmiHeader.biWidth != m_width || pvih->bmiHeader.biHeight != m_height)
+        return E_INVALIDARG; // we only publish the geometry the ring currently has
 
     m_bRgb32 = isRgb32;
     return S_OK;

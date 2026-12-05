@@ -45,6 +45,7 @@
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
                 <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Lb_Service}" FontWeight="SemiBold" Margin="0,0,0,4"/>
@@ -81,6 +82,13 @@
                 <TextBlock Grid.Row="8" Grid.Column="0" Text="{DynamicResource Lb_AllCameras}" FontWeight="SemiBold"/>
                 <TextBlock Grid.Row="8" Grid.Column="1" x:Name="CamerasValue" TextWrapping="Wrap"
                            FontFamily="Consolas" FontSize="12"/>
+
+                <!-- Bildqualitaet des Dienstes: was der Decoder wirklich tut (Upscale, Hwdec,
+                     Filter). Die Flags stehen in der Dienst-Registrierung, nur der Dienst kann
+                     sie sagen - die App spiegelt sie hier nur. Ein aelterer Dienst ohne das Feld
+                     liefert null, dann steht "unbekannt" da. -->
+                <TextBlock Grid.Row="9" Grid.Column="0" Text="{DynamicResource Lb_Pipeline}" FontWeight="SemiBold" Margin="0,6,0,4"/>
+                <TextBlock Grid.Row="9" Grid.Column="1" x:Name="PipelineValue" TextWrapping="Wrap" Margin="0,6,0,4"/>
             </Grid>
         </GroupBox>
 
@@ -197,6 +205,27 @@
                         </WrapPanel>
                         <TextBlock Foreground="#777" TextWrapping="Wrap" Margin="0,4,0,0"
                                    Text="{DynamicResource Txt_ServiceNote}"/>
+
+                        <Separator Margin="0,10,0,8"/>
+
+                        <!-- Bildqualitaet:
+                             Eine Auswahlliste mit fertigen Profilen und ein Knopf "anwenden".
+                             Der Knopf ruft Set-LunaBridgeQuality.ps1 erhoeht auf: das Skript
+                             aendert NUR die Qualitaetsflags im Dienst und startet ihn neu.
+                             Die Kamera-Registrierung bleibt unangetastet - sonst entstuenden
+                             beim Neuanlegen Doppel-Eintraege in Teams/Zoom. -->
+                        <TextBlock Text="{DynamicResource Grp_Quality}" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                            <ComboBox x:Name="QualityBox" MinWidth="300" VerticalAlignment="Center"
+                                      SelectionChanged="QualityBox_SelectionChanged"/>
+                            <Button x:Name="QualityApplyBtn" Content="{DynamicResource Btn_QualityApply}"
+                                    Padding="10,4" Margin="8,0,0,0" VerticalAlignment="Center"
+                                    ToolTip="{DynamicResource Tip_QualityApply}"
+                                    Click="QualityApply_Click"/>
+                        </StackPanel>
+                        <TextBlock Foreground="#777" TextWrapping="Wrap" Margin="0,2,0,0"
+                                   Text="{DynamicResource Txt_QualityNote}"/>
+                        <TextBlock x:Name="QualityHintValue" Foreground="#777" TextWrapping="Wrap" Margin="0,4,0,0"/>
                     </StackPanel>
                 </Expander>
                 </StackPanel>

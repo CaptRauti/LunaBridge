@@ -19,6 +19,16 @@ using LunaBridge.Service;
 //                      [--start-seq 39,1] [--step-ms 400] [--keepalive-ms 10000]
 //                      [--ffmpeg <path>] [--service] [--log <file>]
 //
+// Qualitaet/Upscaling (Phase: post-decode pipeline). Default ist AUS - das Bild bleibt exakt wie
+// bisher (CPU-swscale, bilinear). Alles laeuft in der -vf-Kette des ffmpeg-Kindprozesses, es gibt
+// keine neue native Abhaengigkeit und keinen GPU-Speicher im Ring.
+//                      [--upscale off|cpu|cuda|vulkan]   (cpu = lanczos; cuda/vulkan = GPU)
+//                      [--upscale-algo <name>]          (cpu/cuda: lanczos, bicubic, ...; vulkan: ewa_lanczos, ...)
+//                      [--hwdec off|cuda]               (HEVC auf der GPU decodieren - groesster CPU-Gewinn)
+//                      [--sharpen off|cas|unsharp] [--sharpen-strength <0..1>]
+//                      [--denoise off|hqdn3d]
+// Beispiel 1080p auf NVIDIA:  --width 1920 --height 1080 --upscale cuda --hwdec cuda --sharpen cas
+//
 // Mehr-Kamera: ein Prozess je Kamera, jeder mit eigenem Ring und eigenem Steuerkanal.
 // Die Kamera steckt an GENAU EINEM Adapter; ohne --if-index waere unbestimmt, welche
 // gemeint ist (alle Kameras sind 192.168.42.1).
