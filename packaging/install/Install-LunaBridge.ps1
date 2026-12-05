@@ -793,6 +793,11 @@ function Register-Service {
     $IfIndex = Resolve-IfIndex
     $IfGuid  = Resolve-IfGuid
     $WlanTarget = Resolve-WlanSsid
+    # Bildqualitaet VOR dem Loeschen der alten Registrierung aufloesen: Resolve-Quality liest die
+    # Schalter (--width/--upscale/...) aus dem vorhandenen binPath. Stand der Aufruf hinter
+    # `sc.exe delete`, war der alte Pfad weg und jedes Update setzte die eingestellte
+    # Bildqualitaet stillschweigend auf "aus" zurueck (gemessen 2026-12-05 an v1.2.0).
+    $quality = Resolve-Quality
 
     $existing = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
     if ($existing) {
@@ -814,8 +819,7 @@ function Register-Service {
     $guidArg = if ($IfGuid) { ' --if-guid "{0}"' -f $IfGuid } else { '' }
     $wlanArg = if ($WlanTarget) { ' --wlan-ssid "{0}"' -f $WlanTarget } else { '' }
     # Bildqualitaet und Groesse: angegebene Schalter, sonst die Werte der vorhandenen
-    # Installation (siehe Resolve-Quality).
-    $quality = Resolve-Quality
+    # Installation - aufgeloest oben, VOR dem Entfernen der alten Registrierung (siehe Resolve-Quality).
     $binPath = '"{0}" --service --ip {1}{2} --ffmpeg "{3}" --vcam-name {4} --vcam-lifetime session --vcam-access all{5}' `
                -f $exe, $Ip, ($ifArg + $guidArg + $wlanArg), $ffmpeg, $VcamName, $quality.Args
 

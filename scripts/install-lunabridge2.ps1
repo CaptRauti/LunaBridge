@@ -321,9 +321,10 @@ foreach ($c in @($VcamClsid, '{9d4e7a21-3c58-4f6b-b17a-2e648d05c39f}')) {
     }
 }
 
-Stop-OwnInstance
-Remove-Service2
-
+# Alle Werte aus dem VORHANDENEN binPath aufloesen, BEVOR die alte Registrierung entfernt wird:
+# Resolve-WlanSsid / Resolve-IfGuid / Resolve-Quality2 lesen HKLM\...\ImagePath. Stand der Aufruf
+# hinter Remove-Service2, war der alte Pfad weg - jedes Update der zweiten Kamera verlor dann
+# --wlan-ssid, --if-guid und die eingestellte Bildqualitaet (gemessen 2026-12-05 an v1.2.0).
 $WlanSsid = Resolve-WlanSsid
 $wlanArg = if ($WlanSsid) { ' --wlan-ssid "{0}"' -f $WlanSsid } else { '' }
 # --if-guid neben --if-index: die GUID bindet (stabil ueber Reboots), der Index bleibt als Rueckfall.
@@ -331,6 +332,10 @@ $IfGuidResolved = Resolve-IfGuid
 $guidArg = if ($IfGuidResolved) { ' --if-guid "{0}"' -f $IfGuidResolved } else { '' }
 # Bildqualitaet/Groesse: angegebene Schalter, sonst die Werte der vorhandenen Installation.
 $quality = Resolve-Quality2
+
+Stop-OwnInstance
+Remove-Service2
+
 $binPath = '"{0}" --service --ip 192.168.42.1 --if-index {1}{2}{3} --ffmpeg "{4}" --ring {5} --control-pipe {6} --vcam-name "{7}" --vcam-clsid {8} --vcam-lifetime system --vcam-access all --log "{9}"{10}' `
            -f $exe, $IfIndex, $guidArg, $wlanArg, $ffmpeg, $Ring, $ControlPipe, $VcamFriendly, $VcamClsid, $ServiceLog, $quality.Args
 

@@ -166,7 +166,7 @@ beide liegen auch im Release-Archiv und neben dem Client in `help\`.
 Das Release-Archiv selbst bauen:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.2.0
+powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.2.1
 ```
 
 ## Zwei Kameras, zwei Adapter
@@ -341,7 +341,7 @@ LAN behält.
 | 18 | Kamera vom PC steuern: Aufnahme, Deep Tracking, Live-Vorschau in der App und der Dateiname einer Aufnahme | ✅ fertig (1.1.14) |
 | 19 | Virtuelle Kamera überlebt den Dienst-Neustart (der stehende Ring wird ersetzt statt das Gerät zu verlieren) | ✅ fertig (1.1.15) |
 | 20 | NDI-Ausgabe: Jeder Dienst meldet sein Bild als eigene NDI-Quelle an (OBS/DistroAV, vMix) | ✅ fertig (1.1.15) |
-| 21 | Bildqualität am Dienst: `--upscale`/`--hwdec`/`--sharpen`/`--denoise`, Geometrie aus dem Ring-Header, Profile in der App | ✅ fertig (1.2.0) |
+| 21 | Bildqualität am Dienst: `--upscale`/`--hwdec`/`--sharpen`/`--denoise`, Geometrie aus dem Ring-Header, Profile in der App | ✅ fertig (1.2.1) |
 
 Die Phasen 0–5 sind gegen eine echte Luna Ultra verifiziert: BLE-Bootstrap und
 WLAN-Beitritt an der echten Hardware, danach Live-HEVC-Demux, Decode
@@ -371,7 +371,7 @@ Seit dem Skalierungs-Fix:
   Balken** aufgefüllt; bis 1.1.8 wurde er stattdessen gestreckt (verzogenes Bild, gemeldet 1.12.2026).
   Die Schärfe folgt der Stream-Größe; der Dienst schreibt beim ersten Abweichen einen `Hinweis` mit
   beiden Größen und der Balkenrichtung ins Log.
-- Der Filter liest den Ring-Header und kündigt seit 1.2.0 **genau die Größe an, die der Ring
+- Der Filter liest den Ring-Header und kündigt seit 1.2.1 **genau die Größe an, die der Ring
   schreibt** (Rückfall 1280×720, solange kein Ring läuft). Passt der Header trotzdem nicht zu dem,
   was der Filter anbietet, liefert er **schwarz** und schreibt den Grund ins Kamera-Log, statt ein
   versetztes Bild zu zeigen. Eine per `--width/--height` geänderte Größe wirkt daher ohne
@@ -392,7 +392,7 @@ kein Geometrie-Problem, sondern Doppelbetrieb.
 
 ```bash
 dotnet build
-dotnet test          # 279 Tests, inkl. echter HEVC-Roundtrip, mit ffprobe verifiziert
+dotnet test          # 282 Tests, inkl. echter HEVC-Roundtrip, mit ffprobe verifiziert
 ```
 
 ## Session-Hygiene (warum der Gimbal wach bleibt)

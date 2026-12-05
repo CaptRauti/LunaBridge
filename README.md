@@ -158,7 +158,7 @@ both ship in the release archive and next to the client in `help\`.
 Rebuilding the release archive yourself:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.2.0
+powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.2.1
 ```
 
 ## Two cameras, two adapters
@@ -325,7 +325,7 @@ carries a `192.168.42.0/24` route, so the main adapter keeps internet/LAN.
 | 18 | Camera control from the PC: recording, deep tracking, live preview in the app, and the file name of a recording | ✅ done (1.1.14) |
 | 19 | Virtual camera survives a service restart (the stale ring is replaced instead of the device going dead) | ✅ done (1.1.15) |
 | 20 | NDI output: every service announces its picture as its own NDI source (OBS/DistroAV, vMix) | ✅ done (1.1.15) |
-| 21 | Image quality on the service: `--upscale`/`--hwdec`/`--sharpen`/`--denoise`, geometry from the ring header, profiles in the client | ✅ done (1.2.0) |
+| 21 | Image quality on the service: `--upscale`/`--hwdec`/`--sharpen`/`--denoise`, geometry from the ring header, profiles in the client | ✅ done (1.2.1) |
 
 Phases 0–5 are verified against a real Luna Ultra: BLE bootstrap and Wi-Fi join on
 the real hardware, then live HEVC demux, decode (720p30) into the
@@ -354,7 +354,7 @@ Since the scaling fix:
   padded in; up to 1.1.8 it was stretched instead (distorted picture, reported 1 Dec 2026). Sharpness
   follows the stream size; the service logs a `Hinweis` with both sizes and the bar direction the first
   time they differ.
-- The filter reads the ring header and, since 1.2.0, announces **exactly the size the ring writes**
+- The filter reads the ring header and, since 1.2.1, announces **exactly the size the ring writes**
   (falling back to 1280×720 while no ring runs). If the header still does not match what the filter
   offers, it returns **black** and logs the reason instead of showing a shifted image. A size changed
   via `--width/--height` therefore takes effect without reinstalling the camera.
@@ -374,7 +374,7 @@ geometry problem but double operation.
 
 ```bash
 dotnet build
-dotnet test          # 279 tests, incl. a real HEVC round trip verified with ffprobe
+dotnet test          # 282 tests, incl. a real HEVC round trip verified with ffprobe
 ```
 
 ## Session hygiene (why the gimbal stays awake)

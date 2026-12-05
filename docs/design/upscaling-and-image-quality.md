@@ -1,6 +1,6 @@
 # Design note: image quality & upscaling (post-decode video pipeline)
 
-Status: **partly built** — the parts that survived the argument shipped as 1.2.0; the rest is
+Status: **partly built** — the parts that survived the argument shipped as 1.2.1; the rest is
 still a proposal. Companion to `multi-camera-and-cross-platform.md`. That note covers *getting the
 frames out* on more OSes; this one covers *making the frames look better* and *what resolution we
 publish*, without breaking the portability goal.
@@ -280,7 +280,7 @@ output size, and CPU/frame from the existing `[stat ]` line.
 
 ---
 
-## 11. As built (1.2.0)
+## 11. As built (1.2.1)
 
 | Phase | State |
 |---|---|
@@ -299,6 +299,16 @@ rewrites *only* the quality flags in the service registration with `sc.exe confi
 service. It deliberately does not touch the virtual camera registration — recreating that would
 leave duplicate camera entries in Teams/Zoom. The installer takes the same switches and, when they
 are omitted, keeps what is already registered.
+
+**The promise "an update without switches keeps the setting" was wrong in 1.2.0.** The archive was
+built and installed the same day and the service came back as 720p passthrough while the client still
+showed the applied profile: both installers called their `Resolve-Quality` **after** they had deleted
+the old service registration, and that function reads the existing switches out of the deleted
+`ImagePath` — so every update silently dropped `--width/--height/--upscale/...`. 1.2.0 was withdrawn
+(no downloads, nothing announced) and republished as 1.2.1, where both installers resolve the adapter
+binding *and* the quality flags before they touch the registration. `InstallerQualityCarryOverTests`
+pins that order so it cannot come back. Measured after the fix: install without switches over a
+registration of `--width 1920 --height 1080 --upscale cpu` → the `ImagePath` still carries all three.
 
 **Open, honestly.** (a) The flags are read when the service starts, so a change costs a service
 restart (a few seconds of no picture); a live switch would need a re-init on the control channel.
