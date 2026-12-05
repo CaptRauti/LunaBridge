@@ -9,8 +9,9 @@ Belichtung und Weissabgleich, **Aufnahme**, **Deep Tracking**, Live-Vorschau.
 Der Live-Stream der Kamera ist ein reverse-engineerter HEVC-Stream auf dem eigenen
 WLAN-Access-Point der Kamera (`192.168.42.1`, TCP `6666`, UCD2-Framing). LunaBridge
 verbindet sich mit diesem Stream und veröffentlicht ihn als **virtuelle Kamera** und als
-**NDI-Quelle**. DirectShow-Konsumenten — OBS, das mitgelieferte ffmpeg, die meisten Win32-Capture-
-Programme — sehen sie als normales Aufnahmegerät. Programme, die **ausschließlich über
+**NDI-Quelle**. DirectShow-Konsumenten (OBS, das mitgelieferte ffmpeg, die meisten Win32-Capture-
+Programme) und NDI-Empfänger (OBS über DistroAV, vMix, NDI Studio Monitor) sehen sie als normales
+Aufnahmegerät. Programme, die **ausschließlich über
 Media Foundation** aufnehmen (Chrome, die Windows-11-Kamera-App), brauchen den
 Media-Foundation-Weg; siehe [Status](#status).
 

@@ -8,8 +8,9 @@ Picture **and** camera control from the PC: gimbal, zoom and lens, exposure and 
 
 The camera's live preview is a reverse-engineered HEVC stream on the camera's own
 Wi-Fi AP (`192.168.42.1`, TCP `6666`, UCD2 framing). LunaBridge connects to that
-stream and republishes it as a **virtual camera** and an **NDI source**. DirectShow consumers — OBS, the
-bundled ffmpeg, most Win32 capture apps — see it as a normal capture device. Apps
+stream and republishes it as a **virtual camera** and an **NDI source**. DirectShow consumers (OBS, the
+bundled ffmpeg, most Win32 capture apps) and NDI receivers (OBS via DistroAV, vMix, NDI Studio Monitor)
+see it as a normal capture device. Apps
 that capture through **Media Foundation only** (Chrome, the Windows 11 Camera app)
 need the Media Foundation virtual-camera path instead; see [Status](#status).
 
