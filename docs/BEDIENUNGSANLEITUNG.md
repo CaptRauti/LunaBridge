@@ -840,15 +840,23 @@ gehören SSID, Adapter und Adapter-GUID nachweislich zusammen. Bei einer zweiten
 der Dienst seinen Adapter — dort wird nichts geschrieben, statt das Profil der ersten Kamera auf den
 falschen Adapter zu legen.
 
+**Die Auswahlliste zeigt nur Karten, die ein Profil tragen können.** Die virtuellen
+`LAN-Verbindung*`-Adapter, die Windows neben jede WLAN-Karte legt (Wi-Fi Direct), melden sich als
+WLAN, stehen aber nicht in der Liste: ein Profil auf einem solchen Adapter wird nie benutzt. In der
+Liste bleibt damit, was zählt — die eingebaute Karte und die USB-Sticks.
+
 **Was der Knopf nicht tut.** Er installiert keinen Treiber, benennt keinen Adapter um und rührt die
 BLE-Kopplung nicht an. Den gewählten Adapter übernimmt der **Dienst** erst beim **Speichern** der
 Einstellungen (er bindet per `--if-guid`, siehe §8).
 
 **Stand der Prüfung.** Der Ablauf ist gegen ein simuliertes `netsh` durchgetestet
 (`tests/LunaBridge.Core.Tests/WlanAdapterSetupTests.cs`): Reihenfolge, Aufräumen der anderen Adapter,
-Ersetzen und die Prüfschritte. Ein Durchlauf auf echten Adaptern (Karte umstecken → Profil binden →
-joinen) steht noch aus; bis dahin gilt: die **Reihenfolge** ist belegt, das Verhalten von Windows
-beim Import auf einem **frisch gesteckten** USB-Adapter ist nicht gemessen.
+Ersetzen und die Prüfschritte. Am echten Setup gemessen (05.12.2026, drei WLAN-Adapter): nach dem
+Binden trägt Kamera 1 (`WLAN 3`) genau `Luna Ultra XXXXXX.OSC`, Kamera 2 (`WLAN 4`) genau
+`Luna Ultra 9SVKRS.OSC`, und die Internet-Karte (`WLAN 2`) trägt **kein** Luna-Profil mehr; beide
+Dienste melden danach `connected=True` bei 30 fps. Nicht gemessen bleibt der Fall „Karte umstecken
+und sofort binden" — dort ist die **Reihenfolge** belegt, das Verhalten von Windows beim Import auf
+einen **frisch gesteckten** USB-Adapter nicht.
 
 ---
 

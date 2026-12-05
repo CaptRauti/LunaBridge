@@ -823,15 +823,23 @@ the adapter is the one **bound in the settings**: only then do SSID, adapter and
 demonstrably belong together. For a second camera only the service knows its adapter — nothing is
 written there, rather than putting the first camera's profile onto the wrong adapter.
 
+**The choice list only shows cards that can carry a profile.** The virtual `LAN-Verbindung*`
+adapters Windows puts next to every Wi-Fi card (Wi-Fi Direct) report as wireless but are not in the
+list: a profile on such an adapter is never used. What remains in the list is what matters — the
+built-in card and the USB dongles.
+
 **What the button does not do.** It installs no driver, renames no adapter and does not touch the BLE
 pairing. The **service** only picks up the chosen adapter when you **save** the settings (it binds by
 `--if-guid`, see §8).
 
 **State of verification.** The sequence is tested against a simulated `netsh`
 (`tests/LunaBridge.Core.Tests/WlanAdapterSetupTests.cs`): order, cleaning the other adapters,
-replacement and the verification steps. A run on real adapters (swap the card → bind the profile →
-join) is still outstanding; until then: the **order** is proven, Windows' behaviour when importing
-onto a **freshly plugged** USB adapter is not measured.
+replacement and the verification steps. Measured on a real setup (2026-12-05, three wireless
+adapters): after binding, camera 1 (`WLAN 3`) carries exactly `Luna Ultra XXXXXX.OSC`, camera 2
+(`WLAN 4`) exactly `Luna Ultra 9SVKRS.OSC`, and the internet card (`WLAN 2`) carries **no** Luna
+profile; both services report `connected=True` at 30 fps afterwards. What stays unmeasured is the
+"swap the card and bind right away" case — there the **order** is proven, Windows' behaviour when
+importing onto a **freshly plugged** USB adapter is not.
 
 ---
 

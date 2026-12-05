@@ -361,10 +361,10 @@ carries a `192.168.42.0/24` route, so the main adapter keeps internet/LAN.
 | 19 | Virtual camera survives a service restart (the stale ring is replaced instead of the device going dead) | ✅ done (1.1.15) |
 | 20 | NDI output: every service announces its picture as its own NDI source (OBS/DistroAV, vMix) | ✅ done (1.1.15) |
 | 21 | Image quality on the service: `--upscale`/`--hwdec`/`--sharpen`/`--denoise`, geometry from the ring header, profiles in the client | ✅ done (1.2.3) |
-| 22 | Studio control: six PTZ presets (client, `Ctrl+1`–`Ctrl+6`, `/api/preset/*`), `--flip`/`--mirror`, recording and NDI tally frames | ✅ done |
-| 23 | Hardware telemetry: battery, mains operation, card space, remaining recording time and temperature in the status line and in `/api/status` | ✅ done |
-| 24 | Adapter binding, second round: the link re-resolves the interface GUID before **every** connection attempt (measured 2026-12-05: the same dongle moved from ifIndex 19 to 20, link dead until the service restarted); an `--if-index` without a Wi-Fi adapter is rejected instead of dying with "An invalid argument" | ✅ done |
-| 25 | Profile binding in the setup wizard: **Bind profile to this adapter only** writes the camera Wi-Fi profile exclusively to the selected adapter (`interface=`, `user=all`, `autoSwitch=false`) and clears it from every other wireless adapter (measured 2026-12-05: the internet adapter has no Luna profile afterwards, both streams back at 30 fps) | ✅ done |
+| 22 | Studio control: six PTZ presets (client, `Ctrl+1`–`Ctrl+6`, `/api/preset/*`), `--flip`/`--mirror`, recording and NDI tally frames | ✅ done (1.2.4) |
+| 23 | Hardware telemetry: battery, mains operation, card space, remaining recording time and temperature in the status line and in `/api/status` | ✅ done (1.2.4) |
+| 24 | Adapter binding, second round: the link re-resolves the interface GUID before **every** connection attempt (measured 2026-12-05: the same dongle moved from ifIndex 19 to 20, link dead until the service restarted); an `--if-index` without a Wi-Fi adapter is rejected instead of dying with "An invalid argument" | ✅ done (1.2.4) |
+| 25 | Profile binding in the setup wizard: **Bind profile to this adapter only** writes the camera Wi-Fi profile exclusively to the selected adapter (`interface=`, `user=all`, `autoSwitch=false`) and clears it from every other wireless adapter (measured 2026-12-05: the internet adapter has no Luna profile afterwards, both streams back at 30 fps) | ✅ done (1.2.4) |
 | 26 | Wi-Fi Direct virtual adapters are no longer offered in the adapter list (they report as wireless but can never carry a profile), and profile binding cleans up relative to the **selected** adapter instead of the stored GUID — otherwise the previously bound adapter kept the camera profile | ✅ done (1.2.4) |
 
 Phases 0–5 are verified against a real Luna Ultra: BLE bootstrap and Wi-Fi join on

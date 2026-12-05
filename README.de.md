@@ -378,10 +378,10 @@ LAN behält.
 | 19 | Virtuelle Kamera überlebt den Dienst-Neustart (der stehende Ring wird ersetzt statt das Gerät zu verlieren) | ✅ fertig (1.1.15) |
 | 20 | NDI-Ausgabe: Jeder Dienst meldet sein Bild als eigene NDI-Quelle an (OBS/DistroAV, vMix) | ✅ fertig (1.1.15) |
 | 21 | Bildqualität am Dienst: `--upscale`/`--hwdec`/`--sharpen`/`--denoise`, Geometrie aus dem Ring-Header, Profile in der App | ✅ fertig (1.2.3) |
-| 22 | Studio-Steuerung: sechs PTZ-Presets (App, `Strg+1`–`Strg+6`, `/api/preset/*`), `--flip`/`--mirror`, Aufnahme- und NDI-Tally-Rahmen | ✅ fertig |
-| 23 | Hardware-Telemetrie: Akku, Ladebetrieb, SD-Platz, Restaufnahmezeit und Temperatur in der Statuszeile und in `/api/status` | ✅ fertig |
-| 24 | Adapterbindung, zweite Runde: der Link löst die Interface-GUID vor **jedem** Verbindungsversuch neu auf (gemessen 2026-12-05: derselbe Stick von ifIndex 19 auf 20, Link tot bis zum Dienst-Neustart), ein `--if-index` ohne WLAN-Adapter wird abgelehnt statt mit „Ein ungültiges Argument" zu sterben | ✅ fertig |
-| 25 | Profilbindung im Einrichtungsassistenten: **Profil nur auf diesen Adapter binden** schreibt das Kamera-WLAN-Profil exklusiv auf den gewählten Adapter (`interface=`, `user=all`, `autoSwitch=false`) und räumt es von allen anderen Funkadaptern ab (gemessen 2026-12-05: der Internet-Adapter hat danach kein Luna-Profil mehr, beide Streams wieder 30 fps) | ✅ fertig |
+| 22 | Studio-Steuerung: sechs PTZ-Presets (App, `Strg+1`–`Strg+6`, `/api/preset/*`), `--flip`/`--mirror`, Aufnahme- und NDI-Tally-Rahmen | ✅ fertig (1.2.4) |
+| 23 | Hardware-Telemetrie: Akku, Ladebetrieb, SD-Platz, Restaufnahmezeit und Temperatur in der Statuszeile und in `/api/status` | ✅ fertig (1.2.4) |
+| 24 | Adapterbindung, zweite Runde: der Link löst die Interface-GUID vor **jedem** Verbindungsversuch neu auf (gemessen 2026-12-05: derselbe Stick von ifIndex 19 auf 20, Link tot bis zum Dienst-Neustart), ein `--if-index` ohne WLAN-Adapter wird abgelehnt statt mit „Ein ungültiges Argument" zu sterben | ✅ fertig (1.2.4) |
+| 25 | Profilbindung im Einrichtungsassistenten: **Profil nur auf diesen Adapter binden** schreibt das Kamera-WLAN-Profil exklusiv auf den gewählten Adapter (`interface=`, `user=all`, `autoSwitch=false`) und räumt es von allen anderen Funkadaptern ab (gemessen 2026-12-05: der Internet-Adapter hat danach kein Luna-Profil mehr, beide Streams wieder 30 fps) | ✅ fertig (1.2.4) |
 | 26 | Wi-Fi-Direct-Virtualadapter stehen nicht mehr in der Adapterauswahl (sie melden sich als WLAN, können aber kein Profil tragen), und die Profilbindung räumt relativ zum **gewählten** Adapter auf statt zur gespeicherten GUID — sonst behielt der zuletzt gebundene Adapter das Kamera-Profil | ✅ fertig (1.2.4) |
 
 Die Phasen 0–5 sind gegen eine echte Luna Ultra verifiziert: BLE-Bootstrap und
