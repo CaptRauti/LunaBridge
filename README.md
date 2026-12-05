@@ -374,7 +374,7 @@ geometry problem but double operation.
 
 ```bash
 dotnet build
-dotnet test          # 289 tests, incl. a real HEVC round trip verified with ffprobe
+dotnet test          # 290 tests, incl. a real HEVC round trip verified with ffprobe
 ```
 
 ## Session hygiene (why the gimbal stays awake)

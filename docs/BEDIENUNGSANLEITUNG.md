@@ -596,7 +596,9 @@ er mit Lanczos, dekodiert auf der GPU und schärft kontrastadaptiv.
 Die Liste ist auf den **IST-Zustand** gestellt (siehe §5): passt Rechenweg *und* Bildgröße zu keinem
 Profil, ist nichts vorausgewählt und darunter steht, was der Dienst tatsächlich meldet. **Anwenden**
 braucht Administratorrechte (UAC) und startet den Dienst neu — das Bild setzt dabei einige Sekunden
-aus. Der Kameraeintrag in Teams/OBS bleibt bestehen; die virtuelle Kamera wird **nicht** neu
+aus. **Danach übernehmen Vorschau, virtuelle Kamera und NDI die neue Bildgröße von selbst** — die
+App muss dafür nicht neu gestartet werden; die Vorschau baut sich auf die neue Größe um. Der
+Kameraeintrag in Teams/OBS bleibt bestehen; die virtuelle Kamera wird **nicht** neu
 angelegt, denn ein Neuanlegen hinterließe Doppel-Einträge.
 
 **Umstellen im Terminal** (dasselbe Skript, das der Knopf aufruft):

@@ -588,7 +588,9 @@ decodes on the GPU and sharpens contrast-adaptively.
 **Changing it in the app:** *Advanced → Image quality of the service* → pick a profile → **Apply**.
 The list is set to the **actual** state (see §5): if pipeline *and* size match no profile, nothing is
 preselected and the line below says what the service really reports. **Apply** needs administrator
-rights (UAC) and restarts the service — the picture drops for a few seconds. The camera entry in
+rights (UAC) and restarts the service — the picture drops for a few seconds. **Afterwards preview,
+virtual camera and NDI pick up the new picture size by themselves** — the app does not need a
+restart; the preview rebuilds itself to the new size. The camera entry in
 Teams/OBS stays; the virtual camera is **not** recreated, because recreating it would leave
 duplicate entries.
 
