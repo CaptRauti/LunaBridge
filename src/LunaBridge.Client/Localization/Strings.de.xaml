@@ -364,7 +364,10 @@
 3. Kamera einschalten und den Rechner mit ihrem WLAN verbinden — in den Windows-WLAN-Einstellungen oder hier über „WLAN verbinden“; beim Dienststart versucht LunaBridge es von selbst und danach jede Minute, solange kein Bild ankommt.
 4. Nur bei der Erstverbindung: in den Einstellungen koppeln (Bluetooth) und die Freigabe am Kamera-Display bestätigen.
 5. Das Bild erscheint von selbst; die Statuszeile wechselt auf „Bild“.
-6. In Teams, OBS, Zoom usw. als Kamera „LunaBridge …“ auswählen.</sys:String>
+6. In Teams, OBS, Zoom usw. als Kamera „LunaBridge …“ auswählen — oder in OBS (DistroAV), vMix und
+NDI Studio Monitor die NDI-Quelle „RECHNERNAME (LunaBridge)“.</sys:String>
+    <sys:String x:Key="Help_NdiHead">NDI-Ausgabe</sys:String>
+    <sys:String x:Key="Help_Ndi">Jeder Dienst meldet sein Bild zusätzlich als NDI-Quelle im Netz an — „RECHNERNAME (LunaBridge)", Kamera 2 als „RECHNERNAME (LunaBridge 2)". Diese Quelle in OBS (DistroAV), vMix oder NDI Studio Monitor wählen. Voraussetzung: die kostenlose NDI-Runtime (NDI Tools, von ndi.video) auf diesem Rechner; fehlt sie, läuft alles andere unverändert weiter und die NDI-Zeile im Hauptfenster meldet „runtime not found" — daneben öffnet ein Knopf die offizielle Seite. Empfänger suchen im normalen LAN/WLAN, nicht im Kamera-Subnetz 192.168.42.0/24.</sys:String>
     <sys:String x:Key="Help_WlanHead">Wenn kein Bild kommt</sys:String>
     <sys:String x:Key="Help_Wlan">Die Reihenfolge, die fast immer hilft:
 • Steht die Kamera im Windows-Netzwerkprofil? Einmal manuell verbinden — Windows merkt sich das Netz.

@@ -23,6 +23,9 @@
                 <TextBlock Text="{DynamicResource Help_WlanHead}" FontWeight="SemiBold" Margin="0,14,0,4"/>
                 <TextBlock Text="{DynamicResource Help_Wlan}" TextWrapping="Wrap"/>
 
+                <TextBlock Text="{DynamicResource Help_NdiHead}" FontWeight="SemiBold" Margin="0,14,0,4"/>
+                <TextBlock Text="{DynamicResource Help_Ndi}" TextWrapping="Wrap"/>
+
                 <TextBlock Text="{DynamicResource Help_HeadHead}" FontWeight="SemiBold" Margin="0,14,0,4"/>
                 <TextBlock Text="{DynamicResource Help_Head}" TextWrapping="Wrap"/>
 

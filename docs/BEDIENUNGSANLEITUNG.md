@@ -558,7 +558,8 @@ Hauptfenster an der Zeile **NDI:**
 Rechner, auf dem der Dienst läuft. Fehlt sie, läuft LunaBridge unverändert weiter — nur die
 NDI-Zeile meldet dann `runtime not found`. Solange das so ist, zeigt das Hauptfenster neben der
 NDI-Zeile einen Knopf **NDI-Runtime herunterladen**; er öffnet die offizielle Downloadseite
-(ndi.video). Die NDI Tools enthalten die Runtime und sind kostenlos.
+(ndi.video). Die NDI Tools enthalten die Runtime und sind kostenlos. NDI-Empfänger suchen im
+normalen LAN/WLAN — nicht im isolierten Kamera-AP-Subnetz `192.168.42.0/24`.
 
 **Abschalten oder umbenennen** — wie der Name der virtuellen Kamera eine Einstellung der
 Installation:
@@ -591,6 +592,12 @@ er mit Lanczos, dekodiert auf der GPU und schärft kontrastadaptiv.
 | `--sharpen` / `--sharpen-strength` | `off`, `cas`, `unsharp` / `0.1 … 2.0` | `off` / `0.5` |
 | `--denoise` | `off`, `hqdn3d` | `off` |
 | `--width` / `--height` | angesagte Größe (Ring, virtuelle Kamera, NDI) | `1280` / `720` |
+
+**Praxishinweis zu `--hwdec cuda`:** Bei Hardware-Decoding werden die decodierten Bilder vor dem
+Shared-Memory-Ring `LunaBridgeFrames` und NDI aus dem VRAM zurück in den System-RAM kopiert
+(`hwdownload`). Auf einer schwachen iGPU muss diese GPU-Readback bei zwei Kameras doppelt über dieselbe
+PCIe-Strecke laufen — für 720p30 kann reines CPU-Decoding (`off`) daher geringere Bus-Last und
+stabilere Frameraten liefern als `--hwdec`.
 
 **Umstellen in der App:** **Erweitert → Bildqualität des Dienstes** → Profil wählen → **Anwenden**.
 Die Liste ist auf den **IST-Zustand** gestellt (siehe §5): passt Rechenweg *und* Bildgröße zu keinem

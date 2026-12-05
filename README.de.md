@@ -8,8 +8,8 @@ Belichtung und Weissabgleich, **Aufnahme**, **Deep Tracking**, Live-Vorschau.
 
 Der Live-Stream der Kamera ist ein reverse-engineerter HEVC-Stream auf dem eigenen
 WLAN-Access-Point der Kamera (`192.168.42.1`, TCP `6666`, UCD2-Framing). LunaBridge
-verbindet sich mit diesem Stream und veröffentlicht ihn als **virtuelle Kamera**.
-DirectShow-Konsumenten — OBS, das mitgelieferte ffmpeg, die meisten Win32-Capture-
+verbindet sich mit diesem Stream und veröffentlicht ihn als **virtuelle Kamera** und als
+**NDI-Quelle**. DirectShow-Konsumenten — OBS, das mitgelieferte ffmpeg, die meisten Win32-Capture-
 Programme — sehen sie als normales Aufnahmegerät. Programme, die **ausschließlich über
 Media Foundation** aufnehmen (Chrome, die Windows-11-Kamera-App), brauchen den
 Media-Foundation-Weg; siehe [Status](#status).
@@ -130,6 +130,7 @@ Danach in den Programmen die Kamera wählen:
 | --- | --- |
 | Teams, Kamera-App, Chrome/Edge | `LunaBridge (Windows virtuelle Kamera)` (Media Foundation) |
 | OBS, ffmpeg, ältere Win32-Programme | `LunaBridge Virtual Camera` (DirectShow) |
+| OBS (DistroAV), vMix, NDI Studio Monitor | `RECHNERNAME (LunaBridge)` — bei Kamera 2 `RECHNERNAME (LunaBridge 2)` (NDI; Voraussetzung ist die kostenlose NDI-Runtime, siehe [NDI-Ausgabe](#ndi-ausgabe)) |
 
 Im Client: **Logs exportieren (ZIP)** sammelt GUI-Protokoll, Einstellungen, Status beider
 Kameras, Adapter-/Netzangaben und die Dienst-Protokolle in eine Datei für Supportfälle.
@@ -202,7 +203,8 @@ Rechner, auf dem der Dienst läuft; fehlt sie, läuft der Dienst unverändert we
 **NDI-Runtime herunterladen** die offizielle Seite. Ohne Empfänger kopiert der Dienst kein
 einziges Bild und sendet nichts — der Ring wird erst gelesen, wenn sich ein Empfänger verbindet.
 `--no-ndi` schaltet die Ausgabe ab, `--ndi-name` benennt sie um (Installer: `-NoNdi`, `-NdiName`).
-Details: Handbuch Abschnitt 17.
+Details: Handbuch Abschnitt 17. NDI-Empfänger suchen im normalen LAN/WLAN — nicht im isolierten
+Kamera-AP-Subnetz `192.168.42.0/24`.
 
 ## Bildqualität (Hochskalieren, GPU-Dekodierung, Schärfe)
 
@@ -220,6 +222,12 @@ Einstellung des Dienstes und kein fest verdrahteter Pfad:
 | `--sharpen` / `--sharpen-strength` | `off`, `cas`, `unsharp` / `0.1 … 2.0` | `off` / `0.5` |
 | `--denoise` | `off`, `hqdn3d` | `off` |
 | `--width` / `--height` | angesagte Geometrie (Ring, virtuelle Kamera, NDI) | `1280` / `720` |
+
+**Praxishinweis zu `--hwdec cuda`:** Bei Hardware-Decoding werden die decodierten Bilder vor dem
+Shared-Memory-Ring `LunaBridgeFrames` und NDI aus dem VRAM zurück in den System-RAM kopiert
+(`hwdownload`). Auf einer schwachen iGPU muss diese GPU-Readback bei zwei Kameras doppelt über dieselbe
+PCIe-Strecke laufen — für 720p30 kann reines CPU-Decoding (`off`) daher geringere Bus-Last und
+stabilere Frameraten liefern als `--hwdec`.
 
 Alles passiert im ffmpeg-Kindprozess (die `-vf`-Kette und die hwaccel-Optionen). Keine neue native
 Abhängigkeit, kein GPU-Speicher im Ring: ffmpeg schreibt weiterhin genau ein NV12-Bild der

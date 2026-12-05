@@ -552,7 +552,8 @@ the main window:
 runs the service. Without it LunaBridge keeps working unchanged — only the NDI line reports
 `runtime not found`. While that is the case, the main window shows a **Download NDI runtime** button
 next to the NDI line; it opens the official download page (ndi.video). NDI Tools include the runtime
-and are free.
+and are free. NDI receivers must look on the normal LAN/WLAN — not inside the camera's own isolated
+AP subnet `192.168.42.0/24`.
 
 **Disable or rename** — like the virtual camera's name, an installation-time setting:
 
@@ -584,6 +585,11 @@ decodes on the GPU and sharpens contrast-adaptively.
 | `--sharpen` / `--sharpen-strength` | `off`, `cas`, `unsharp` / `0.1 … 2.0` | `off` / `0.5` |
 | `--denoise` | `off`, `hqdn3d` | `off` |
 | `--width` / `--height` | announced size (ring, virtual camera, NDI) | `1280` / `720` |
+
+**Practical note on `--hwdec cuda`:** with hardware decoding the decoded frames are copied back from
+VRAM into system RAM (`hwdownload`) before they reach the shared ring `LunaBridgeFrames` and NDI. On a
+weak iGPU, two cameras running `--hwdec` mean this readback runs twice over the same PCIe bus — for
+720p30, pure CPU decoding (`off`) can give lower bus load and steadier frame rates than `--hwdec`.
 
 **Changing it in the app:** *Advanced → Image quality of the service* → pick a profile → **Apply**.
 The list is set to the **actual** state (see §5): if pipeline *and* size match no profile, nothing is

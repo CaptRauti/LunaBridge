@@ -8,7 +8,7 @@ Picture **and** camera control from the PC: gimbal, zoom and lens, exposure and 
 
 The camera's live preview is a reverse-engineered HEVC stream on the camera's own
 Wi-Fi AP (`192.168.42.1`, TCP `6666`, UCD2 framing). LunaBridge connects to that
-stream and republishes it as a **virtual camera**. DirectShow consumers — OBS, the
+stream and republishes it as a **virtual camera** and an **NDI source**. DirectShow consumers — OBS, the
 bundled ffmpeg, most Win32 capture apps — see it as a normal capture device. Apps
 that capture through **Media Foundation only** (Chrome, the Windows 11 Camera app)
 need the Media Foundation virtual-camera path instead; see [Status](#status).
@@ -123,6 +123,7 @@ Pick the camera in your app:
 | --- | --- |
 | Teams, Camera app, Chrome/Edge | `LunaBridge (Windows virtuelle Kamera)` (Media Foundation) |
 | OBS, ffmpeg, older Win32 apps | `LunaBridge Virtual Camera` (DirectShow) |
+| OBS (DistroAV), vMix, NDI Studio Monitor | `MACHINENAME (LunaBridge)` — `MACHINENAME (LunaBridge 2)` for camera 2 (NDI; needs the free NDI runtime, see [NDI output](#ndi-output)) |
 
 In the client: **Export logs (ZIP)** collects the GUI log, settings, the status of both
 cameras, adapter/network facts and the service logs into one file for support requests.
@@ -192,7 +193,8 @@ unchanged and the client's **NDI:** line reads `runtime not found` — a **Downl
 button next to that line opens the official page. With no receiver attached the
 service copies no frame and sends nothing — the ring is only read once a receiver connects.
 `--no-ndi` disables the output, `--ndi-name` renames it (installer: `-NoNdi`, `-NdiName`). Details:
-manual section 17.
+manual section 17. NDI receivers must look on the normal LAN/WLAN — not inside the camera's own
+isolated AP subnet `192.168.42.0/24`.
 
 ## Image quality (upscaling, GPU decoding, sharpening)
 
@@ -210,6 +212,11 @@ fixed code path:
 | `--sharpen` / `--sharpen-strength` | `off`, `cas`, `unsharp` / `0.1 … 2.0` | `off` / `0.5` |
 | `--denoise` | `off`, `hqdn3d` | `off` |
 | `--width` / `--height` | published geometry (ring, virtual camera, NDI) | `1280` / `720` |
+
+**Practical note on `--hwdec cuda`:** with hardware decoding the decoded frames are copied back from
+VRAM into system RAM (`hwdownload`) before they reach the shared ring `LunaBridgeFrames` and NDI. On a
+weak iGPU, two cameras running `--hwdec` mean this readback runs twice over the same PCIe bus — for
+720p30, pure CPU decoding (`off`) can give lower bus load and steadier frame rates than `--hwdec`.
 
 Everything happens inside the ffmpeg child process (the `-vf` chain and the hwaccel options). No new
 native dependency, no GPU memory in the ring: ffmpeg still writes exactly one NV12 frame of the
