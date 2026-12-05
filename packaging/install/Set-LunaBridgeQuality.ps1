@@ -67,7 +67,7 @@ param(
     [ValidateRange(0, 3840)][int]$Width = 0,
     [ValidateRange(0, 2160)][int]$Height = 0,
     [ValidateSet('', 'off', 'cpu', 'cuda', 'vulkan')][string]$Upscale = '',
-    [ValidateSet('', 'lanczos', 'ewa_lanczos', 'bicubic', 'bilinear', 'spline', 'nearest')][string]$UpscaleAlgo = '',
+    [ValidateSet('', 'off', 'lanczos', 'ewa_lanczos', 'bicubic', 'bilinear', 'spline', 'nearest')][string]$UpscaleAlgo = '',
     [ValidateSet('', 'off', 'cuda')][string]$Hwdec = '',
     [ValidateSet('', 'off', 'cas', 'unsharp')][string]$Sharpen = '',
     [ValidateRange(-1.0, 2.0)][double]$SharpenStrength = -1,
@@ -95,7 +95,7 @@ function Set-Result([int]$code) {
     exit $code
 }
 
-# --- Rechte: sc.exe config braucht Admin ------------------------------------
+# --- Rechte: ImagePath schreiben braucht Admin -------------------------------
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $isAdmin -and -not $DryRun) {
     Write-Log "FEHLER/ERROR: $ServiceName - Adminrechte noetig / administrator rights required."
@@ -188,9 +188,12 @@ if ($DryRun) {
 }
 
 # --- Schreiben --------------------------------------------------------------
-# sc.exe config statt Set-ItemProperty: sc kennt den Dienst selbst und quotet den
-# binPath genau so, wie der Dienstemanager ihn erwartet. '' in der Argumentliste
-# bedeutet "kein neuer Wert" -> der bestehende binPath-Ueberrest bleibt.
+# ImagePath direkt setzen - NICHT ueber sc.exe: PowerShell 5.1 escapet eingebettete
+# Anfuehrungszeichen beim Aufruf nativer Programme nicht. Aus --wlan-ssid "Luna Ultra X.OSC"
+# wurden dadurch zwei Argumente, sc.exe brach mit seiner Syntax-Hilfe ab, und der Dienst startete
+# anschliessend mit dem unveraenderten ImagePath wieder hoch. Die Registrierung nimmt den Wert
+# dagegen unveraendert auf (REG_EXPAND_SZ wie sc.exe); der Dienstemanager liest ImagePath bei
+# jedem Start neu. Der Rueckvergleich unten ist die Bedingung fuer "geschrieben".
 $svc = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
 $wasRunning = ($svc -and $svc.Status -eq 'Running')
 if ($wasRunning -and -not $NoRestart) {
@@ -199,9 +202,20 @@ if ($wasRunning -and -not $NoRestart) {
     (Get-Service -Name $ServiceName).WaitForStatus('Stopped', [TimeSpan]::FromSeconds(30))
 }
 
-$out = & sc.exe config $ServiceName binPath= "$binPath" 2>&1
-if ($LASTEXITCODE -ne 0) {
-    Write-Log "FEHLER/ERROR: sc.exe config fehlgeschlagen / failed: $out"
+try {
+    $rk = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey("SYSTEM\CurrentControlSet\Services\$ServiceName", $true)
+    if (-not $rk) { throw "Schluessel nicht zu oeffnen / cannot open key" }
+    $rk.SetValue('ImagePath', $binPath, [Microsoft.Win32.RegistryValueKind]::ExpandString)
+    $rk.Close()
+} catch {
+    Write-Log "FEHLER/ERROR: ImagePath schreiben fehlgeschlagen / failed: $_"
+    if ($wasRunning) { Start-Service -Name $ServiceName -ErrorAction SilentlyContinue }
+    Set-Result 5
+}
+
+$written = (Get-ItemProperty $key -Name ImagePath).ImagePath
+if ($written -ne $binPath) {
+    Write-Log "FEHLER/ERROR: ImagePath nicht uebernommen / not applied. gelesen/read: $written"
     if ($wasRunning) { Start-Service -Name $ServiceName -ErrorAction SilentlyContinue }
     Set-Result 5
 }

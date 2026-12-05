@@ -281,6 +281,7 @@
     <sys:String x:Key="Txt_QualityNote">Die Profile sind für leistungsfähige Rechner gedacht — ohne Auswahl bleibt alles wie bisher. Die Einstellung steht im Dienst und übersteht Updates; die Deinstallation räumt sie mit weg. Was wirklich läuft, steht oben unter „Bildqualität“.</sys:String>
     <sys:String x:Key="Txt_QualityUnknown">Der Dienst meldet noch keinen Stand (nicht erreichbar oder ältere Version).</sys:String>
     <sys:String x:Key="Txt_QualityCurrent">Am Dienst läuft: {0} bei {1}×{2} — das passt zu keinem Profil. „Anwenden“ würde es überschreiben.</sys:String>
+    <sys:String x:Key="Txt_QualityPending">Ausgewählt: {0} — noch nicht angewendet. „Anwenden“ schreibt das Profil in den Dienst.</sys:String>
     <sys:String x:Key="Qp_Off">Standard — unverändert (720p, ohne Filter)</sys:String>
     <sys:String x:Key="Qp_1080Cpu">1080p, Lanczos, CPU</sys:String>
     <sys:String x:Key="Qp_1080CpuCas">1080p, Lanczos + CAS-Schärfe, CPU</sys:String>

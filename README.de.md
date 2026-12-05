@@ -166,7 +166,7 @@ beide liegen auch im Release-Archiv und neben dem Client in `help\`.
 Das Release-Archiv selbst bauen:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.2.1
+powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.2.2
 ```
 
 ## Zwei Kameras, zwei Adapter
@@ -341,7 +341,7 @@ LAN behält.
 | 18 | Kamera vom PC steuern: Aufnahme, Deep Tracking, Live-Vorschau in der App und der Dateiname einer Aufnahme | ✅ fertig (1.1.14) |
 | 19 | Virtuelle Kamera überlebt den Dienst-Neustart (der stehende Ring wird ersetzt statt das Gerät zu verlieren) | ✅ fertig (1.1.15) |
 | 20 | NDI-Ausgabe: Jeder Dienst meldet sein Bild als eigene NDI-Quelle an (OBS/DistroAV, vMix) | ✅ fertig (1.1.15) |
-| 21 | Bildqualität am Dienst: `--upscale`/`--hwdec`/`--sharpen`/`--denoise`, Geometrie aus dem Ring-Header, Profile in der App | ✅ fertig (1.2.1) |
+| 21 | Bildqualität am Dienst: `--upscale`/`--hwdec`/`--sharpen`/`--denoise`, Geometrie aus dem Ring-Header, Profile in der App | ✅ fertig (1.2.2) |
 
 Die Phasen 0–5 sind gegen eine echte Luna Ultra verifiziert: BLE-Bootstrap und
 WLAN-Beitritt an der echten Hardware, danach Live-HEVC-Demux, Decode
@@ -392,7 +392,7 @@ kein Geometrie-Problem, sondern Doppelbetrieb.
 
 ```bash
 dotnet build
-dotnet test          # 282 Tests, inkl. echter HEVC-Roundtrip, mit ffprobe verifiziert
+dotnet test          # 286 Tests, inkl. echter HEVC-Roundtrip, mit ffprobe verifiziert
 ```
 
 ## Session-Hygiene (warum der Gimbal wach bleibt)

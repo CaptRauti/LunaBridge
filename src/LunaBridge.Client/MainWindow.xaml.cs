@@ -96,27 +96,39 @@ public partial class MainWindow : Window
     private static readonly QualityPreset[] QualityPresets =
     [
         new("Qp_Off", ["-ResetQuality"], "off", 1280, 720),
+        // Jedes Preset nennt die VOLLSTAENDIGE Filterkette. Ohne die "off"-Werte kaeme ein Filter
+        // aus dem vorigen Profil zurueck (das Skript behaelt nicht genannte Flags bei), der Dienst
+        // meldete dann z. B. "upscale=cpu(lanczos)+hwdec=cuda+sharpen=cas", obwohl "1080p, Lanczos, CPU"
+        // gewaehlt war: die Kette passte nie zu MatchPipeline und die Hinweiszeile blieb stehen.
         new("Qp_1080Cpu",
-            ["-Width", "1920", "-Height", "1080", "-Upscale", "cpu", "-UpscaleAlgo", "lanczos"],
+            ["-Width", "1920", "-Height", "1080", "-Upscale", "cpu", "-UpscaleAlgo", "lanczos",
+             "-Hwdec", "off", "-Sharpen", "off", "-Denoise", "off"],
             "upscale=cpu(lanczos)", 1920, 1080),
         new("Qp_1080CpuCas",
             ["-Width", "1920", "-Height", "1080", "-Upscale", "cpu", "-UpscaleAlgo", "lanczos",
-             "-Sharpen", "cas", "-SharpenStrength", "0.5"],
+             "-Hwdec", "off", "-Sharpen", "cas", "-SharpenStrength", "0.5", "-Denoise", "off"],
             "upscale=cpu(lanczos)+sharpen=cas", 1920, 1080),
         new("Qp_1080Cuda",
-            ["-Width", "1920", "-Height", "1080", "-Upscale", "cuda", "-UpscaleAlgo", "lanczos", "-Hwdec", "cuda"],
+            ["-Width", "1920", "-Height", "1080", "-Upscale", "cuda", "-UpscaleAlgo", "lanczos", "-Hwdec", "cuda",
+             "-Sharpen", "off", "-Denoise", "off"],
             "upscale=cuda(lanczos)+hwdec=cuda", 1920, 1080),
         new("Qp_1080CudaCas",
             ["-Width", "1920", "-Height", "1080", "-Upscale", "cuda", "-UpscaleAlgo", "lanczos", "-Hwdec", "cuda",
-             "-Sharpen", "cas", "-SharpenStrength", "0.5"],
+             "-Sharpen", "cas", "-SharpenStrength", "0.5", "-Denoise", "off"],
             "upscale=cuda(lanczos)+hwdec=cuda+sharpen=cas", 1920, 1080),
         new("Qp_1440Cuda",
             ["-Width", "2560", "-Height", "1440", "-Upscale", "cuda", "-UpscaleAlgo", "lanczos", "-Hwdec", "cuda",
-             "-Sharpen", "cas", "-SharpenStrength", "0.5"],
+             "-Sharpen", "cas", "-SharpenStrength", "0.5", "-Denoise", "off"],
             "upscale=cuda(lanczos)+hwdec=cuda+sharpen=cas", 2560, 1440),
     ];
 
     private bool _qualityUiReady;   // erst nach dem Fuellen darf ein Wechsel als Bedienung gelten
+
+    // Der Bediener hat ein Profil gewaehlt: die Liste gehoert von da an ihm, bis der Dienst genau
+    // dieses Profil meldet (oder die Kamera gewechselt wurde). Ohne dieses Merkmal setzte der
+    // Sekundentakt des Statuslaufs die Auswahl sofort auf den laufenden Dienst zurueck - in der
+    // Bedienung sieht das aus, als springe das Menue von selbst auf den alten Wert.
+    private bool _qualityUserChoice;
 
     /// <summary>Skript, das die Qualitaetsflags eines Dienstes setzt (liegt neben dem Installer).</summary>
     private static string QualityScriptPath() => Path.Combine(
@@ -441,6 +453,9 @@ public partial class MainWindow : Window
         // Die Zoom-Meldung gehoert der Kamera: beim Wechsel darf die Zeile nicht den Wert der
         // vorigen Kamera weitertragen.
         ZoomReport.Text = Loc.T("Val_ZoomUnknown");
+        // Jede Kamera hat ihre eigene Bildqualitaet: eine offene Wahl der vorigen Kamera darf die
+        // Liste der neuen nicht besetzen - sie wird aus dem Status der neuen Kamera gefuellt.
+        _qualityUserChoice = false;
 
         var cam = _cameras[_selected];
         Log(Loc.F("Log_CameraSwitched", cam.Label, cam.PipeName));
@@ -1884,12 +1899,14 @@ public partial class MainWindow : Window
     private void FillQualityBox()
     {
         _qualityUiReady = false;
+        _qualityUserChoice = false;     // frische Liste: keine Wahl aus einer frueheren Kamera/Sprache
         try
         {
             QualityBox.Items.Clear();
             foreach (var p in QualityPresets)
                 QualityBox.Items.Add(new ComboBoxItem { Content = Loc.T(p.LabelKey), Tag = p });
             QualityBox.SelectedIndex = -1;
+            QualityHintValue.Text = string.Empty;
         }
         finally { _qualityUiReady = true; }
     }
@@ -1905,32 +1922,56 @@ public partial class MainWindow : Window
         _qualityUiReady = false;
         try
         {
+            int idx = -1;
+            string running;
             if (status?.Pipeline is { } pipe)
             {
-                int idx = -1;
                 for (int i = 0; i < QualityBox.Items.Count; i++)
                 {
                     if (QualityBox.Items[i] is ComboBoxItem it && it.Tag is QualityPreset p
                         && p.MatchPipeline == pipe && p.Width == status.Width && p.Height == status.Height)
                     { idx = i; break; }
                 }
-                QualityBox.SelectedIndex = idx;
-                QualityHintValue.Text = idx >= 0
-                    ? ""
-                    : Loc.F("Txt_QualityCurrent", pipe, status.Width, status.Height);
+                running = idx >= 0 ? "" : Loc.F("Txt_QualityCurrent", pipe, status.Width, status.Height);
             }
             else
             {
-                QualityBox.SelectedIndex = -1;
-                QualityHintValue.Text = Loc.T("Txt_QualityUnknown");
+                running = Loc.T("Txt_QualityUnknown");
             }
+
+            // Erst wenn der Dienst GENAU das gewaehlte Profil meldet, ist der Wunsch erfuellt -
+            // dann faellt das Merkmal und die Liste folgt dem Status wieder von selbst.
+            if (_qualityUserChoice && idx == QualityBox.SelectedIndex)
+                _qualityUserChoice = false;
+
+            // Solange der Bediener eine Wahl offen hat, zeigt die Liste seine Wahl und der
+            // Statuslauf laesst sie stehen; die Zeile darunter sagt, dass sie noch nicht laeuft.
+            if (_qualityUserChoice)
+            {
+                QualityHintValue.Text = PendingQualityHint();
+                return;
+            }
+
+            QualityBox.SelectedIndex = idx;
+            QualityHintValue.Text = running;
         }
         finally { _qualityUiReady = true; }
     }
 
+    /// <summary>Zeile unter der Liste, solange eine Wahl des Bedieners noch nicht am Dienst steht.</summary>
+    private string PendingQualityHint()
+        => QualityBox.SelectedItem is ComboBoxItem it && it.Tag is QualityPreset p
+            ? Loc.F("Txt_QualityPending", Loc.T(p.LabelKey))
+            : "";
+
     private void QualityBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!_qualityUiReady) return;   // Vorauswahl aus dem Status, keine Bedienung
+
+        // Ab hier ist es Bedienung: die Wahl bleibt stehen, bis der Dienst sie meldet. Ohne das
+        // ueberschrieb der naechste Statuslauf (jede Sekunde) die Auswahl wieder.
+        _qualityUserChoice = QualityBox.SelectedIndex >= 0;
+        if (_qualityUserChoice) QualityHintValue.Text = PendingQualityHint();
     }
 
     private async void QualityApply_Click(object sender, RoutedEventArgs e)
@@ -1995,7 +2036,7 @@ public partial class MainWindow : Window
             FileName = "powershell.exe",
             Arguments = string.Join(' ', argv),
             UseShellExecute = true,          // fuer "runas" zwingend
-            Verb = "runas",                  // sc.exe config braucht Adminrechte
+            Verb = "runas",                  // ImagePath des Dienstes schreiben braucht Adminrechte
             WindowStyle = ProcessWindowStyle.Hidden,
         };
 

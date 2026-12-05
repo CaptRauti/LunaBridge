@@ -280,6 +280,7 @@
     <sys:String x:Key="Txt_QualityNote">The profiles are meant for capable machines — with nothing selected everything stays as it was. The setting lives in the service and survives updates; uninstalling removes it too. What is really running is shown above under "Image quality".</sys:String>
     <sys:String x:Key="Txt_QualityUnknown">The service has not reported a pipeline yet (unreachable, or an older version).</sys:String>
     <sys:String x:Key="Txt_QualityCurrent">Running on the service: {0} at {1}×{2} — this matches no profile. "Apply" would overwrite it.</sys:String>
+    <sys:String x:Key="Txt_QualityPending">Selected: {0} — not applied yet. "Apply" writes the profile into the service.</sys:String>
     <sys:String x:Key="Qp_Off">Default — unchanged (720p, no filters)</sys:String>
     <sys:String x:Key="Qp_1080Cpu">1080p, Lanczos, CPU</sys:String>
     <sys:String x:Key="Qp_1080CpuCas">1080p, Lanczos + CAS sharpen, CPU</sys:String>

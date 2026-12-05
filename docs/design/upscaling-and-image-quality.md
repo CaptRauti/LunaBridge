@@ -1,7 +1,7 @@
 # Design note: image quality & upscaling (post-decode video pipeline)
 
-Status: **partly built** — the parts that survived the argument shipped as 1.2.1; the rest is
-still a proposal. Companion to `multi-camera-and-cross-platform.md`. That note covers *getting the
+Status: **partly built** — the parts that survived the argument shipped as 1.2.1, corrected in 1.2.2;
+the rest is still a proposal. Companion to `multi-camera-and-cross-platform.md`. That note covers *getting the
 frames out* on more OSes; this one covers *making the frames look better* and *what resolution we
 publish*, without breaking the portability goal.
 
@@ -280,7 +280,7 @@ output size, and CPU/frame from the existing `[stat ]` line.
 
 ---
 
-## 11. As built (1.2.1)
+## 11. As built (1.2.2)
 
 | Phase | State |
 |---|---|
@@ -295,10 +295,18 @@ options), which is why the change needed no new runtime and no installer rework.
 the consumers through the ring header instead of a fixed constant.
 
 **How it is switched.** `Set-LunaBridgeQuality.ps1` (also called by the client's **Apply** button)
-rewrites *only* the quality flags in the service registration with `sc.exe config` and restarts the
-service. It deliberately does not touch the virtual camera registration — recreating that would
-leave duplicate camera entries in Teams/Zoom. The installer takes the same switches and, when they
-are omitted, keeps what is already registered.
+rewrites *only* the quality flags in the service registration and restarts the service. It deliberately
+does not touch the virtual camera registration — recreating that would leave duplicate camera entries
+in Teams/Zoom. The installer takes the same switches and, when they are omitted, keeps what is already
+registered.
+
+The new `ImagePath` goes into `HKLM\SYSTEM\CurrentControlSet\Services\<name>` directly (a registry
+write of `REG_EXPAND_SZ`, exactly the type `sc.exe` would have written), and the script only reports
+success after reading the value back and comparing it. `sc.exe config` cannot be used for this: the
+path contains quoted values of its own (`--wlan-ssid "Luna Ultra …OSC"`, for the second camera also
+`--vcam-name "LunaBridge 2"`), PowerShell 5.1 does not escape embedded quotes when it calls a native
+program, so sc.exe received split arguments, printed its syntax help and exited non-zero while the
+service came back on the **unchanged** path. The adapter binding is written the same way.
 
 **The promise "an update without switches keeps the setting" was wrong in 1.2.0.** The archive was
 built and installed the same day and the service came back as 720p passthrough while the client still
@@ -309,6 +317,22 @@ the old service registration, and that function reads the existing switches out 
 binding *and* the quality flags before they touch the registration. `InstallerQualityCarryOverTests`
 pins that order so it cannot come back. Measured after the fix: install without switches over a
 registration of `--width 1920 --height 1080 --upscale cpu` → the `ImagePath` still carries all three.
+
+**1.2.2 fixed what the switch itself got wrong — both were measured on the installed 1.2.1.** (a) Every
+switch ended in `sc.exe config fehlgeschlagen`: the file was never written, the service came back on
+the old `ImagePath` (the operator sees "the service starts up cleanly again" and a warning box) and
+the profile never changed — see above for the quoting reason. (b) The client's profiles only named the
+switches they wanted, and the script keeps switches it is not given, so a profile applied after another
+one inherited its filters: switching from the CUDA+CAS profile to "1080p, Lanczos, CPU" left
+`upscale=cpu(lanczos)+hwdec=cuda+sharpen=cas` running. That chain matched no profile, so the list
+showed "not applied yet" although the service *had* restarted, and the machine kept decoding on the
+GPU. Every profile now states its complete chain (explicit `off`), which is what the labels promise.
+Measured after the fix, both switches through the client: `quality.exit` 0, then
+`upscale=cuda(lanczos)+hwdec=cuda+sharpen=cas`, then back to exactly `upscale=cpu(lanczos)`.
+`QualityProfileTests` pins the registry write, the `off` values and the completeness of every profile.
+
+**The default stays 720p/off.** Unchanged by 1.2.2 and pinned by a test: both installers default every
+quality switch to "not given", so an installation nobody touches keeps running the original path.
 
 **Open, honestly.** (a) The flags are read when the service starts, so a change costs a service
 restart (a few seconds of no picture); a live switch would need a re-init on the control channel.
