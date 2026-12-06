@@ -418,10 +418,6 @@ WLAN-Beitritt an der echten Hardware, danach Live-HEVC-Demux, Decode
 [Zwei Kameras, zwei Adapter](#zwei-kameras-zwei-adapter); Entwurf in
 [`docs/design/multi-camera-and-cross-platform.md`](docs/design/multi-camera-and-cross-platform.md).
 
-**Offen (Evaluierung):** die Luna als **Client in einem Infrastruktur-WLAN** betreiben
-(Station-Mode) — siehe
-[`docs/design/station-mode-multi-device.md`](docs/design/station-mode-multi-device.md).
-
 ## Wenn das Bild versetzt oder farblos ankommt
 
 Diagonale Treppen, mehrfach versetzte Geisterbilder, Graustufen mit Farbstich: das ist kein

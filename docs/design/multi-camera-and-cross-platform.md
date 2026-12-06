@@ -1,7 +1,6 @@
 # Design note: multiple cameras & cross-platform (Linux / macOS)
 
-Status: **evaluation** — companion to `station-mode-multi-device.md` (which covers the
-Wi-Fi/station-mode side in detail). This note covers the software architecture for
+Status: **evaluation** — this note covers the software architecture for
 "several Lunas on one PC" **and** for taking LunaBridge off Windows.
 
 Community feedback drove this: people run more than one camera, and people ask for
@@ -31,12 +30,12 @@ for axis A, the same abstraction carries axis B (each OS just supplies a differe
   A PC associated with a camera's AP locks the operator's phone out of *that* camera.
   The rule is **per camera**, so it does not get worse with N cameras — but it means
   each camera still needs its own dedicated adapter.
-- **Station mode is unconfirmed and probably absent** on the Luna (see the sibling
-  note). Work on the assumption **N cameras ⇒ N Wi-Fi adapters, N isolated AP links.**
-  Re-verify against firmware before designing anything around a shared LAN.
+- **Station mode is ruled out** on the Luna: the camera's AP is the only Wi-Fi path, so a
+  shared infrastructure LAN is not an option. Work on the assumption
+  **N cameras ⇒ N Wi-Fi adapters, N isolated AP links.**
 - **Live preview is HEVC 1280×720 @ ~30 fps, no audio** on the Wi-Fi path. Two links
   on two *separate* radios do **not** share airtime — the earlier "measure the shared
-  AP" concern only applied to the (probably impossible) station-mode-on-one-LAN case.
+  AP" concern only applied to a shared-LAN case that does not exist.
 - **Decode is an ffmpeg child process** (`FfmpegHevcDecoder` pipes Annex-B HEVC in,
   NV12 out). That is **already portable** — Linux and macOS ship ffmpeg. There is no
   need to port an MF/Media-Foundation decoder.
@@ -371,8 +370,6 @@ named app (OBS / ffmpeg / Teams) sees each.
 
 ## 10. Not decided / open
 
-- Does the camera keep station mode across power cycles (only matters if it turns out
-  to exist at all)?
 - Serial vs slot as the durable key when a camera is swapped between adapters.
 - Whether one multi-session service or N instances ships as the *first* multi-cam
   release (MVP speed vs target cleanliness — see §5).

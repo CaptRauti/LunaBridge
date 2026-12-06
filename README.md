@@ -400,10 +400,6 @@ shared ring and an ffmpeg capture from the DirectShow virtual camera.
 [Two cameras, two adapters](#two-cameras-two-adapters); design in
 [`docs/design/multi-camera-and-cross-platform.md`](docs/design/multi-camera-and-cross-platform.md).
 
-**Open (evaluation):** run the Luna as a **client in an infrastructure WLAN**
-(station mode) — see
-[`docs/design/station-mode-multi-device.md`](docs/design/station-mode-multi-device.md).
-
 ## When the picture arrives skewed or colourless
 
 Diagonal stair-steps, several times offset ghosts, greyscale with a colour cast: this is not an OBS
