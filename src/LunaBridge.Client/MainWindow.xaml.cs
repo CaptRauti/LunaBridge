@@ -2157,8 +2157,36 @@ public partial class MainWindow : Window
     }
 
     private async void QualityApply_Click(object sender, RoutedEventArgs e)
+        => await ApplyQualityAsync(geometryOnly: false);
+
+    /// <summary>
+    /// Eigener Knopf an den Geometrieschaltern. Bis hierher wirkte die Drehung nur ueber den
+    /// Anwenden-Knopf im Qualitaetsblock darueber - wer die Kaestchen umlegte, wartete auf eine
+    /// Wirkung, die ausblieb (gemeldet 2026-12-06, "hatten keine Funktion"). Dieser Knopf schreibt
+    /// ausschliesslich -Flip/-Mirror; Groesse, Skalierung und Schaerfe behaelt das Skript aus der
+    /// Registrierung, es wird also nichts anderes zurueckgesetzt.
+    /// </summary>
+    private async void TransformApply_Click(object sender, RoutedEventArgs e)
+        => await ApplyQualityAsync(geometryOnly: true);
+
+    private async Task ApplyQualityAsync(bool geometryOnly)
     {
+        var cam = _cameras[_selected];
         var preset = (QualityBox.SelectedItem as ComboBoxItem)?.Tag as QualityPreset;
+
+        if (geometryOnly)
+        {
+            // Gesperrte Schalter (Geometrie des Dienstes unbekannt) oder nichts verstellt: nichts zu tun.
+            if (!_transformUserChoice || TransformArgs().Length == 0)
+            {
+                Log(Loc.T("Rep_TransformNothing"));
+                return;
+            }
+
+            await ApplyQualityArgsAsync(cam, Loc.F("Lbl_TransformOnly", CurrentTransformFromUi().Describe()),
+                TransformArgs());
+            return;
+        }
 
         // Ohne gewaehltes Profil laesst sich immer noch die Geometrie schreiben - sonst waere
         // "Drehung an" ein Knopf, der nichts tut, solange die Liste leer steht (und leer steht sie
@@ -2171,7 +2199,6 @@ public partial class MainWindow : Window
             return;
         }
 
-        var cam = _cameras[_selected];
         var label = preset is null
             ? Loc.F("Lbl_TransformOnly", CurrentTransformFromUi().Describe())
             : Loc.T(preset.LabelKey);
@@ -2194,6 +2221,7 @@ public partial class MainWindow : Window
         }
 
         QualityApplyBtn.IsEnabled = false;
+        TransformApplyBtn.IsEnabled = false;
         Log(Loc.F("Log_QualityApplying", cam.ServiceName, label));
         try
         {
@@ -2218,7 +2246,7 @@ public partial class MainWindow : Window
                     Loc.T("Msg_QualityTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
-        finally { QualityApplyBtn.IsEnabled = true; }
+        finally { QualityApplyBtn.IsEnabled = true; TransformApplyBtn.IsEnabled = true; }
     }
 
     /// <summary>

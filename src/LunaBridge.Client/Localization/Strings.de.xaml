@@ -338,6 +338,9 @@
     <sys:String x:Key="Chk_Flip">180° drehen (Überkopf- oder Galgenmontage)</sys:String>
     <sys:String x:Key="Tip_Flip">Dreht das fertige Bild um 180°. Die Drehung passiert im Dienst, also vor virtueller Kamera, NDI-Ausgabe und Vorschau — es rechnet niemand doppelt. Pan und Tilt laufen am gedrehten Bild andersherum, damit der Regler dorthin zeigt, wo es im Bild passiert.</sys:String>
     <sys:String x:Key="Chk_Mirror">Horizontal spiegeln</sys:String>
+    <sys:String x:Key="Btn_TransformApply">Geometrie anwenden</sys:String>
+    <sys:String x:Key="Tip_TransformApply">Schreibt nur Drehung und Spiegelung in den Dienst und startet ihn neu. Größe, Skalierung und Schärfe bleiben, wie sie sind; Windows fragt nach Rechten (UAC).</sys:String>
+    <sys:String x:Key="Rep_TransformNothing">Bild-Geometrie: nichts zu ändern — die Schalter stehen schon so, wie der Dienst fährt.</sys:String>
     <sys:String x:Key="Tip_Mirror">Spiegelt das Bild horizontal (z. B. für Teleprompter-Aufbauten). Nur die Querachse läuft danach andersherum.</sys:String>
     <sys:String x:Key="Txt_TransformNone">Keine Drehung, keine Spiegelung — das Bild läuft wie von der Kamera geliefert.</sys:String>
     <sys:String x:Key="Txt_TransformRunning">Am Dienst: {0}.</sys:String>

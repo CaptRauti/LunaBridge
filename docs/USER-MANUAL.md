@@ -595,11 +595,15 @@ service computes `hflip,vflip`. `--mirror on` mirrors horizontally (`hflip`), fo
 mirror rigs. Both sit **before** the shared ring, so they are computed once and are then right for
 the virtual camera, NDI and the preview at the same time — not three times.
 
-In the app the two switches are under **Advanced → Image quality of the service** ("Rotate 180°
-(overhead)" and "Mirror horizontally"). Like scaling and sharpening they belong to the service
-registration: **Apply** writes them along with the other quality flags and restarts the service
-(UAC). As long as the running service's geometry is unknown the switches are locked — better to
-leave them alone than to accidentally cancel an existing rotation.
+In the app the two switches are under **Advanced → Image geometry** ("Rotate 180° (overhead)" and
+"Mirror horizontally"), with the **Apply geometry** button right below them. Like scaling and
+sharpening they belong to the service registration, but they have their own button: **Apply
+geometry** writes **only** `--flip`/`--mirror` and restarts the service (UAC) — size, upscaling and
+sharpening stay as they are, because the script carries over switches that are not given from the
+existing registration. The **Apply** button in the quality block above writes the geometry along
+with the selected profile. Both buttons restart the service and need administrator rights. As long
+as the running service's geometry is unknown the switches are locked — better to leave them alone
+than to accidentally cancel an existing rotation.
 
 **Pan/tilt follow the rotation.** With a rotated picture the app reverses the slider and preset
 direction automatically, so "left" really goes left. With a mirrored picture the horizontal axis is

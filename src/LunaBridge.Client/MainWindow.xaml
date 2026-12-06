@@ -257,9 +257,10 @@
                         <Separator Margin="0,10,0,8"/>
 
                         <!-- Bild-Geometrie (Block A): 180°-Drehung fuer Ueberkopf-/Galgenmontage und
-                             horizontale Spiegelung. Beides sind Schalter im Dienst ("flip", "mirror");
-                             "Anwenden" schreibt sie zusammen mit dem gewaehlten Profil und startet den
-                             Dienst neu. Die Kaestchen zeigen den Zustand des DIENSTES - was hier noch
+                             horizontale Spiegelung. Beides sind Schalter im Dienst ("flip", "mirror").
+                             Der Knopf hier schreibt NUR die Geometrie; das Skript behaelt alles
+                             andere aus der Registrierung, Skalierung und Schaerfe bleiben also
+                             stehen. Die Kaestchen zeigen den Zustand des DIENSTES - was hier noch
                              nicht steht, laeuft auch noch nicht. -->
                         <TextBlock Text="{DynamicResource Grp_Transform}" FontWeight="SemiBold" Margin="0,0,0,4"/>
                         <CheckBox x:Name="FlipCheck" Content="{DynamicResource Chk_Flip}"
@@ -269,6 +270,10 @@
                                   ToolTip="{DynamicResource Tip_Mirror}" Margin="0,2,0,0"
                                   Checked="Transform_Changed" Unchecked="Transform_Changed"/>
                         <TextBlock x:Name="TransformHintValue" Foreground="#777" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                        <Button x:Name="TransformApplyBtn" Content="{DynamicResource Btn_TransformApply}"
+                                Padding="10,4" Margin="0,6,0,0" HorizontalAlignment="Left"
+                                ToolTip="{DynamicResource Tip_TransformApply}"
+                                Click="TransformApply_Click"/>
                     </StackPanel>
                 </Expander>
                 </StackPanel>

@@ -602,11 +602,16 @@ der Dienst rechnet `hflip,vflip`. `--mirror on` spiegelt waagerecht (`hflip`), f
 und Spiegelaufbauten. Beides steckt **vor** dem Shared-Memory-Ring, also einmal gerechnet und
 danach für virtuelle Kamera, NDI und Vorschau gemeinsam richtig — nicht dreimal.
 
-In der App stehen die beiden Schalter unter **Erweitert → Bildqualität des Dienstes** („180° drehen
-(Überkopf)" und „Waagerecht spiegeln"). Sie gehören wie Skalierung und Schärfe zur
-Dienst-Registrierung: **Anwenden** schreibt sie mit den übrigen Qualitäts-Flags und startet den
-Dienst neu (UAC). Solange die Geometrie des laufenden Dienstes unbekannt ist, sind die Schalter
-gesperrt — lieber nicht anfassen als versehentlich eine bestehende Drehung aufheben.
+In der App stehen die beiden Schalter unter **Erweitert → Bild-Geometrie** („180° drehen
+(Überkopf)" und „Waagerecht spiegeln"), direkt darunter der Knopf **Geometrie anwenden**. Sie
+gehören wie Skalierung und Schärfe zur Dienst-Registrierung, haben aber ihren eigenen Knopf:
+**Geometrie anwenden** schreibt **nur** `--flip`/`--mirror` und startet den Dienst neu (UAC) —
+Größe, Skalierung und Schärfe bleiben, wie sie sind, denn das Skript übernimmt nicht angegebene
+Schalter aus der vorhandenen Registrierung. Der Knopf **Anwenden** im Qualitätsblock darüber
+schreibt die Geometrie zusätzlich mit dem gewählten Profil. Beide Knöpfe starten den Dienst neu
+und brauchen Administratorrechte. Solange die Geometrie des laufenden Dienstes unbekannt ist,
+sind die Schalter gesperrt — lieber nicht anfassen als versehentlich eine bestehende Drehung
+aufheben.
 
 **Pan/Tilt folgen der Drehung.** Bei gedrehtem Bild kehrt die App die Regler- und Preset-Richtung
 automatisch um, damit „nach links" auch nach links führt. Bei gespiegeltem Bild ist die

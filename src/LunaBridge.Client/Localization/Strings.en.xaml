@@ -338,6 +338,9 @@
     <sys:String x:Key="Chk_Flip">Rotate 180° (overhead or boom mount)</sys:String>
     <sys:String x:Key="Tip_Flip">Rotates the finished picture by 180°. The rotation happens inside the service, i.e. before the virtual camera, the NDI output and the preview — nobody computes it twice. Pan and tilt run the other way around on the rotated picture so the slider points where it happens in the frame.</sys:String>
     <sys:String x:Key="Chk_Mirror">Mirror horizontally</sys:String>
+    <sys:String x:Key="Btn_TransformApply">Apply geometry</sys:String>
+    <sys:String x:Key="Tip_TransformApply">Writes only flip and mirror into the service and restarts it. Size, upscaling and sharpening stay as they are; Windows asks for rights (UAC).</sys:String>
+    <sys:String x:Key="Rep_TransformNothing">Image geometry: nothing to change — the switches already match what the service runs.</sys:String>
     <sys:String x:Key="Tip_Mirror">Mirrors the picture horizontally (e.g. for teleprompter setups). Only the cross axis runs the other way afterwards.</sys:String>
     <sys:String x:Key="Txt_TransformNone">No rotation, no mirroring — the picture runs exactly as the camera delivers it.</sys:String>
     <sys:String x:Key="Txt_TransformRunning">On the service: {0}.</sys:String>
