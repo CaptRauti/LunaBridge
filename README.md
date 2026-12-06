@@ -187,7 +187,7 @@ both ship in the release archive and next to the client in `help\`.
 Rebuilding the release archive yourself:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.2.4
+powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.2.5
 ```
 
 ## Two cameras, two adapters
@@ -366,6 +366,7 @@ carries a `192.168.42.0/24` route, so the main adapter keeps internet/LAN.
 | 24 | Adapter binding, second round: the link re-resolves the interface GUID before **every** connection attempt (measured 2026-12-05: the same dongle moved from ifIndex 19 to 20, link dead until the service restarted); an `--if-index` without a Wi-Fi adapter is rejected instead of dying with "An invalid argument" | ✅ done (1.2.4) |
 | 25 | Profile binding in the setup wizard: **Bind profile to this adapter only** writes the camera Wi-Fi profile exclusively to the selected adapter (`interface=`, `user=all`, `autoSwitch=false`) and clears it from every other wireless adapter (measured 2026-12-05: the internet adapter has no Luna profile afterwards, both streams back at 30 fps) | ✅ done (1.2.4) |
 | 26 | Wi-Fi Direct virtual adapters are no longer offered in the adapter list (they report as wireless but can never carry a profile), and profile binding cleans up relative to the **selected** adapter instead of the stored GUID — otherwise the previously bound adapter kept the camera profile | ✅ done (1.2.4) |
+| 27 | The geometry switches act on their own **Apply geometry** button (they used to write nothing until the quality block's Apply was pressed, which read like "no function"), and a named preset slot no longer closes the client (a `{}` in a format pattern threw while drawing) | ✅ done (1.2.5) |
 
 Phases 0–5 are verified against a real Luna Ultra: BLE bootstrap and Wi-Fi join on
 the real hardware, then live HEVC demux, decode (720p30) into the
@@ -414,7 +415,7 @@ geometry problem but double operation.
 
 ```bash
 dotnet build
-dotnet test          # 460 tests, incl. a real HEVC round trip verified with ffprobe
+dotnet test          # 476 tests, incl. a real HEVC round trip verified with ffprobe
 ```
 
 ## Session hygiene (why the gimbal stays awake)

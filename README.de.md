@@ -195,7 +195,7 @@ beide liegen auch im Release-Archiv und neben dem Client in `help\`.
 Das Release-Archiv selbst bauen:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.2.4
+powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.2.5
 ```
 
 ## Zwei Kameras, zwei Adapter
@@ -383,6 +383,7 @@ LAN behält.
 | 24 | Adapterbindung, zweite Runde: der Link löst die Interface-GUID vor **jedem** Verbindungsversuch neu auf (gemessen 2026-12-05: derselbe Stick von ifIndex 19 auf 20, Link tot bis zum Dienst-Neustart), ein `--if-index` ohne WLAN-Adapter wird abgelehnt statt mit „Ein ungültiges Argument" zu sterben | ✅ fertig (1.2.4) |
 | 25 | Profilbindung im Einrichtungsassistenten: **Profil nur auf diesen Adapter binden** schreibt das Kamera-WLAN-Profil exklusiv auf den gewählten Adapter (`interface=`, `user=all`, `autoSwitch=false`) und räumt es von allen anderen Funkadaptern ab (gemessen 2026-12-05: der Internet-Adapter hat danach kein Luna-Profil mehr, beide Streams wieder 30 fps) | ✅ fertig (1.2.4) |
 | 26 | Wi-Fi-Direct-Virtualadapter stehen nicht mehr in der Adapterauswahl (sie melden sich als WLAN, können aber kein Profil tragen), und die Profilbindung räumt relativ zum **gewählten** Adapter auf statt zur gespeicherten GUID — sonst behielt der zuletzt gebundene Adapter das Kamera-Profil | ✅ fertig (1.2.4) |
+| 27 | Die Geometrieschalter wirken mit eigenem Knopf **Geometrie anwenden** (vorher schrieben sie nichts, bis der Anwenden-Knopf des Qualitätsblocks gedrückt wurde — das las sich wie „keine Funktion"), und ein benannter Preset-Slot schließt die App nicht mehr (ein `{}` im Formatmuster warf beim Zeichnen) | ✅ fertig (1.2.5) |
 
 Die Phasen 0–5 sind gegen eine echte Luna Ultra verifiziert: BLE-Bootstrap und
 WLAN-Beitritt an der echten Hardware, danach Live-HEVC-Demux, Decode
@@ -433,7 +434,7 @@ kein Geometrie-Problem, sondern Doppelbetrieb.
 
 ```bash
 dotnet build
-dotnet test          # 460 Tests, inkl. echter HEVC-Roundtrip, mit ffprobe verifiziert
+dotnet test          # 476 Tests, inkl. echter HEVC-Roundtrip, mit ffprobe verifiziert
 ```
 
 ## Session-Hygiene (warum der Gimbal wach bleibt)
