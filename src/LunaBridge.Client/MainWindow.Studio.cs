@@ -590,6 +590,9 @@ public partial class MainWindow
             Note = status?.Note,
             Patrol = PatrolDescription(),
             TrackingOffset = TrackingOffsetDescription(),
+            // Nur melden, wenn der Dienst wirklich einen Puffer haelt: WindowSeconds 0 heisst
+            // "--replay-seconds fehlt", und dann gibt es nichts zu zeigen.
+            Replay = status?.Replay is { WindowSeconds: > 0 } replay ? replay.Text : null,
         };
     }
 

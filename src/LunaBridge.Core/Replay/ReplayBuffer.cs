@@ -127,14 +127,17 @@ public sealed class ReplayBuffer
             long newest = _entries[^1].TimestampMs;
             long from = wanted >= _window ? long.MinValue : newest - (long)wanted.TotalMilliseconds;
 
-            // Neuester Keyframe innerhalb des Fensters; sonst der aelteste gehaltene. Ein Clip, der
-            // mitten in einer GOP beginnt, zeigt bis zum naechsten Keyframe nur Muell.
+            // Aeltester Keyframe innerhalb des Fensters. Der Clip soll die letzten N Sekunden
+            // zeigen, also beginnt er so frueh wie moeglich. Erst wenn im Fenster gar kein
+            // Keyframe liegt, faellt er auf den aeltesten gehaltenen Keyframe zurueck — ein
+            // laengerer Clip, der spielt, statt eines kuerzeren, der bis zum naechsten
+            // Keyframe nur Muell zeigt.
             int start = -1;
-            for (int i = _entries.Count - 1; i >= 0; i--)
+            for (int i = 0; i < _entries.Count; i++)
             {
                 if (!_entries[i].KeyFrame) continue;
-                if (_entries[i].TimestampMs >= from) { start = i; break; }
-                if (start < 0) start = i;   // aeltester gehaltener Keyframe als Rueckfall
+                if (start < 0) start = i;                                  // aeltester gehaltener Keyframe
+                if (_entries[i].TimestampMs >= from) { start = i; break; }  // aeltester im Fenster
             }
 
             bool startsAtKeyFrame = true;

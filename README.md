@@ -389,8 +389,8 @@ carries a `192.168.42.0/24` route, so the main adapter keeps internet/LAN.
 | 26 | Wi-Fi Direct virtual adapters are no longer offered in the adapter list (they report as wireless but can never carry a profile), and profile binding cleans up relative to the **selected** adapter instead of the stored GUID — otherwise the previously bound adapter kept the camera profile | ✅ done (1.2.4) |
 | 27 | The geometry switches act on their own **Apply geometry** button (they used to write nothing until the quality block's Apply was pressed, which read like "no function"), and a named preset slot no longer closes the client (a `{}` in a format pattern threw while drawing) | ✅ done (1.2.5) |
 | 28 | Clip browser: the **Recordings…** button lists the videos on the camera's memory card (`GET_FILE_LIST` cmd 13 through the **running** service session, `.mp4` + `.lrv` merged into one recording), fetches the size via a range header (`HEAD` answers `405`), downloads one after another over the camera's file service and leaves an aborted file as `.part` instead of passing a half MP4 off as complete (measured 2026-12-06: 53.4 MB byte-exact, `cmd 38` stayed silent → date from the file name) | ✅ done (1.2.6) |
-| 29 | Patrol and tracking offset: smooth movement between two preset slots (100 ms steps from the time that actually elapsed, a forced pause is discarded, the patrol holds on any manual move and when tracking switches on) plus a composition offset in **frame fractions** (±0.45) during deep tracking (`/api/patrol/*`, `Patrol`/`TrackingOffset` in `/api/status`) | 🟡 built, tests green (1.2.7) — camera reaction not measured yet |
-| 30 | Instant replay on the PC: the last seconds sit in the service's memory and are written to a clip at the press of a button (`--replay-seconds`, **Save replay** button or `Ctrl+Shift+R`, `POST /api/replay/save`, `Replay` in `/api/status`); remux to MP4/hvc1 without re-encoding | 🟡 built, tests green incl. a real ffmpeg remux (1.2.8) — not triggered against the camera yet |
+| 29 | Patrol and tracking offset: smooth movement between two preset slots (100 ms steps from the time that actually elapsed, a forced pause is discarded, the patrol holds on any manual move and when tracking switches on) plus a composition offset in **frame fractions** (±0.45) during deep tracking (`/api/patrol/*`, `Patrol`/`TrackingOffset` in `/api/status`) | 🟡 patrol measured against the camera (2026-12-06: the head moves steadily 0 ↔ 47° in ~9 s = 6°/s, 3 s hold at both ends, one cycle 22 s, `/api/patrol/start` and `/stop` both `200`) — tracking offset still backed by tests only (1.2.7) |
+| 30 | Instant replay on the PC: the last seconds sit in the service's memory and are written to a clip at the press of a button (`--replay-seconds`, **Save replay** button or `Ctrl+Shift+R`, `POST /api/replay/save`, `Replay` in `/api/status`); remux to MP4/hvc1 without re-encoding | ✅ triggered against the camera (2026-12-06, `--replay-seconds 15`): the clip holds 14.95 s / 448 frames and decodes without errors (hvc1, 1280×720, 29.97 fps); doing so turned up a fault in the buffer logic that is now fixed — `Take()` started at the newest keyframe instead of the oldest one inside the window, so the clip only held 0.0 s / 1.3 s (1.2.8) |
 
 Phases 0–5 are verified against a real Luna Ultra: BLE bootstrap and Wi-Fi join on
 the real hardware, then live HEVC demux, decode (720p30) into the
@@ -435,7 +435,7 @@ geometry problem but double operation.
 
 ```bash
 dotnet build
-dotnet test          # 546 tests, incl. a real HEVC round trip verified with ffprobe
+dotnet test          # 547 tests, incl. a real HEVC round trip verified with ffprobe
 ```
 
 ## Session hygiene (why the gimbal stays awake)

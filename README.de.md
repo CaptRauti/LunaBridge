@@ -407,8 +407,8 @@ LAN behält.
 | 26 | Wi-Fi-Direct-Virtualadapter stehen nicht mehr in der Adapterauswahl (sie melden sich als WLAN, können aber kein Profil tragen), und die Profilbindung räumt relativ zum **gewählten** Adapter auf statt zur gespeicherten GUID — sonst behielt der zuletzt gebundene Adapter das Kamera-Profil | ✅ fertig (1.2.4) |
 | 27 | Die Geometrieschalter wirken mit eigenem Knopf **Geometrie anwenden** (vorher schrieben sie nichts, bis der Anwenden-Knopf des Qualitätsblocks gedrückt wurde — das las sich wie „keine Funktion"), und ein benannter Preset-Slot schließt die App nicht mehr (ein `{}` im Formatmuster warf beim Zeichnen) | ✅ fertig (1.2.5) |
 | 28 | Clip-Browser: der Knopf **Aufnahmen…** listet die Videos auf der Kamera-Speicherkarte (`GET_FILE_LIST` cmd 13 über die **laufende** Dienst-Sitzung, `.mp4` + `.lrv` zu einer Aufnahme zusammengefasst), holt die Größe per Range-Kopf (`HEAD` antwortet `405`), lädt nacheinander über den Dateidienst der Kamera und lässt eine abgebrochene Datei als `.part` stehen, statt eine halbe MP4 als fertig auszugeben (gemessen 06.12.2026: 53,4 MB byte-genau, `cmd 38` schwieg → Datum aus dem Dateinamen) | ✅ fertig (1.2.6) |
-| 29 | Pendelfahrt und Tracking-Versatz: weiche Fahrt zwischen zwei Preset-Slots (100-ms-Schritte aus der tatsächlichen Zeit, Zwangspause verworfen, Fahrt hält bei Eingriff und beim Einschalten des Trackings an) und ein Kompositions-Versatz in **Bildanteilen** (±0,45) beim Deep Tracking (`/api/patrol/*`, `Patrol`/`TrackingOffset` in `/api/status`) | 🟡 gebaut, Tests grün (1.2.7) — Reaktion der Kamera noch nicht gemessen |
-| 30 | Instant-Replay am PC: die letzten Sekunden liegen im Speicher des Dienstes und werden auf Knopfdruck als Clip geschrieben (`--replay-seconds`, Knopf **Replay speichern** oder `Strg+Umschalt+R`, `POST /api/replay/save`, `Replay` in `/api/status`); Remux nach MP4/hvc1 ohne Neukodieren | 🟡 gebaut, Tests grün inkl. echtem ffmpeg-Remux (1.2.8) — an der Kamera noch nicht ausgelöst |
+| 29 | Pendelfahrt und Tracking-Versatz: weiche Fahrt zwischen zwei Preset-Slots (100-ms-Schritte aus der tatsächlichen Zeit, Zwangspause verworfen, Fahrt hält bei Eingriff und beim Einschalten des Trackings an) und ein Kompositions-Versatz in **Bildanteilen** (±0,45) beim Deep Tracking (`/api/patrol/*`, `Patrol`/`TrackingOffset` in `/api/status`) | 🟡 Pendelfahrt am Gerät gemessen (06.12.2026: Kopf fährt stetig 0 ↔ 47° in ~9 s = 6°/s, 3 s Halt an beiden Enden, Zyklus 22 s, `/api/patrol/start` und `/stop` je `200`) — Tracking-Versatz weiterhin nur durch Tests belegt (1.2.7) |
+| 30 | Instant-Replay am PC: die letzten Sekunden liegen im Speicher des Dienstes und werden auf Knopfdruck als Clip geschrieben (`--replay-seconds`, Knopf **Replay speichern** oder `Strg+Umschalt+R`, `POST /api/replay/save`, `Replay` in `/api/status`); Remux nach MP4/hvc1 ohne Neukodieren | ✅ am Gerät ausgelöst (06.12.2026, `--replay-seconds 15`): der Clip hat 14,95 s / 448 Frames und dekodiert fehlerfrei (hvc1, 1280×720, 29,97 fps); dabei ein Fehler in der Pufferlogik gefunden und behoben — `Take()` begann am neuesten Keyframe statt am ältesten im Fenster, der Clip enthielt dadurch nur 0,0 s bzw. 1,3 s (1.2.8) |
 
 Die Phasen 0–5 sind gegen eine echte Luna Ultra verifiziert: BLE-Bootstrap und
 WLAN-Beitritt an der echten Hardware, danach Live-HEVC-Demux, Decode
@@ -455,7 +455,7 @@ kein Geometrie-Problem, sondern Doppelbetrieb.
 
 ```bash
 dotnet build
-dotnet test          # 546 Tests, inkl. echter HEVC-Roundtrip, mit ffprobe verifiziert
+dotnet test          # 547 Tests, inkl. echter HEVC-Roundtrip, mit ffprobe verifiziert
 ```
 
 ## Session-Hygiene (warum der Gimbal wach bleibt)

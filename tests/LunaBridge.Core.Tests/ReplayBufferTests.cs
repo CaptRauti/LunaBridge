@@ -104,7 +104,7 @@ public class ReplayBufferTests
     // ---- Der Schnitt am Keyframe ------------------------------------------------------------
 
     [Fact]
-    public void TakeStartsAtTheNewestKeyframeInsideTheWindow()
+    public void TakeStartsAtTheOldestKeyframeInsideTheWindow()
     {
         var buf = new ReplayBuffer(TimeSpan.FromSeconds(10));
         buf.Add(Au(TypeIdr), 0);          // Keyframe
@@ -115,14 +115,28 @@ public class ReplayBufferTests
 
         var clip = buf.Take();
 
-        // Ab dem zweiten Keyframe (300 ms): der erste waere ausserhalb ... nein, innerhalb - aber der
-        // neueste im Fenster gewinnt, damit der Clip so kurz wie moeglich und trotzdem komplett ist.
-        Assert.Equal(2, clip.AccessUnits.Count);
-        Assert.Equal(300, clip.StartTimestampMs);
+        // Das ganze Fenster ab dem aeltesten Keyframe. "Die letzten 10 s" heisst 10 s und nicht
+        // "seit dem letzten Keyframe": sonst kommt bei einem 15-s-Fenster nur die angefangene GOP
+        // heraus — am Geraet gemessen 0,0 s bzw. 1,3 s statt 15 s.
+        Assert.Equal(5, clip.AccessUnits.Count);
+        Assert.Equal(0, clip.StartTimestampMs);
         Assert.Equal(400, clip.EndTimestampMs);
         Assert.True(clip.StartsAtKeyFrame);
-        Assert.Equal(3, clip.LeadingUnitsDropped);
-        Assert.Equal(0.1, clip.Seconds, 3);
+        Assert.Equal(0, clip.LeadingUnitsDropped);
+        Assert.Equal(0.4, clip.Seconds, 3);
+    }
+
+    [Fact]
+    public void TakeFallsBackToTheOldestHeldKeyframeWhenTheWindowHasNone()
+    {
+        var buf = new ReplayBuffer(TimeSpan.FromSeconds(60));
+        buf.Add(Au(TypeIdr), 0);                                          // einziger Keyframe
+        for (int i = 1; i <= 9; i++) buf.Add(Au(TypeSlice), i * 1000);    // bis 9 s
+
+        var clip = buf.Take(seconds: 2);   // Fenster 7..9 s - darin liegt kein Keyframe
+
+        Assert.Equal(0, clip.StartTimestampMs);   // laenger als gefordert, dafuer dekodierbar
+        Assert.True(clip.StartsAtKeyFrame);
     }
 
     [Fact]

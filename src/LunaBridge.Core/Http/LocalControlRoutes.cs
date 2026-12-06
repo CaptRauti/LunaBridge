@@ -249,6 +249,13 @@ public sealed record LocalControlStatus
     /// </summary>
     public string? TrackingOffset { get; init; }
 
+    /// <summary>
+    /// The instant replay buffer as one line ("15,0 s / 10,9 MB gepuffert (Fenster 15 s)"), null while
+    /// the service runs without a buffer (<c>--replay-seconds</c> fehlt oder ist 0). A caller can tell
+    /// "off" from "the service is too old to know this field".
+    /// </summary>
+    public string? Replay { get; init; }
+
     /// <summary>The status line as JSON — what the HTTP layer writes out.</summary>
     public string ToJson() => JsonSerializer.Serialize(this, LocalControlJson.Options);
 }
