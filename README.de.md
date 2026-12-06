@@ -54,6 +54,13 @@ unter 15 % fällt, die Karte fast voll ist oder der Sensor heiß läuft.
 *Warum man das braucht:* Der Akku stirbt mitten in der Sitzung, die Karte läuft voll — beides ist
 vorhersehbar, die Kamera weiß es längst, sie sagt es am PC nur nie.
 
+**Aufnahmen von der Karte holen, ohne sie herauszunehmen.**
+Der Clip-Browser (**Aufnahmen…**) listet die Videos auf der Kamera-Speicherkarte — Datum, Länge und
+Größe — und lädt sie direkt auf den Rechner, über den Dateidienst der Kamera im eigenen WLAN. Auf der
+Karte wird dabei nichts verändert: kein Löschen, kein Überschreiben.
+*Warum man das braucht:* Die Speicherkarte sitzt in der Kamera, und die Kamera hängt am Galgen — sie
+herauszunehmen hieße: Aufnahme unterbrechen, Kamera abbauen, Karte suchen.
+
 **Überkopf und Spiegel.**
 `--flip` dreht das Bild um 180° für Galgen- und Überkopfmontage, `--mirror` spiegelt waagerecht;
 die App kehrt die Pan/Tilt-Richtung passend um, damit „links" auch links bleibt.
@@ -195,7 +202,7 @@ beide liegen auch im Release-Archiv und neben dem Client in `help\`.
 Das Release-Archiv selbst bauen:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.2.5
+powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.2.6
 ```
 
 ## Zwei Kameras, zwei Adapter
@@ -384,6 +391,7 @@ LAN behält.
 | 25 | Profilbindung im Einrichtungsassistenten: **Profil nur auf diesen Adapter binden** schreibt das Kamera-WLAN-Profil exklusiv auf den gewählten Adapter (`interface=`, `user=all`, `autoSwitch=false`) und räumt es von allen anderen Funkadaptern ab (gemessen 2026-12-05: der Internet-Adapter hat danach kein Luna-Profil mehr, beide Streams wieder 30 fps) | ✅ fertig (1.2.4) |
 | 26 | Wi-Fi-Direct-Virtualadapter stehen nicht mehr in der Adapterauswahl (sie melden sich als WLAN, können aber kein Profil tragen), und die Profilbindung räumt relativ zum **gewählten** Adapter auf statt zur gespeicherten GUID — sonst behielt der zuletzt gebundene Adapter das Kamera-Profil | ✅ fertig (1.2.4) |
 | 27 | Die Geometrieschalter wirken mit eigenem Knopf **Geometrie anwenden** (vorher schrieben sie nichts, bis der Anwenden-Knopf des Qualitätsblocks gedrückt wurde — das las sich wie „keine Funktion"), und ein benannter Preset-Slot schließt die App nicht mehr (ein `{}` im Formatmuster warf beim Zeichnen) | ✅ fertig (1.2.5) |
+| 28 | Clip-Browser: der Knopf **Aufnahmen…** listet die Videos auf der Kamera-Speicherkarte (`GET_FILE_LIST` cmd 13 über die **laufende** Dienst-Sitzung, `.mp4` + `.lrv` zu einer Aufnahme zusammengefasst), holt die Größe per Range-Kopf (`HEAD` antwortet `405`), lädt nacheinander über den Dateidienst der Kamera und lässt eine abgebrochene Datei als `.part` stehen, statt eine halbe MP4 als fertig auszugeben (gemessen 06.12.2026: 53,4 MB byte-genau, `cmd 38` schwieg → Datum aus dem Dateinamen) | ✅ fertig (1.2.6) |
 
 Die Phasen 0–5 sind gegen eine echte Luna Ultra verifiziert: BLE-Bootstrap und
 WLAN-Beitritt an der echten Hardware, danach Live-HEVC-Demux, Decode
@@ -434,7 +442,7 @@ kein Geometrie-Problem, sondern Doppelbetrieb.
 
 ```bash
 dotnet build
-dotnet test          # 476 Tests, inkl. echter HEVC-Roundtrip, mit ffprobe verifiziert
+dotnet test          # 497 Tests, inkl. echter HEVC-Roundtrip, mit ffprobe verifiziert
 ```
 
 ## Session-Hygiene (warum der Gimbal wach bleibt)

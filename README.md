@@ -52,6 +52,13 @@ battery drops below 15 %, the card is nearly full or the sensor runs hot.
 *Why you want this:* the battery dies in the middle of a session, and the card fills up; both are
 knowable beforehand — the camera already knows, it just never says so on the PC.
 
+**Pull recordings off the card without removing it.**
+The clip browser (**Recordings…**) lists the videos on the camera's memory card — date, length and
+size — and downloads them straight to the PC over the camera's own Wi-Fi file service. Nothing on the
+card is touched: no delete, no overwrite.
+*Why you need it:* the card sits inside the camera, and the camera is up on the rig — pulling it means
+stopping the recording, dismantling the rig and hunting for a card reader.
+
 **Overhead and mirror.**
 `--flip` rotates the picture 180° for boom and overhead rigs, `--mirror` mirrors horizontally; the app
 reverses the pan/tilt direction to match, so "left" stays left.
@@ -187,7 +194,7 @@ both ship in the release archive and next to the client in `help\`.
 Rebuilding the release archive yourself:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.2.5
+powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.2.6
 ```
 
 ## Two cameras, two adapters
@@ -367,6 +374,7 @@ carries a `192.168.42.0/24` route, so the main adapter keeps internet/LAN.
 | 25 | Profile binding in the setup wizard: **Bind profile to this adapter only** writes the camera Wi-Fi profile exclusively to the selected adapter (`interface=`, `user=all`, `autoSwitch=false`) and clears it from every other wireless adapter (measured 2026-12-05: the internet adapter has no Luna profile afterwards, both streams back at 30 fps) | ✅ done (1.2.4) |
 | 26 | Wi-Fi Direct virtual adapters are no longer offered in the adapter list (they report as wireless but can never carry a profile), and profile binding cleans up relative to the **selected** adapter instead of the stored GUID — otherwise the previously bound adapter kept the camera profile | ✅ done (1.2.4) |
 | 27 | The geometry switches act on their own **Apply geometry** button (they used to write nothing until the quality block's Apply was pressed, which read like "no function"), and a named preset slot no longer closes the client (a `{}` in a format pattern threw while drawing) | ✅ done (1.2.5) |
+| 28 | Clip browser: the **Recordings…** button lists the videos on the camera's memory card (`GET_FILE_LIST` cmd 13 through the **running** service session, `.mp4` + `.lrv` merged into one recording), fetches the size via a range header (`HEAD` answers `405`), downloads one after another over the camera's file service and leaves an aborted file as `.part` instead of passing a half MP4 off as complete (measured 2026-12-06: 53.4 MB byte-exact, `cmd 38` stayed silent → date from the file name) | ✅ done (1.2.6) |
 
 Phases 0–5 are verified against a real Luna Ultra: BLE bootstrap and Wi-Fi join on
 the real hardware, then live HEVC demux, decode (720p30) into the
@@ -415,7 +423,7 @@ geometry problem but double operation.
 
 ```bash
 dotnet build
-dotnet test          # 476 tests, incl. a real HEVC round trip verified with ffprobe
+dotnet test          # 497 tests, incl. a real HEVC round trip verified with ffprobe
 ```
 
 ## Session hygiene (why the gimbal stays awake)
