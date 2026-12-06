@@ -59,6 +59,12 @@ card is touched: no delete, no overwrite.
 *Why you need it:* the card sits inside the camera, and the camera is up on the rig — pulling it means
 stopping the recording, dismantling the rig and hunting for a card reader.
 
+**The last seconds are not gone.**
+The service keeps the camera's last seconds in memory; a button press (**Save replay**,
+`Ctrl+Shift+R`) writes them to disk as a clip — without touching the camera and without interrupting
+the recording. The cut is at the keyframe, repackaged instead of re-encoded.
+*Why you want this:* the best moment of the session is the one you did not press record for.
+
 **Overhead and mirror.**
 `--flip` rotates the picture 180° for boom and overhead rigs, `--mirror` mirrors horizontally; the app
 reverses the pan/tilt direction to match, so "left" stays left.
@@ -382,7 +388,9 @@ carries a `192.168.42.0/24` route, so the main adapter keeps internet/LAN.
 | 25 | Profile binding in the setup wizard: **Bind profile to this adapter only** writes the camera Wi-Fi profile exclusively to the selected adapter (`interface=`, `user=all`, `autoSwitch=false`) and clears it from every other wireless adapter (measured 2026-12-05: the internet adapter has no Luna profile afterwards, both streams back at 30 fps) | ✅ done (1.2.4) |
 | 26 | Wi-Fi Direct virtual adapters are no longer offered in the adapter list (they report as wireless but can never carry a profile), and profile binding cleans up relative to the **selected** adapter instead of the stored GUID — otherwise the previously bound adapter kept the camera profile | ✅ done (1.2.4) |
 | 27 | The geometry switches act on their own **Apply geometry** button (they used to write nothing until the quality block's Apply was pressed, which read like "no function"), and a named preset slot no longer closes the client (a `{}` in a format pattern threw while drawing) | ✅ done (1.2.5) |
+| 28 | Clip browser: the **Recordings…** button lists the videos on the camera's memory card (`GET_FILE_LIST` cmd 13 through the **running** service session, `.mp4` + `.lrv` merged into one recording), fetches the size via a range header (`HEAD` answers `405`), downloads one after another over the camera's file service and leaves an aborted file as `.part` instead of passing a half MP4 off as complete (measured 2026-12-06: 53.4 MB byte-exact, `cmd 38` stayed silent → date from the file name) | ✅ done (1.2.6) |
 | 29 | Patrol and tracking offset: smooth movement between two preset slots (100 ms steps from the time that actually elapsed, a forced pause is discarded, the patrol holds on any manual move and when tracking switches on) plus a composition offset in **frame fractions** (±0.45) during deep tracking (`/api/patrol/*`, `Patrol`/`TrackingOffset` in `/api/status`) | 🟡 built, tests green (1.2.7) — camera reaction not measured yet |
+| 30 | Instant replay on the PC: the last seconds sit in the service's memory and are written to a clip at the press of a button (`--replay-seconds`, **Save replay** button or `Ctrl+Shift+R`, `POST /api/replay/save`, `Replay` in `/api/status`); remux to MP4/hvc1 without re-encoding | 🟡 built, tests green incl. a real ffmpeg remux (1.2.8) — not triggered against the camera yet |
 
 Phases 0–5 are verified against a real Luna Ultra: BLE bootstrap and Wi-Fi join on
 the real hardware, then live HEVC demux, decode (720p30) into the
@@ -431,7 +439,7 @@ geometry problem but double operation.
 
 ```bash
 dotnet build
-dotnet test          # 528 tests, incl. a real HEVC round trip verified with ffprobe
+dotnet test          # 546 tests, incl. a real HEVC round trip verified with ffprobe
 ```
 
 ## Session hygiene (why the gimbal stays awake)
