@@ -440,6 +440,9 @@ NDI Studio Monitor die NDI-Quelle „RECHNERNAME (LunaBridge)“.</sys:String>
 Eine Kamera braucht einen eigenen WLAN-Adapter: ein Adapter kann nicht gleichzeitig im Hausnetz und im Kamera-Netz sein.</sys:String>
     <sys:String x:Key="Help_HeadHead">Kamera-Kopf</sys:String>
     <sys:String x:Key="Help_Head">Regler ziehen und loslassen — der Kopf fährt die Stellung an. „Winkel lesen“ holt die tatsächliche Stellung zurück, „Mitte“ setzt 0°/0°/0°. Schläft der Kopf, weckt ihn „Kopf wecken“.</sys:String>
+    <sys:String x:Key="Help_MotionHead">Pendelfahrt und Tracking-Versatz</sys:String>
+    <sys:String x:Key="Help_Motion">Pendelfahrt: „Von“ und „bis“ sind zwei Preset-Slots, dazu Tempo (Grad/s) und Halt je Ende — „Fahrt starten“ pendelt weich zwischen beiden. Jeder Eingriff am Kopf und das Einschalten des Trackings halten die Fahrt an; derselbe Knopf setzt an derselben Stelle fort, ein zweiter Klick beendet sie.
+Tracking-Versatz: „Versatz beim Tracking halten“ plus X/Y lässt die verfolgte Person neben der Mitte stehen (Wert in Bildanteilen, nicht in Grad). Er läuft nur mit Deep Tracking und braucht einmal eine gelesene Kopfstellung („Winkel lesen“).</sys:String>
     <sys:String x:Key="Help_TroubleHead">Wenn etwas klemmt</sys:String>
     <sys:String x:Key="Help_Trouble">• Kein Bild: „Neu verbinden“ (bzw. „Verbinden“) im Hauptfenster, dann „WLAN verbinden“.
 • Ein anderes Programm hält die Kamera: Windows lässt nur einen Zugriff zu — das andere Programm schließen.
@@ -488,6 +491,47 @@ Handbuch      help\ neben dem Programm</sys:String>
     <sys:String x:Key="Rep_ReplayNotReady">Der Instant-Replay-Puffer ist noch nicht gebaut — es wurde nichts gespeichert.</sys:String>
     <sys:String x:Key="Val_ActivePreset">aktives Preset: {0}</sys:String>
     <sys:String x:Key="Val_NoActivePreset">aktives Preset: —</sys:String>
+
+    <!-- Pendelfahrt und Tracking-Versatz -->
+    <sys:String x:Key="Grp_Patrol">Pendelfahrt</sys:String>
+    <sys:String x:Key="Lb_PatrolFrom">Von</sys:String>
+    <sys:String x:Key="Lb_PatrolTo">bis</sys:String>
+    <sys:String x:Key="Lb_PatrolSpeed">Tempo</sys:String>
+    <sys:String x:Key="Lb_PatrolDwell">Halt je Ende</sys:String>
+    <sys:String x:Key="Tip_PatrolSlot">Endpunkt der Fahrt — zwei verschiedene, gespeicherte Presets wählen. Während der Fahrt ist die Auswahl gesperrt.</sys:String>
+    <sys:String x:Key="Tip_PatrolSpeed">Winkelgeschwindigkeit der Fahrt in Grad pro Sekunde.</sys:String>
+    <sys:String x:Key="Tip_PatrolDwell">Wie lange die Kamera an jedem Ende stehen bleibt.</sys:String>
+    <sys:String x:Key="Tip_PatrolStart">Startet die Fahrt zwischen den beiden Endpunkten. Ein erneuter Klick stoppt sie.</sys:String>
+    <sys:String x:Key="Btn_PatrolStart">Fahrt starten</sys:String>
+    <sys:String x:Key="Btn_PatrolStop">Fahrt stoppen</sys:String>
+    <sys:String x:Key="Txt_PatrolNote">Fährt weich zwischen zwei gespeicherten Positionen hin und her. Jeder Eingriff am Kopf und das Einschalten des Trackings halten die Fahrt an; mit demselben Knopf läuft sie weiter.</sys:String>
+    <sys:String x:Key="Patrol_Idle">Aus.</sys:String>
+    <sys:String x:Key="Patrol_Running">Pendelt Slot {0} ↔ Slot {1}: {2} Grad/s, {3} s Halt je Ende — ein Durchlauf {4} s.</sys:String>
+    <sys:String x:Key="Patrol_Paused">Angehalten: {0} — „Fahrt stoppen" fährt weiter, ein zweiter Klick beendet.</sys:String>
+    <sys:String x:Key="Patrol_PausedHint">Angehalten — Fahrt stoppen setzt fort.</sys:String>
+    <sys:String x:Key="Patrol_MissingSlot">Slot {0} ist leer. Erst eine Position darauf speichern (Rechtsklick auf den Slot).</sys:String>
+    <sys:String x:Key="Patrol_SameSpot">Beide Endpunkte sind dieselbe Stelle — eine Fahrt ohne Weg gibt es nicht.</sys:String>
+    <sys:String x:Key="Patrol_HeldByManual">Eingriff am Kopf</sys:String>
+    <sys:String x:Key="Patrol_HeldByTracking">Tracking läuft</sys:String>
+    <sys:String x:Key="Patrol_DegPerSec">{0} Grad/s</sys:String>
+    <sys:String x:Key="Patrol_Seconds">{0} s</sys:String>
+    <sys:String x:Key="Act_PatrolStart">Fahrt starten (Slot {0} ↔ Slot {1})</sys:String>
+    <sys:String x:Key="Act_PatrolStop">Fahrt stoppen</sys:String>
+    <sys:String x:Key="Act_PatrolResume">Fahrt fortsetzen</sys:String>
+    <sys:String x:Key="Act_PatrolStep">Fahrt</sys:String>
+    <sys:String x:Key="Log_PatrolHeld">Fahrt angehalten: {0}.</sys:String>
+
+    <sys:String x:Key="Grp_Offset">Tracking-Versatz</sys:String>
+    <sys:String x:Key="Lb_OffsetHold">Versatz beim Tracking halten</sys:String>
+    <sys:String x:Key="Tip_OffsetHold">Hält die verfolgte Person neben der Bildmitte, damit am Rand Platz für Einblendungen bleibt.</sys:String>
+    <sys:String x:Key="Lb_OffsetX">X</sys:String>
+    <sys:String x:Key="Lb_OffsetY">Y</sys:String>
+    <sys:String x:Key="Tip_OffsetX">Versatz nach rechts, als Anteil der Bildbreite — negativ heißt nach links.</sys:String>
+    <sys:String x:Key="Tip_OffsetY">Versatz nach unten, als Anteil der Bildhöhe — negativ heißt nach oben.</sys:String>
+    <sys:String x:Key="Txt_OffsetNote">Wirkt nur, während das Deep Tracking läuft. Der Versatz wird in kleinen Schritten nachgeführt; wie weit er sich wirklich hält, hängt davon ab, wie stark die Kamera selbst nachregelt — am Gerät nachzumessen.</sys:String>
+    <sys:String x:Key="Act_OffsetStep">Tracking-Versatz</sys:String>
+    <sys:String x:Key="Log_OffsetNeedsAngle">Tracking-Versatz: zuerst die Kopfstellung lesen (Knopf „Winkel lesen"), sonst fehlt dem Versatz die Grundstellung.</sys:String>
+    <sys:String x:Key="Log_SettingsSaveFailed">Einstellungen nicht gespeichert: {0}</sys:String>
 
     <!-- Tally: wer greift das Bild ab, und läuft eine Aufnahme? -->
     <sys:String x:Key="Tally_Rec">REC</sys:String>

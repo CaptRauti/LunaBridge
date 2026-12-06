@@ -34,6 +34,15 @@ public enum LocalControlAction
     /// <summary>POST /api/tracking/toggle</summary>
     TrackingToggle,
 
+    /// <summary>POST /api/patrol/start — starts the smooth patrol between two presets.</summary>
+    PatrolStart,
+
+    /// <summary>POST /api/patrol/stop</summary>
+    PatrolStop,
+
+    /// <summary>POST /api/patrol/toggle</summary>
+    PatrolToggle,
+
     /// <summary>POST /api/replay/save — writes the instant-replay buffer to disk.</summary>
     ReplaySave,
 }
@@ -91,6 +100,9 @@ public static class LocalControlRoutes
             "/api/recording/stop" => LocalControlAction.RecordingStop,
             "/api/recording/toggle" => LocalControlAction.RecordingToggle,
             "/api/tracking/toggle" => LocalControlAction.TrackingToggle,
+            "/api/patrol/start" => LocalControlAction.PatrolStart,
+            "/api/patrol/stop" => LocalControlAction.PatrolStop,
+            "/api/patrol/toggle" => LocalControlAction.PatrolToggle,
             "/api/replay/save" => LocalControlAction.ReplaySave,
             _ => LocalControlAction.NotFound,
         };
@@ -224,6 +236,18 @@ public sealed record LocalControlStatus
 
     /// <summary>Anything the operator should know, e.g. why an action did not happen.</summary>
     public string? Note { get; init; }
+
+    /// <summary>
+    /// The smooth patrol as one line ("Patrol 1 ↔ 3, 6 deg/s, 3 s hold") while it runs, null when it
+    /// is off. A caller can tell "off" from "the service is too old to know this field".
+    /// </summary>
+    public string? Patrol { get; init; }
+
+    /// <summary>
+    /// The framing offset that is being held during tracking ("X +0.15 / Y 0"), null while tracking
+    /// runs without one or without the camera link. Frame fractions, not degrees — see the manual.
+    /// </summary>
+    public string? TrackingOffset { get; init; }
 
     /// <summary>The status line as JSON — what the HTTP layer writes out.</summary>
     public string ToJson() => JsonSerializer.Serialize(this, LocalControlJson.Options);

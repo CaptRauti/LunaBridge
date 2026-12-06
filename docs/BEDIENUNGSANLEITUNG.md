@@ -722,6 +722,9 @@ nur auf ausdrücklichen Wunsch.
 | `POST /api/recording/stop` | Aufnahme stoppen |
 | `POST /api/recording/toggle` | Aufnahme umschalten |
 | `POST /api/tracking/toggle` | Deep Tracking umschalten |
+| `POST /api/patrol/start` | Pendelfahrt starten (Endpunkte und Tempo aus den Einstellungen) |
+| `POST /api/patrol/stop` | Pendelfahrt beenden (nicht pausieren — eine Fernsteuerung hat keinen Fortsetzen-Knopf) |
+| `POST /api/patrol/toggle` | Pendelfahrt umschalten |
 | `POST /api/replay/save` | Instant-Replay-Puffer speichern |
 | `GET /api/status` | Zustand als JSON |
 
@@ -739,6 +742,9 @@ curl.exe -s http://127.0.0.1:17823/api/status | jq
 # Preset 3 anfahren, Aufnahme umschalten
 curl.exe -s -X POST http://127.0.0.1:17823/api/preset/3
 curl.exe -s -X POST http://127.0.0.1:17823/api/recording/toggle
+
+# Pendelfahrt an und wieder aus
+curl.exe -s -X POST http://127.0.0.1:17823/api/patrol/toggle
 ```
 
 In **Bitfocus Companion** genügt ein *Generic HTTP*-Knopf mit `POST` auf
@@ -922,6 +928,92 @@ Abgesichert durch Unit-Tests (`tests/LunaBridge.Core.Tests/ClipBrowserTests.cs`,
 umgesetzt — die Liste zeigt Name, Datum, Länge und Größe, kein Standbild. Und solange die Kamera
 cmd 38 nicht beantwortet, bleibt die Spalte `Länge` leer; das ist eine Eigenschaft der Kamera, keine
 Auslassung.
+
+---
+
+## 23. Pendelfahrt und Tracking-Versatz
+
+Zwei Bausteine fürs Bild, die zusammengehören: die Kamera soll sich **von selbst bewegen** (zwischen
+zwei Positionen pendeln) — und wenn sie einer Person folgt, soll die Person **nicht mittig**, sondern
+kompositorisch sauber im Bild stehen. Beide sitzen im **Erweitert**-Bereich des Hauptfensters.
+
+### Pendelfahrt („Smooth Patrol")
+
+Zwei gespeicherte Positionen, dazwischen hin und her — langsam und gleichmäßig, nicht in Sprüngen.
+Die Endpunkte sind **Preset-Slots**: *Von* und *bis* wählen (1–6), dazu `Tempo` in Grad je Sekunde
+und `Halt je Ende` in Sekunden. Der Knopf **Fahrt starten** beginnt, **Fahrt stoppen** beendet.
+
+| Feld | Bereich | Vorgabe |
+|---|---|---|
+| Tempo | 0,5 … 60 Grad/s (darunter Stillstand, darüber ein Sprung) | 6 |
+| Halt je Ende | 0 … 3600 s | 3 |
+
+**Warum das nicht ruckelt.** Die App schickt alle **100 ms** eine neue Sollstellung, berechnet aus
+der *tatsächlich* vergangenen Zeit — nicht aus einem festen Raster. Verschluckt Windows einen Tick,
+bekommt die Kamera einen größeren Schritt und die Fahrt bleibt gleich schnell; sie wird nicht
+langsamer. Nach einer Zwangspause (Zuklappen des Rechners) wird ein Schritt über einer halben
+Sekunde **verworfen** statt nachgeholt — sonst wäre die Fahrt in einem Satz weitergesprungen.
+
+**Anhalten statt kämpfen.** Jeder Eingriff am Kopf — **Zentrieren**, ein Preset anfahren, ein Zug am
+Achsenregler — hält die Fahrt **an**, statt dass zwei Stellen gegeneinander regeln. Dasselbe gilt,
+sobald das **Deep Tracking** einschaltet: der Kopf wird dann gebraucht. In beiden Fällen steht in der
+Zustandszeile, *warum* angehalten wurde („Eingriff am Kopf", „Tracking läuft"). Ein Klick auf
+**Fahrt stoppen** setzt an derselben Stelle fort, ein zweiter beendet ganz.
+
+**Was nicht geht.** Während die Fahrt läuft, sind Endpunkte, Tempo und Halt **gesperrt** (ein
+Umstellen mitten in der Fahrt würde den laufenden Regelkreis auf halber Strecke umlenken). `Von` und
+`bis` dürfen nicht dieselbe Stelle sein, und ein leerer Slot wird gemeldet statt still angefahren.
+Die Fahrt gehört **zur Kamera** — ihre Einstellung liegt in `settings.json` unter dem Kanalnamen des
+Dienstes, und ein Kanalwechsel holt sie sich (und hält eine laufende Fahrt an).
+
+### Tracking-Versatz (Komposition beim Deep Tracking)
+
+Das Deep Tracking zentriert die verfolgte Person von sich aus. Für die Drittel-Regel soll sie aber
+**neben** der Mitte stehen. Der Haken **Versatz beim Tracking halten** schaltet das ein, die Regler
+`X` (rechts/links) und `Y` (oben/unten) stellen die Richtung ein.
+
+**Der Versatz ist in Bildanteilen, nicht in Grad.** `X = 0,15` heißt „ein Siebtel Bildbreite nach
+rechts" — und das bleibt dieselbe Komposition, ob gerade weit oder tele gefahren wird. In Grad wäre
+derselbe Wert im Tele ein völlig anderes Bild. Der Reglerbereich ist ±0,45 (bei 0,45 sitzt die
+Person schon fast am Rand).
+
+| Schraube | Vorgabe | Bedeutung |
+|---|---|---|
+| Grad je Bildbreite | 40 | wie viel Schwenk eine volle Bildbreite ist (Objektiv-abhängig — bis zur Messung eine Schätzung) |
+| Höchstgeschwindigkeit | 4 Grad/s | damit ein großer Fehler nicht als Sprung ankommt |
+| Totband | 0,02 | darunter wird gar nicht nachgeführt (zappelt sonst um den Zielpunkt) |
+
+**Er fährt kleine Schritte auf die zuletzt befohlene Stellung**, keine absolute Vorgabe: die Kamera
+regelt gleichzeitig selbst gegen, und der Sekundentakt des Dienstes meldet keinen Winkel. Ein Schritt
+geht alle **250 ms** heraus. Der Versatz ist auf ±20 Grad je Achse **begrenzt** — eine Kamera, deren
+eigener Regler den Fehler nicht abbaut, triebe den Kopf sonst Schritt für Schritt an den Anschlag.
+Der Versatz ist eine Komposition, keine Dauerfahrt.
+
+**Vor der ersten Bewegung eine Grundstellung.** Ohne eine gelesene Kopfstellung wäre der erste
+Schritt eine absolute Vorgabe aus dem Nichts. Deshalb meldet die App einmal „zuerst die Kopfstellung
+lesen" — ein Klick auf **Winkel lesen** (oder **Zentrieren**, oder ein Preset) gibt dem Versatz den
+Ausgangspunkt. Ohne Tracking läuft der Versatz nicht: es gibt dann kein Rechteck und keine Person.
+
+### Über den lokalen Steuer-Endpoint
+
+`POST /api/patrol/start`, `/api/patrol/stop` und `/api/patrol/toggle` schalten die Fahrt (§19). In
+`GET /api/status` stehen ihre Zustände als die Felder **`Patrol`** („Pendelt Slot 1 ↔ Slot 3 …",
+fehlt, wenn die Fahrt aus ist) und **`TrackingOffset`** („X +0,15 / Y 0", fehlt ohne laufenden
+Versatz) — so kann eine Regie „aus" von „das Feld kennt der Dienst nicht" unterscheiden.
+
+### Stand der Prüfung
+
+Beides ist durch **Unit-Tests** abgesichert (`tests/LunaBridge.Core.Tests/PatrolRunnerTests.cs`,
+`TrackingOffsetTests.cs`): Geradlinigkeit und Zeitverlauf der Fahrt, Wenden und Verweilen, die
+Zwangspause, die Richtung und Drosselung des Versatzes, seine Begrenzung und das Totband.
+
+**An der echten Kamera ist beides noch nicht nachgemessen.** Bei der Fahrt ist die Frage, ob der
+Gimbal die 100-ms-Schritte so annimmt, dass das Bild weich läuft. Beim Versatz ist es die
+Reaktion der Kamera auf die Nachführung: die Kamera regelt gleichzeitig selbst gegen, der erreichte
+Versatz ist deshalb das Ergebnis **beider** Regelkreise und nicht vorhersagbar. Auch die
+Vorzeichenannahmen (in welche Richtung ein positiver Winkel die Person im Bild schiebt) folgen dem
+üblichen Luna-Protokoll und sind an einer echten Person noch nicht bestätigt — das ist der nächste
+Messschritt, kein fertig gemeldetes Ergebnis.
 
 ---
 

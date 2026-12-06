@@ -503,6 +503,11 @@ public partial class MainWindow : Window
         // Die Preset-Leiste gehoert der Kamera: der gewechselte Kanal bringt seinen eigenen Satz.
         RefreshPresetBar();
 
+        // Pendelfahrt und Versatz haengen an der Kamera: der Kanalwechsel holt ihre Einstellungen
+        // und stoppt eine laufende Fahrt (sie wuerde sonst die neue Kamera mit den alten Endpunkten
+        // fahren).
+        ReloadPatrolForCamera();
+
         // Kopfstellung LESEN statt raten: der Regler soll zeigen, wo die neue Kamera steht.
         await RunAsync(Loc.T("Act_ReadAngles"), () => cam.Client.GetAngleAsync(), ApplyAngle);
     }
@@ -921,6 +926,11 @@ public partial class MainWindow : Window
         PitchSlider.Value = 0;
         UpdateAngleLabels();
 
+        // Zentrieren faehrt den Kopf — die Pendelfahrt haelt an. Und 0/0 ist eine bekannte
+        // Grundstellung, auf der der Tracking-Versatz aufsetzen kann.
+        PausePatrolForManualInput();
+        NoteOffsetBase(0, 0);
+
         await RunAsync(Loc.T("Act_Center"), () => Client.SetAngleAsync(0, 0, 0));
         _sentYaw = 0; _sentPitch = 0;
     }
@@ -1002,6 +1012,10 @@ public partial class MainWindow : Window
     /// </summary>
     private async Task SendAngleAsync()
     {
+        // Ein Eingriff am Kopf hat Vorrang: die Pendelfahrt haelt an, statt gegen den Bediener zu
+        // fahren. Sie laeuft erst nach „Fortsetzen" weiter.
+        PausePatrolForManualInput();
+
         if (_gimbalBusy) { _gimbalPending = true; return; }
 
         _gimbalBusy = true;
@@ -1662,6 +1676,11 @@ public partial class MainWindow : Window
         if (response.Yaw is { } y) YawSlider.Value = y;
         if (response.Pitch is { } p) PitchSlider.Value = p;
         UpdateAngleLabels();
+
+        // Eine gelesene Stellung ist die Grundstellung des Tracking-Versatzes: nur von hier aus
+        // sind die kleinen Nachfuehr-Schritte ein Versatz und keine willkuerliche Vorgabe.
+        if (response.Yaw is { } baseYaw && response.Pitch is { } basePitch)
+            NoteOffsetBase(baseYaw, basePitch);
 
         // Die Winkel-Zeile zeigt den ZURUECKGELESENEN Wert — nur er belegt, wo der Kopf steht.
         // Der Sekundentakt laesst sie stehen (der Dienst liefert im Status keinen Winkel), sonst
@@ -2609,11 +2628,19 @@ public partial class MainWindow : Window
         {
             TrackLamp.Fill = LampOff;
             TrackStateText.Text = Loc.T("Val_TrackOff");
+
+            // Der Kopf ist wieder frei: der Versatz-Regler hat nichts mehr zu tun.
+            StopOffsetLoop();
             return;
         }
 
         TrackLamp.Fill = LampOn;
         TrackStateText.Text = Loc.F("Val_TrackOn", t.Text);
+
+        // Solange das Tracking den Kopf fuehrt, haelt die Pendelfahrt an (sie wuerde gegen den
+        // Regler der Kamera arbeiten), und der Versatz-Regler darf laufen.
+        PausePatrolForTracking();
+        StartOffsetLoop();
     }
 
     // ==================== Live-Vorschau ====================
@@ -2838,6 +2865,7 @@ public partial class MainWindow : Window
         base.OnClosed(e);
         _timer.Stop();
         StopPreview();   // der Vorschau-Loop darf den Prozess nicht am Leben halten
+        StopPatrolWork();   // Pendelfahrt und Versatz-Regler enden mit dem Fenster
         StopLocalControl();   // der Steuer-Endpoint haengt am Fenster und endet mit ihm
         // Der Dienst laeuft bewusst weiter: OBS liest den Ring ueber den DirectShow-Filter,
         // das Schliessen des Steuerfensters darf den Stream nicht abreissen.

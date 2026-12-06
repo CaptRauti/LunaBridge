@@ -440,6 +440,9 @@
 Each camera needs its own Wi-Fi adapter: one adapter cannot be in the home network and the camera network at the same time.</sys:String>
     <sys:String x:Key="Help_HeadHead">Camera head</sys:String>
     <sys:String x:Key="Help_Head">Drag a slider and release — the head moves to that position. "Read angles" fetches the actual position back, "Center" sets 0°/0°/0°. If the head is asleep, "Wake head" wakes it first.</sys:String>
+    <sys:String x:Key="Help_MotionHead">Patrol and tracking offset</sys:String>
+    <sys:String x:Key="Help_Motion">Patrol: "from" and "to" are two preset slots, plus speed (°/s) and dwell per end — "Start patrol" pans smoothly between them. Any manual move of the head and switching tracking on hold the patrol; the same button resumes it at the same spot, a second click ends it.
+Tracking offset: "Hold an offset while tracking" plus X/Y keeps the followed person beside the centre (value in frame fractions, not degrees). It only runs with deep tracking and needs one angle read ("Read angles") to start from.</sys:String>
     <sys:String x:Key="Help_TroubleHead">When something sticks</sys:String>
     <sys:String x:Key="Help_Trouble">• No picture: "Reconnect" (or "Connect") in the main window, then "Connect Wi-Fi".
 • Another program holds the camera: Windows allows only one access — close the other program.
@@ -488,6 +491,47 @@ Manual       help\ next to the program</sys:String>
     <sys:String x:Key="Rep_ReplayNotReady">The instant-replay buffer is not built yet — nothing was written.</sys:String>
     <sys:String x:Key="Val_ActivePreset">active preset: {0}</sys:String>
     <sys:String x:Key="Val_NoActivePreset">active preset: —</sys:String>
+
+    <!-- Smooth patrol and tracking offset -->
+    <sys:String x:Key="Grp_Patrol">Smooth patrol</sys:String>
+    <sys:String x:Key="Lb_PatrolFrom">From</sys:String>
+    <sys:String x:Key="Lb_PatrolTo">to</sys:String>
+    <sys:String x:Key="Lb_PatrolSpeed">Speed</sys:String>
+    <sys:String x:Key="Lb_PatrolDwell">Hold at ends</sys:String>
+    <sys:String x:Key="Tip_PatrolSlot">End point of the patrol — pick two different saved presets. Locked while the patrol runs.</sys:String>
+    <sys:String x:Key="Tip_PatrolSpeed">Angular speed of the patrol in degrees per second.</sys:String>
+    <sys:String x:Key="Tip_PatrolDwell">How long the camera rests at each end.</sys:String>
+    <sys:String x:Key="Tip_PatrolStart">Starts the patrol between the two end points. Clicking again stops it.</sys:String>
+    <sys:String x:Key="Btn_PatrolStart">Start patrol</sys:String>
+    <sys:String x:Key="Btn_PatrolStop">Stop patrol</sys:String>
+    <sys:String x:Key="Txt_PatrolNote">Moves smoothly back and forth between two saved positions. Any manual move of the head and switching tracking on hold the patrol; the same button resumes it.</sys:String>
+    <sys:String x:Key="Patrol_Idle">Off.</sys:String>
+    <sys:String x:Key="Patrol_Running">Patrolling slot {0} ↔ slot {1}: {2} deg/s, {3} s hold at each end — one cycle {4} s.</sys:String>
+    <sys:String x:Key="Patrol_Paused">Held: {0} — “Stop patrol” resumes, a second click ends it.</sys:String>
+    <sys:String x:Key="Patrol_PausedHint">Held — Stop patrol resumes.</sys:String>
+    <sys:String x:Key="Patrol_MissingSlot">Slot {0} is empty. Save a position there first (right-click the slot).</sys:String>
+    <sys:String x:Key="Patrol_SameSpot">Both end points are the same spot — a patrol without a path is not a patrol.</sys:String>
+    <sys:String x:Key="Patrol_HeldByManual">manual move of the head</sys:String>
+    <sys:String x:Key="Patrol_HeldByTracking">tracking is running</sys:String>
+    <sys:String x:Key="Patrol_DegPerSec">{0} deg/s</sys:String>
+    <sys:String x:Key="Patrol_Seconds">{0} s</sys:String>
+    <sys:String x:Key="Act_PatrolStart">start patrol (slot {0} ↔ slot {1})</sys:String>
+    <sys:String x:Key="Act_PatrolStop">stop patrol</sys:String>
+    <sys:String x:Key="Act_PatrolResume">resume patrol</sys:String>
+    <sys:String x:Key="Act_PatrolStep">patrol</sys:String>
+    <sys:String x:Key="Log_PatrolHeld">Patrol held: {0}.</sys:String>
+
+    <sys:String x:Key="Grp_Offset">Tracking offset</sys:String>
+    <sys:String x:Key="Lb_OffsetHold">Hold an offset while tracking</sys:String>
+    <sys:String x:Key="Tip_OffsetHold">Keeps the tracked person away from the centre so the edge stays free for overlays.</sys:String>
+    <sys:String x:Key="Lb_OffsetX">X</sys:String>
+    <sys:String x:Key="Lb_OffsetY">Y</sys:String>
+    <sys:String x:Key="Tip_OffsetX">Offset to the right as a fraction of the frame width — negative means to the left.</sys:String>
+    <sys:String x:Key="Tip_OffsetY">Offset downwards as a fraction of the frame height — negative means upwards.</sys:String>
+    <sys:String x:Key="Txt_OffsetNote">Only in effect while deep tracking runs. The offset is fed in small steps; how well it holds depends on how hard the camera re-centres on its own — to be measured on the device.</sys:String>
+    <sys:String x:Key="Act_OffsetStep">tracking offset</sys:String>
+    <sys:String x:Key="Log_OffsetNeedsAngle">Tracking offset: read the head angle first (the “read angle” button), otherwise the offset has no base to work from.</sys:String>
+    <sys:String x:Key="Log_SettingsSaveFailed">Settings not saved: {0}</sys:String>
 
     <!-- Tally: who is taking the picture, and is a recording running? -->
     <sys:String x:Key="Tally_Rec">REC</sys:String>

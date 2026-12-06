@@ -83,6 +83,14 @@ the tracking rectangle as a red box.
 *Why you need it:* you see whether the tracker has really locked onto your subject — before you
 record, not after.
 
+**Patrol and an offset for the picture.**
+The camera pans smoothly between two saved positions (speed and dwell per end adjustable); any manual
+move of the head and switching tracking on hold the patrol, the same button resumes it. During deep
+tracking an **offset in frame fractions** keeps the followed person beside the centre — the same
+composition whether wide or long.
+*Why you need it:* a locked-off tripod shot gets boring after two minutes, and a centred followed
+person is the most boring centre of frame there is. Both run without a second person at the head.
+
 **NDI output — every camera its own NDI source.**
 Each service announces its picture on the network as an NDI source (`MACHINENAME (LunaBridge)`), so
 OBS (DistroAV), vMix and any other NDI receiver grab it directly — no virtual camera, no second
@@ -374,7 +382,7 @@ carries a `192.168.42.0/24` route, so the main adapter keeps internet/LAN.
 | 25 | Profile binding in the setup wizard: **Bind profile to this adapter only** writes the camera Wi-Fi profile exclusively to the selected adapter (`interface=`, `user=all`, `autoSwitch=false`) and clears it from every other wireless adapter (measured 2026-12-05: the internet adapter has no Luna profile afterwards, both streams back at 30 fps) | ✅ done (1.2.4) |
 | 26 | Wi-Fi Direct virtual adapters are no longer offered in the adapter list (they report as wireless but can never carry a profile), and profile binding cleans up relative to the **selected** adapter instead of the stored GUID — otherwise the previously bound adapter kept the camera profile | ✅ done (1.2.4) |
 | 27 | The geometry switches act on their own **Apply geometry** button (they used to write nothing until the quality block's Apply was pressed, which read like "no function"), and a named preset slot no longer closes the client (a `{}` in a format pattern threw while drawing) | ✅ done (1.2.5) |
-| 28 | Clip browser: the **Recordings…** button lists the videos on the camera's memory card (`GET_FILE_LIST` cmd 13 through the **running** service session, `.mp4` + `.lrv` merged into one recording), fetches the size via a range header (`HEAD` answers `405`), downloads one after another over the camera's file service and leaves an aborted file as `.part` instead of passing a half MP4 off as complete (measured 2026-12-06: 53.4 MB byte-exact, `cmd 38` stayed silent → date from the file name) | ✅ done (1.2.6) |
+| 29 | Patrol and tracking offset: smooth movement between two preset slots (100 ms steps from the time that actually elapsed, a forced pause is discarded, the patrol holds on any manual move and when tracking switches on) plus a composition offset in **frame fractions** (±0.45) during deep tracking (`/api/patrol/*`, `Patrol`/`TrackingOffset` in `/api/status`) | 🟡 built, tests green (1.2.7) — camera reaction not measured yet |
 
 Phases 0–5 are verified against a real Luna Ultra: BLE bootstrap and Wi-Fi join on
 the real hardware, then live HEVC demux, decode (720p30) into the
@@ -423,7 +431,7 @@ geometry problem but double operation.
 
 ```bash
 dotnet build
-dotnet test          # 497 tests, incl. a real HEVC round trip verified with ffprobe
+dotnet test          # 528 tests, incl. a real HEVC round trip verified with ffprobe
 ```
 
 ## Session hygiene (why the gimbal stays awake)

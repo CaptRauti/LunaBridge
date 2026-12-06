@@ -75,6 +75,7 @@ public partial class MainWindow
 
         RefreshPresetBar();
         ApplyLocalControlSetting();
+        InitPatrol();
     }
 
     /// <summary>Der Preset-Satz der gewaehlten Kamera. Schluessel ist der Pipe-Name: er ist die
@@ -194,8 +195,16 @@ public partial class MainWindow
         // gespiegeltem Bild dreht der Client sie auf dem Weg zur Kamera um — sonst faehrt ein als
         // "nach links" gespeichertes Preset bei aktiver Spiegelung nach rechts.
         var (wireYaw, wirePitch) = _runningTransform.ApplyOperatorAxes(preset.Yaw, preset.Pitch);
+
+        // Ein Preset faehrt den Kopf: die Pendelfahrt haelt an, statt gegen den Sprung zu regeln.
+        PausePatrolForManualInput();
+
         await RunAsync(Loc.F("Act_PresetRecall", slot),
                        () => Client.SetAngleAsync(0, wirePitch, wireYaw));
+
+        // Die befohlene Stellung ist auch eine brauchbare Grundstellung des Tracking-Versatzes —
+        // sie steht auf der Leitung fest, anders als eine Vermutung.
+        NoteOffsetBase(wireYaw, wirePitch);
 
         // Die Regler zeigen den Befehl, nicht die Messung — wie beim Zentrieren. Der tatsaechliche
         // Winkel kommt beim naechsten Statuslauf aus der Kamera.
@@ -422,6 +431,31 @@ public partial class MainWindow
             case LocalControlAction.TrackingToggle:
                 return await ToggleTrackingAsync();
 
+            case LocalControlAction.PatrolStart:
+                return StartPatrol(notify: false)
+                    ? LocalControlReply.Ok(new LocalControlDone(Detail: PatrolDescription()))
+                    : LocalControlReply.Error(409, PatrolState.Text);
+
+            case LocalControlAction.PatrolStop:
+                // Ein Stopp aus einem Regie-Skript heisst "aus", nicht "pausiert": die Fernsteuerung
+                // hat keine Taste, um eine Pause fortzusetzen.
+                if (_patrol is null && !_patrolPaused)
+                    return LocalControlReply.Ok(new LocalControlDone(Detail: null));
+
+                StopPatrol(notify: false);
+                return LocalControlReply.Ok(new LocalControlDone(Detail: null));
+
+            case LocalControlAction.PatrolToggle:
+                if (_patrol is not null)
+                {
+                    StopPatrol(notify: false);
+                    return LocalControlReply.Ok(new LocalControlDone(Detail: null));
+                }
+
+                return StartPatrol(notify: false)
+                    ? LocalControlReply.Ok(new LocalControlDone(Detail: PatrolDescription()))
+                    : LocalControlReply.Error(409, PatrolState.Text);
+
             case LocalControlAction.ReplaySave:
                 // Block C8 (Instant-Replay-Puffer) ist noch nicht gebaut. Ehrlich 501 statt eines
                 // Erfolgs, der nichts geschrieben haette.
@@ -511,6 +545,8 @@ public partial class MainWindow
             Ndi = status?.Ndi,
             Pipeline = status?.Pipeline,
             Note = status?.Note,
+            Patrol = PatrolDescription(),
+            TrackingOffset = TrackingOffsetDescription(),
         };
     }
 

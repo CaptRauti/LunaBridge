@@ -80,6 +80,19 @@ public sealed class LunaBridgeSettings
     /// </summary>
     public Dictionary<string, Presets.PtzPresetSet>? CameraPresets { get; set; }
 
+    /// <summary>
+    /// Pendelfahrt (Smooth Patrol) je Kamera-Instanz. Gleicher Schluessel wie die Presets — der
+    /// Pipe-Name des Kanals. Die Einstellung gehoert zur Kamera, nicht zum Fenster: ein zweiter
+    /// Start der Anwendung soll dieselbe Fahrt wiederfinden.
+    /// </summary>
+    public Dictionary<string, Patrol.PatrolSettings>? CameraPatrols { get; set; }
+
+    /// <summary>
+    /// Kompositions-Versatz beim Deep Tracking je Kamera-Instanz (siehe
+    /// <see cref="Patrol.TrackingOffsetSettings"/>). Ebenfalls am Kanal, nicht am Fenster.
+    /// </summary>
+    public Dictionary<string, Patrol.TrackingOffsetSettings>? CameraTrackingOffsets { get; set; }
+
     [JsonIgnore]
     public bool HasWifiAdapter => !string.IsNullOrWhiteSpace(WifiAdapterId);
 
@@ -131,6 +144,12 @@ public static class SettingsStore
             if (presets.Count == 0) settings.CameraPresets = null;
         }
 
+        // Dasselbe fuer die Pendelfahrt und den Tracking-Versatz: eine Einstellung, die genau den
+        // Vorgabewerten entspricht, ist keine Einstellung. Sonst waechst die Datei bei jedem Start
+        // um einen Block, den niemand angefasst hat.
+        Prune(settings.CameraPatrols, p => p.IsDefault);
+        Prune(settings.CameraTrackingOffsets, o => o.IsDefault);
+
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, JsonSerializer.Serialize(settings, Options));
     }
@@ -149,5 +168,61 @@ public static class SettingsStore
             settings.CameraPresets[pipeName] = set;
         }
         return set;
+    }
+
+    /// <summary>
+    /// Die Pendelfahrt einer Kamera — vorhanden oder auf Vorgabewerte gesetzt. Anders als bei den
+    /// Presets wird hier nichts gespeichert, solange der Bediener die Werte nicht anfasst; die
+    /// Vorgabe ist eine gueltige Fahrt und braucht keinen Eintrag in der Datei.
+    /// </summary>
+    public static Patrol.PatrolSettings PatrolFor(LunaBridgeSettings settings, string pipeName)
+    {
+        if (settings.CameraPatrols is not null &&
+            settings.CameraPatrols.TryGetValue(pipeName, out var patrol) && patrol is not null)
+        {
+            return patrol.Normalized();
+        }
+
+        return new Patrol.PatrolSettings().Normalized();
+    }
+
+    /// <summary>Die Pendelfahrt einer Kamera merken.</summary>
+    public static void SetPatrolFor(LunaBridgeSettings settings, string pipeName, Patrol.PatrolSettings patrol)
+    {
+        settings.CameraPatrols ??= new Dictionary<string, Patrol.PatrolSettings>();
+        settings.CameraPatrols[pipeName] = patrol.Normalized();
+    }
+
+    /// <summary>Den Kompositions-Versatz einer Kamera — vorhanden oder auf Vorgabewerte gesetzt.</summary>
+    public static Patrol.TrackingOffsetSettings TrackingOffsetFor(LunaBridgeSettings settings, string pipeName)
+    {
+        if (settings.CameraTrackingOffsets is not null &&
+            settings.CameraTrackingOffsets.TryGetValue(pipeName, out var offset) && offset is not null)
+        {
+            return offset.Normalized();
+        }
+
+        return new Patrol.TrackingOffsetSettings().Normalized();
+    }
+
+    /// <summary>Den Kompositions-Versatz einer Kamera merken.</summary>
+    public static void SetTrackingOffsetFor(LunaBridgeSettings settings, string pipeName, Patrol.TrackingOffsetSettings offset)
+    {
+        settings.CameraTrackingOffsets ??= new Dictionary<string, Patrol.TrackingOffsetSettings>();
+        settings.CameraTrackingOffsets[pipeName] = offset.Normalized();
+    }
+
+    /// <summary>
+    /// Eintraege wegwerfen, die genau den Vorgabewerten entsprechen — sie tragen keine Information
+    /// und liessen die Konfigurationsdatei bei jedem Start weiter wachsen.
+    /// </summary>
+    private static void Prune<T>(Dictionary<string, T>? map, Func<T, bool> isDefault)
+    {
+        if (map is null) return;
+
+        foreach (var key in map.Where(e => e.Value is null || isDefault(e.Value)).Select(e => e.Key).ToList())
+        {
+            map.Remove(key);
+        }
     }
 }

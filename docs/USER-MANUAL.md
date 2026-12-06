@@ -707,6 +707,9 @@ reachable from outside; a program that opens a port does so only on an explicit 
 | `POST /api/recording/stop` | stop recording |
 | `POST /api/recording/toggle` | toggle recording |
 | `POST /api/tracking/toggle` | toggle deep tracking |
+| `POST /api/patrol/start` | start the patrol (endpoints and speed from the settings) |
+| `POST /api/patrol/stop` | end the patrol (not pause — a remote control has no resume button) |
+| `POST /api/patrol/toggle` | toggle the patrol |
 | `POST /api/replay/save` | save the instant-replay buffer |
 | `GET /api/status` | state as JSON |
 
@@ -724,6 +727,9 @@ curl.exe -s http://127.0.0.1:17823/api/status | jq
 # recall preset 3, toggle recording
 curl.exe -s -X POST http://127.0.0.1:17823/api/preset/3
 curl.exe -s -X POST http://127.0.0.1:17823/api/recording/toggle
+
+# patrol on and off again
+curl.exe -s -X POST http://127.0.0.1:17823/api/patrol/toggle
 ```
 
 In **Bitfocus Companion** a *Generic HTTP* button with `POST` to
@@ -903,6 +909,91 @@ Covered by unit tests (`tests/LunaBridge.Core.Tests/ClipBrowserTests.cs`,
 implemented — the list shows name, date, length and size, no still frame. And as long as the camera
 does not answer cmd 38, the `Length` column stays empty; that is a property of the camera, not an
 omission.
+
+---
+
+## 23. Patrol and tracking offset
+
+Two pieces for the picture that belong together: the camera should **move on its own** (pan back and
+forth between two positions) — and while it follows a person, that person should sit **not dead
+centre** but composed properly in frame. Both live in the **Advanced** area of the main window.
+
+### Patrol ("smooth patrol")
+
+Two saved positions, back and forth between them — slow and even, not in jumps. The endpoints are
+**preset slots**: pick *from* and *to* (1–6), plus `speed` in degrees per second and `dwell per end`
+in seconds. **Start patrol** begins, **Stop patrol** ends it.
+
+| Field | Range | Default |
+|---|---|---|
+| Speed | 0.5 … 60 °/s (below that it stands still, above it is a jump) | 6 |
+| Dwell per end | 0 … 3600 s | 3 |
+
+**Why it does not stutter.** The app sends a new target position every **100 ms**, computed from the
+time that *actually* elapsed — not from a fixed grid. If Windows drops a tick, the camera gets one
+larger step and the patrol keeps the same speed; it does not get slower. After a forced pause
+(closing the lid), a step of more than half a second is **discarded** instead of caught up — otherwise
+the patrol would have jumped a long way in one go.
+
+**Hold instead of fight.** Any manual move of the head — **centre**, recalling a preset, a pull on an
+axis slider — **holds** the patrol instead of two places regulating against each other. The same
+happens as soon as **deep tracking** switches on: the head is needed then. In both cases the state
+line says *why* it was held ("manual move", "tracking running"). One click on **Stop patrol** resumes
+at the same spot, a second one ends it for good.
+
+**What does not work.** While the patrol runs, endpoints, speed and dwell are **locked** (changing
+them mid-run would bend the running control loop half-way). *From* and *to* must not be the same
+spot, and an empty slot is reported instead of being silently driven to. The patrol belongs to the
+**camera** — its setting lives in `settings.json` under the service's channel name, and a channel
+switch picks it up (and holds a running patrol).
+
+### Tracking offset (composition during deep tracking)
+
+Deep tracking centres the tracked person by itself. For the rule of thirds, though, the person should
+stand **beside** the centre. The **Hold an offset while tracking** check box switches this on, the
+`X` (right/left) and `Y` (up/down) sliders set the direction.
+
+**The offset is in fractions of the frame, not in degrees.** `X = 0.15` means "one seventh of the
+frame width to the right" — and that stays the same composition whether you are wide or long. In
+degrees the same value would be a completely different picture when zoomed in. The slider range is
+±0.45 (at 0.45 the person already sits almost at the edge).
+
+| Knob | Default | Meaning |
+|---|---|---|
+| Degrees per frame width | 40 | how much pan one full frame width is (lens-dependent — an estimate until it is measured) |
+| Maximum speed | 4 °/s | so a large error does not arrive as a jump |
+| Dead band | 0.02 | below that nothing is corrected (otherwise it would jitter around the target) |
+
+**It drives small steps towards the last commanded position**, not an absolute target: the camera is
+regulating against it at the same time, and the service's once-a-second tick does not report an
+angle. A step goes out every **250 ms**. The offset is **limited** to ±20 degrees per axis — a camera
+whose own loop does not remove the error would otherwise drive the head towards its stop step by
+step. The offset is a composition, not a continuous move.
+
+**A base position before the first movement.** Without an angle read, the first step would be an
+absolute command out of nowhere. That is why the app says once "read the head angle first" — a click
+on **Read angle** (or **Centre**, or a preset) gives the offset its starting point. Without tracking
+the offset does not run at all: there is no rectangle and no person then.
+
+### Over the local control endpoint
+
+`POST /api/patrol/start`, `/api/patrol/stop` and `/api/patrol/toggle` switch the patrol (§19). In
+`GET /api/status` their state appears as the fields **`Patrol`** ("Pendelt Slot 1 ↔ Slot 3 …", absent
+when the patrol is off) and **`TrackingOffset`** ("X +0.15 / Y 0", absent without a running offset) —
+so a control room can tell "off" from "the service does not know that field".
+
+### State of verification
+
+Both are covered by **unit tests** (`tests/LunaBridge.Core.Tests/PatrolRunnerTests.cs`,
+`TrackingOffsetTests.cs`): straightness and timing of the patrol, turning and dwelling, the forced
+pause, the direction and throttling of the offset, its limit and the dead band.
+
+**Neither has been measured against the real camera yet.** For the patrol the question is whether the
+gimbal accepts the 100 ms steps so that the picture runs smoothly. For the offset it is the camera's
+reaction to the correction: the camera is regulating against it at the same time, so the offset
+actually reached is the result of **both** loops and cannot be predicted. The sign assumptions (which
+way a positive angle pushes the person in frame) also follow the usual Luna protocol and have not
+been confirmed with a real person — that is the next measuring step, not a finished result.
 
 ---
 

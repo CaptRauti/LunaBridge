@@ -413,6 +413,120 @@
                         </StackPanel>
                     </GroupBox>
 
+                    <!-- Punkt 7a: die weiche Pendelfahrt. Faehrt die Kamera zwischen zwei Presets
+                         hin und her - die ruhige Variante eines Kameramanns, der nie ganz still
+                         steht. Die Endpunkte sind beim Start festgelegt; ein Umstellen mitten in der
+                         Fahrt wuerde den laufenden Regler auf halber Strecke umlenken. -->
+                    <GroupBox Margin="0,10,0,0" Header="{DynamicResource Grp_Patrol}">
+                        <StackPanel Margin="8">
+                            <WrapPanel>
+                                <TextBlock Text="{DynamicResource Lb_PatrolFrom}" VerticalAlignment="Center"
+                                           Margin="0,0,6,0"/>
+                                <ComboBox x:Name="PatrolSlotA" Width="120" Margin="0,0,14,0"
+                                          ToolTip="{DynamicResource Tip_PatrolSlot}"
+                                          SelectionChanged="PatrolSlot_Changed"/>
+                                <TextBlock Text="{DynamicResource Lb_PatrolTo}" VerticalAlignment="Center"
+                                           Margin="0,0,6,0"/>
+                                <ComboBox x:Name="PatrolSlotB" Width="120"
+                                          ToolTip="{DynamicResource Tip_PatrolSlot}"
+                                          SelectionChanged="PatrolSlot_Changed"/>
+                            </WrapPanel>
+
+                            <Grid Margin="0,8,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{DynamicResource Lb_PatrolSpeed}" VerticalAlignment="Center"
+                                           Margin="0,0,8,0"/>
+                                <Slider Grid.Column="1" x:Name="PatrolSpeed" Minimum="0.5" Maximum="30"
+                                        Value="6" SmallChange="0.5" LargeChange="2"
+                                        IsMoveToPointEnabled="True"
+                                        ToolTip="{DynamicResource Tip_PatrolSpeed}"
+                                        ValueChanged="PatrolSpeed_Changed"/>
+                                <TextBlock Grid.Column="2" x:Name="PatrolSpeedValue" Width="86"
+                                           VerticalAlignment="Center" Margin="8,0,0,0"/>
+                            </Grid>
+
+                            <Grid Margin="0,4,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{DynamicResource Lb_PatrolDwell}" VerticalAlignment="Center"
+                                           Margin="0,0,8,0"/>
+                                <Slider Grid.Column="1" x:Name="PatrolDwell" Minimum="0" Maximum="30"
+                                        Value="3" SmallChange="0.5" LargeChange="2"
+                                        IsMoveToPointEnabled="True"
+                                        ToolTip="{DynamicResource Tip_PatrolDwell}"
+                                        ValueChanged="PatrolDwell_Changed"/>
+                                <TextBlock Grid.Column="2" x:Name="PatrolDwellValue" Width="86"
+                                           VerticalAlignment="Center" Margin="8,0,0,0"/>
+                            </Grid>
+
+                            <WrapPanel Margin="0,8,0,0">
+                                <Button x:Name="PatrolBtn" Content="{DynamicResource Btn_PatrolStart}"
+                                        Padding="12,5" ToolTip="{DynamicResource Tip_PatrolStart}"
+                                        Click="Patrol_Click"/>
+                            </WrapPanel>
+
+                            <TextBlock x:Name="PatrolState" Foreground="#777" TextWrapping="Wrap"
+                                       Margin="0,4,0,0" Text="{DynamicResource Patrol_Idle}"/>
+                            <TextBlock Foreground="#777" TextWrapping="Wrap" Margin="0,4,0,0"
+                                       Text="{DynamicResource Txt_PatrolNote}"/>
+                        </StackPanel>
+                    </GroupBox>
+
+                    <!-- Punkt 7b: der Kompositions-Versatz beim Deep Tracking. Haelt die Person
+                         absichtlich neben der Bildmitte, damit am Rand Platz fuer Bauchbinden oder
+                         Overlays bleibt. -->
+                    <GroupBox Margin="0,10,0,0" Header="{DynamicResource Grp_Offset}">
+                        <StackPanel Margin="8">
+                            <CheckBox x:Name="OffsetEnableBox" Content="{DynamicResource Lb_OffsetHold}"
+                                      ToolTip="{DynamicResource Tip_OffsetHold}"
+                                      Checked="OffsetEnable_Changed" Unchecked="OffsetEnable_Changed"/>
+
+                            <Grid Margin="0,8,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{DynamicResource Lb_OffsetX}" VerticalAlignment="Center"
+                                           Margin="0,0,8,0"/>
+                                <Slider Grid.Column="1" x:Name="OffsetXSlider" Minimum="-0.45" Maximum="0.45"
+                                        Value="0" SmallChange="0.01" LargeChange="0.1"
+                                        IsMoveToPointEnabled="True"
+                                        ToolTip="{DynamicResource Tip_OffsetX}"
+                                        ValueChanged="OffsetSlider_Changed"/>
+                                <TextBlock Grid.Column="2" x:Name="OffsetXValue" Width="60"
+                                           VerticalAlignment="Center" Margin="8,0,0,0"/>
+                            </Grid>
+
+                            <Grid Margin="0,4,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{DynamicResource Lb_OffsetY}" VerticalAlignment="Center"
+                                           Margin="0,0,8,0"/>
+                                <Slider Grid.Column="1" x:Name="OffsetYSlider" Minimum="-0.45" Maximum="0.45"
+                                        Value="0" SmallChange="0.01" LargeChange="0.1"
+                                        IsMoveToPointEnabled="True"
+                                        ToolTip="{DynamicResource Tip_OffsetY}"
+                                        ValueChanged="OffsetSlider_Changed"/>
+                                <TextBlock Grid.Column="2" x:Name="OffsetYValue" Width="60"
+                                           VerticalAlignment="Center" Margin="8,0,0,0"/>
+                            </Grid>
+
+                            <TextBlock Foreground="#777" TextWrapping="Wrap" Margin="0,4,0,0"
+                                       Text="{DynamicResource Txt_OffsetNote}"/>
+                        </StackPanel>
+                    </GroupBox>
+
                     <TextBlock Foreground="#777" TextWrapping="Wrap" Margin="0,4,0,0"
                                Text="{DynamicResource Txt_AngleNote}"/>
 

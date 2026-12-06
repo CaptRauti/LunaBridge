@@ -31,6 +31,9 @@
                 <TextBlock Text="{DynamicResource Help_HeadHead}" FontWeight="SemiBold" Margin="0,14,0,4"/>
                 <TextBlock Text="{DynamicResource Help_Head}" TextWrapping="Wrap"/>
 
+                <TextBlock Text="{DynamicResource Help_MotionHead}" FontWeight="SemiBold" Margin="0,14,0,4"/>
+                <TextBlock Text="{DynamicResource Help_Motion}" TextWrapping="Wrap"/>
+
                 <TextBlock Text="{DynamicResource Help_TroubleHead}" FontWeight="SemiBold" Margin="0,14,0,4"/>
                 <TextBlock Text="{DynamicResource Help_Trouble}" TextWrapping="Wrap"/>
 
