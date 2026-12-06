@@ -845,6 +845,65 @@ profile; both services report `connected=True` at 30 fps afterwards. What stays 
 "swap the card and bind right away" case — there the **order** is proven, Windows' behaviour when
 importing onto a **freshly plugged** USB adapter is not.
 
+## 22. Getting recordings off the camera's memory card
+
+The **Recordings…** button in the header of the main window (next to **Settings**) opens the clip
+browser: the videos that sit on the card **inside the camera** — look at them and pull them onto the
+PC without removing the card.
+
+| Column | Source |
+|---|---|
+| `File` | `GET_FILE_LIST` (cmd 13) — **one** row per recording, even though two files sit on the card (see below) |
+| `Recorded` | `GET_FILEINFO_LIST` (cmd 38); if the camera stays silent, taken from the camera's **file name** — marked `(from the file name)` |
+| `Length` | cmd 38 only — otherwise `–`, never guessed |
+| `Size` | header answer of the camera's file service, filled in after the list is shown |
+
+**The list comes through the service; the download goes straight to the camera.** The camera allows
+exactly **one** control client: if the browser connected a second time, the camera would drop the
+running live session (measured 2026-12-06 — the picture died). The list is therefore fetched by the
+**service** in its own session (cmd 13/38 over the control channel); only the files themselves go
+directly to the camera, over its HTTP file service (`192.168.42.1`). That service also supports byte
+ranges (Range).
+
+**Two files, one recording.** Next to every recording the camera stores `VID_*.mp4` and its
+low-resolution copy `LRV_*.lrv` (the preview material of the phone app) — same timestamp on both. The
+browser merges them into **one** row; the real file `VID_*.mp4` is what is shown and downloaded.
+
+**Why the size needs a detour.** `HEAD` is answered with `405 Not Allowed` (nginx 1.24.0) — a
+header-only size query does not exist there. So a request for **one** byte is sent
+(`Range: bytes=0-0`); the camera replies `206 Partial Content` with
+`Content-Range: bytes 0-0/<total size>`. The body is never read — only headers cross the wire. Sizes
+are fetched **after** the list is up (six at a time), so a camera that reports no length does not hold
+the list; without an answer the size stays `unknown`.
+
+**Downloading.** Pick a target folder (default: the user's Videos folder), then **Download all…** or
+**Download selection…**. With nothing selected, **Download selection…** downloads everything. Files are
+saved **one after another** — the camera should keep streaming while writing:
+
+- The file is first written to `<target>.part` and renamed only after the last byte. An abort (camera
+  gone) therefore leaves an obviously **unfinished** `.part` and never a half MP4 that looks complete.
+  **Cancel** does exactly that — the `.part` stays as evidence.
+- A name that is already taken gets ` (1)` appended: a download never overwrites an existing
+  recording.
+- Each file is reported on its own, never as a batch: a file failing mid-list does not pass as
+  success. At the end the line reads `x of y saved to <folder>` plus the number of failures.
+
+**Nothing on the card is changed.** There is no delete, no rename and no overwrite here — reading and
+downloading only.
+
+**State of verification.** Measured against the real camera (2026-12-06, camera 1, real card holding
+39 recordings): `cmd 13` returns 78 entries (`VID_*.mp4` + `LRV_*.lrv` per recording), `cmd 38` stays
+silent — hence the date comes from the file names and **length** stays open. A download over the same
+path was carried out live: **53.4 MB**, byte-exact the size the camera announced in `Content-Range`.
+Covered by unit tests (`tests/LunaBridge.Core.Tests/ClipBrowserTests.cs`,
+`LunaClipDownloadTests.cs`: grouping, name building, name collision, `.part` flow) and the
+`LunaBridge.Probe` switches `--filelist`, `--filesize`, `--download`.
+
+**What is deliberately still missing.** The **thumbnails** from the extension pipeline are **not**
+implemented — the list shows name, date, length and size, no still frame. And as long as the camera
+does not answer cmd 38, the `Length` column stays empty; that is a property of the camera, not an
+omission.
+
 ---
 
 LunaBridge is an independent project, not affiliated with Insta360 (Arashi Vision Inc.).

@@ -14,6 +14,19 @@ using LunaBridge.Core.Networking;
 //                    [--out preview.hevc] [--listen] [--osc]
 //                    [--ble] [--ble-name <name>] [--ble-seconds 30]
 //                    [--approval-seconds 90] [--ble-scan] [--show-credentials]
+//                    [--filelist [--filelist-page-size 200]] [--filesize]
+//                    [--download /DCIM/Camera01/VID_*.mp4 [--download-dir <ordner>]]
+//
+// --filelist ist der NUR LESENDE Modus: er verbindet, schickt Auth (39) und die
+// Karten-Abfragen GET_FILE_LIST (13) / GET_FILEINFO_LIST (38) und sonst nichts —
+// kein 118 (Gimbal wecken), kein cmd 1 (Live starten). Er ist gedacht fuer eine
+// laufende Sitzung, in der niemand den Stream abgerissen haben will.
+// --filesize baut darauf auf: er holt zusaetzlich zu jeder Aufnahme die Groesse ueber
+// den Dateidienst der Kamera (HTTP, genau der Weg, den der Download nimmt) — ebenfalls
+// nur lesend, es wird kein Byte Video uebertragen.
+// --download holt genau eine Datei ueber denselben Weg wie der Clip-Browser (LunaClipDownload)
+// und meldet Bytes, Dauer und Pruefsumme. Es oeffnet KEINE Steuerverbindung zur Kamera: reines
+// HTTP, also auch parallel zu laufenden Streams unbedenklich.
 
 string ip = "192.168.42.1";
 int port = 6666;
@@ -25,6 +38,11 @@ bool skipAuth = false;
 bool skipWake = false;
 bool oscOnly = false;
 bool ringSnapshot = false;
+bool fileListMode = false;          // --filelist: nur lesend (Auth + 13/38)
+bool fileSizeMode = false;          // --filesize: zusaetzlich Groessen per HTTP (nur lesend)
+string? downloadUri = null;         // --download: eine Datei ueber HTTP holen (keine Steuerverbindung)
+string downloadDir = Path.Combine(Path.GetTempPath(), "lunabridge-probe");
+int fileListPageSize = LunaFileList.DefaultPageSize;
 string ringName = FrameRing.DefaultName;
 bool blePair = false;
 bool bleScan = false;
@@ -60,6 +78,11 @@ for (int i = 0; i < args.Length; i++)
         case "--osc": oscOnly = true; break;
         case "--ring-snapshot": ringSnapshot = true; break;
         case "--ring": ringName = args[++i]; break;
+        case "--filelist": fileListMode = true; break;
+        case "--filesize": fileSizeMode = true; fileListMode = true; break;
+        case "--download": downloadUri = args[++i]; break;
+        case "--download-dir": downloadDir = args[++i]; break;
+        case "--filelist-page-size": fileListPageSize = int.Parse(args[++i]); break;
         case "--ble": blePair = true; break;
         case "--ble-scan": bleScan = true; break;
         case "--ble-name": bleName = args[++i]; break;
@@ -89,6 +112,58 @@ if (logFile is not null)
     var writer = new StreamWriter(logFile, append: false) { AutoFlush = true };
     Console.SetOut(new TeeWriter(Console.Out, writer));
     Console.WriteLine($"# log: {Path.GetFullPath(logFile)}");
+}
+
+if (downloadUri is not null)
+{
+    // Genau der Weg des Clip-Browsers: dieselbe Funktion, dasselbe HTTP. Es wird KEINE
+    // Steuerverbindung zur Kamera aufgebaut, der Befehl hier kann also auch laufen, waehrend
+    // vorn ein Livestream steht.
+    Directory.CreateDirectory(downloadDir);
+    var recording = new LunaClipFiles.LunaRecording(
+        LunaClipFiles.SafeFileName(downloadUri), downloadUri, null, null, false, 0);
+    using var http = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
+    var watch = Stopwatch.StartNew();
+    var lastTenth = -1;
+    var progress = new Progress<double>(fraction =>
+    {
+        var tenth = fraction < 0 ? -1 : (int)(fraction * 10);
+        if (tenth >= 0 && tenth == lastTenth) return;
+        lastTenth = tenth;
+        Console.WriteLine(fraction < 0
+            ? $"      {watch.Elapsed.TotalSeconds,6:F1} s"
+            : $"      {(int)(fraction * 100),3} %   {watch.Elapsed.TotalSeconds,6:F1} s");
+    });
+
+    Console.WriteLine($"==== DOWNLOAD {downloadUri} -> {downloadDir} ====");
+    var result = await LunaClipDownload.DownloadAsync(http, recording, downloadDir, ip, progress);
+    watch.Stop();
+
+    if (!result.Ok)
+    {
+        Console.WriteLine($"FAILED: {result.Error}  ({result.Bytes} Bytes)");
+        Environment.ExitCode = 1;
+        return;
+    }
+
+    var megabytes = result.Bytes / 1024.0 / 1024.0;
+    var elapsed = Math.Max(watch.Elapsed.TotalSeconds, 0.001);
+    string hash;
+    await using (var file = File.OpenRead(result.Path!))
+        hash = Convert.ToHexString(
+            await System.Security.Cryptography.SHA256.HashDataAsync(file))[..16];
+
+    Console.WriteLine($"  Datei:     {result.Path}");
+    Console.WriteLine($"  Bytes:     {result.Bytes}  ({megabytes:F1} MB)");
+    Console.WriteLine($"  Dauer:     {elapsed:F1} s  =  {megabytes / elapsed:F1} MB/s");
+    Console.WriteLine($"  SHA-256:   {hash}…  (die ersten 16 Stellen)");
+    return;
+}
+
+if (fileListMode && outFile == "preview.hevc")
+{
+    // Der lesende Modus soll keine Vorschau-Datei ueberschreiben.
+    outFile = Path.Combine(Path.GetTempPath(), "lunabridge-filelist-probe.hevc");
 }
 
 if (bleScan)
@@ -146,6 +221,9 @@ var parser = new Ucd2StreamParser();
 var readBuf = new byte[64 * 1024];
 byte seq = 0;
 var writeLock = new object();
+// --filelist: Antworten sammeln statt sie nur zu protokollieren, damit sie danach
+// mit dem toleranten Leser ausgewertet werden koennen.
+var fileListResponses = new List<(ushort Code, byte[] Payload)>();
 int msgFrames = 0, streamFrames = 0, mediaFrames = 0, videoAus = 0;
 long videoBytes = 0;
 var subtypeCounts = new Dictionary<byte, int>();
@@ -178,7 +256,15 @@ var reader = Task.Run(async () =>
                         if (LunaMessage.TryParse(frame, out var m) && m is not null)
                             Console.WriteLine($"  <- MSG code={m.Code} id=0x{m.RawMessageId:X8} " +
                                               $"(req={m.IsRequest}) len={m.Payload.Length}" +
-                                              (m.Payload.Length > 0 ? $"  {Convert.ToHexString(m.Payload.AsSpan(0, Math.Min(m.Payload.Length, 48)))}" : ""));
+                                              (m.Payload.Length > 0
+                                                  ? $"  {Convert.ToHexString(fileListMode
+                                                        ? m.Payload
+                                                        : m.Payload.AsSpan(0, Math.Min(m.Payload.Length, 48)))}"
+                                                  : ""));
+                        // Die Kamera laesst in ihrer Antwort das Request-Bit stehen (gemessen 06.12.2026),
+                        // deshalb wird hier NICHT auf IsRequest gefiltert — sonst faellt jede Antwort weg.
+                        if (fileListMode && m.Payload.Length > 0)
+                            lock (writeLock) fileListResponses.Add((m.Code, m.Payload));
                         break;
                     case Ucd2FrameType.Media:
                         mediaFrames++;
@@ -206,6 +292,88 @@ var reader = Task.Run(async () =>
     catch (IOException) { }
     catch (Exception ex) { Console.WriteLine($"  reader error: {ex.Message}"); }
 });
+
+if (fileListMode)
+{
+    // Nur lesend: Auth und die Karten-Abfragen, sonst nichts. Kein 118 (Gimbal wecken),
+    // kein cmd 1 (Live starten) — dieser Lauf soll eine laufende Sitzung nicht anfassen.
+    Console.WriteLine();
+    Console.WriteLine("==== FILELIST (nur lesend) ====");
+    Console.WriteLine("  Kommandos: 39 (Auth), 13 (GET_FILE_LIST), 38 (GET_FILEINFO_LIST). Sonst nichts.");
+    Send(LunaCommands.AuthCheck, 1, Array.Empty<byte>());
+    await Task.Delay(700, cts.Token);
+
+    Console.WriteLine($"  -> cmd 13 GET_FILE_LIST  Video, start=0, limit={fileListPageSize}, location=Camera");
+    Send(LunaCommands.GetFileList, 10,
+         LunaFileList.BuildGetFileListBody(LunaMediaType.Video, 0, (uint)fileListPageSize, LunaCardLocation.Camera));
+    await Task.Delay(3000, cts.Token);
+
+    Console.WriteLine("  -> cmd 38 GET_FILEINFO_LIST  location=Camera");
+    Send(LunaCommands.GetFileInfoList, 11, LunaFileList.BuildGetFileInfoListBody(LunaCardLocation.Camera));
+    await Task.Delay(4000, cts.Token);
+
+    Console.WriteLine();
+    Console.WriteLine("==== AUSWERTUNG (toleranter Leser) ====");
+    List<LunaClipFiles.LunaRecording>? sizeTargets = null;
+    lock (writeLock)
+    {
+        if (fileListResponses.Count == 0)
+            Console.WriteLine("  keine Antwort mit Rumpf angekommen — Antwortform NICHT bestaetigt.");
+
+        foreach (var (code, payload) in fileListResponses)
+        {
+            // Wichtig (gemessen 06.12.2026 an der Luna Ultra): die Kamera antwortet auf JEDEN
+            // Befehl mit code=200 — das ist ein Status, nicht der Befehls-Code. Welche Antwort
+            // welche ist, sagt also nur der Inhalt; deshalb wird hier am Inhalt entschieden.
+            if (LunaFileList.TryParseFileList(payload, out var entries, out var total) && entries is not null)
+            {
+                Console.WriteLine($"  Dateiliste (Antwort auf cmd 13): {entries.Count} Eintraege in dieser " +
+                                  $"Seite, total_count={total}");
+                foreach (var e in entries.Take(20)) Console.WriteLine($"      uri={e.Uri}   art={e.FileType}");
+                if (entries.Count > 20) Console.WriteLine($"      … {entries.Count - 20} weitere");
+
+                if (fileSizeMode) sizeTargets = LunaClipFiles.GroupRecordings(entries);
+            }
+            else if (LunaFileList.TryParseFileInfoList(payload, out var clips) && clips is not null)
+            {
+                Console.WriteLine($"  Datei-Infos (Antwort auf cmd 38): {clips.Count} Eintraege mit Metadaten");
+                foreach (var c in clips.Take(20))
+                    Console.WriteLine($"      {c.FileName}   pfad={c.FilePath}   " +
+                                      $"aufnahme={(c.Created?.ToString("yyyy-MM-dd HH:mm:ss") ?? "unbekannt")}   " +
+                                      $"dauer={(c.Duration?.ToString() ?? "unbekannt")}");
+                if (clips.Count > 20) Console.WriteLine($"      … {clips.Count - 20} weitere");
+            }
+            else
+            {
+                Console.WriteLine($"  Antwort code={code}: nicht als Dateiliste lesbar — {payload.Length} Bytes roh.");
+            }
+        }
+    }
+
+    if (sizeTargets is { Count: > 0 })
+    {
+        // Der Weg des Downloads, live: jede Aufnahme einmal per HTTP anfragen (Range 0-0, siehe
+        // LunaClipDownload.TryGetSizeAsync) und die Groesse aus Content-Range lesen. Uebertragen
+        // wird dabei kein Video — nur Kopfzeilen.
+        Console.WriteLine();
+        Console.WriteLine($"==== GROESSEN ueber den Dateidienst (HTTP {ip}) ====");
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+        long sum = 0;
+        var known = 0;
+        foreach (var rec in sizeTargets)
+        {
+            var size = await LunaClipDownload.TryGetSizeAsync(http, rec.Uri, ip, ct: cts.Token);
+            if (size is not null) { sum += size.Value; known++; }
+            Console.WriteLine($"      {rec.Name,-40} {LunaClipFiles.FormatSize(size),10}" +
+                              (rec.HasProxy ? "   (+ .lrv-Kopie)" : ""));
+        }
+        Console.WriteLine($"  {known}/{sizeTargets.Count} Groessen gelesen, zusammen " +
+                          $"{LunaClipFiles.FormatSize(sum)} auf der Karte.");
+    }
+
+    Console.WriteLine("FILELIST: fertig.");
+    return;
+}
 
 await Task.Delay(600, cts.Token);
 if (!listenOnly)

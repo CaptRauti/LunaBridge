@@ -1672,6 +1672,16 @@ public partial class MainWindow : Window
 
     // ---------------------------------------------------------------- rahmen
 
+    /// <summary>
+    /// Der Clip-Browser (Block B, Punkt 6). Er bekommt <b>dieselbe</b> Steuerverbindung wie das
+    /// Hauptfenster: die Kamera laesst nur einen Steuerclient zu, eine zweite Verbindung wuerde die
+    /// laufende Live-Sitzung verwerfen (gemessen am 06.12.2026).
+    /// </summary>
+    private void Clips_Click(object sender, RoutedEventArgs e)
+    {
+        new ClipsWindow(Client) { Owner = this }.ShowDialog();
+    }
+
     private void Settings_Click(object sender, RoutedEventArgs e)
     {
         // Vor dem Dialog merken: das Einstellungsfenster schreibt in DIESE Instanz.

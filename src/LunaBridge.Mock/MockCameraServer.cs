@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Text;
 using LunaBridge.Core.Protocol;
 
 namespace LunaBridge.Mock;
@@ -68,6 +69,28 @@ public sealed class MockCameraServer : IAsyncDisposable
     public bool LoopStream { get; init; }
     public byte VideoSubtype { get; init; } = LunaMediaSubtype.Video;
 
+    /// <summary>
+    /// Was auf der echten Karte liegt (Block B, Punkt 6). Voreinstellung: zwei Aufnahmen in der
+    /// Reihenfolge, die die echte Kamera geliefert hat — Low-Resolution-Kopie zuerst, Nutzdatei
+    /// danach, neueste Aufnahme zuerst. Ein Test darf die Liste ersetzen.
+    /// </summary>
+    public IReadOnlyList<string> CardFiles { get; set; } = new[]
+    {
+        "/DCIM/Camera01/LRV_20261204_224452_039.lrv",
+        "/DCIM/Camera01/VID_20261204_224452_039.mp4",
+        "/DCIM/Camera01/LRV_20260812_175842_001.lrv",
+        "/DCIM/Camera01/VID_20260812_175842_001.mp4",
+    };
+
+    /// <summary>
+    /// Ob die Kamera auf <c>GET_FILEINFO_LIST</c> (cmd 38) mit Datum/Dauer antwortet. Die echte Kamera
+    /// tat das am 06.12.2026 <b>nicht</b> — mit <c>false</c> laesst sich dieser Fall nachstellen.
+    /// </summary>
+    public bool AnswerFileInfo { get; set; } = true;
+
+    /// <summary>Dauer, die der Mock fuer jede Aufnahme meldet (nur cmd 38 kann sie liefern).</summary>
+    public int CardClipDurationMs { get; set; } = 12_000;
+
     public MockCameraServer(int port, IReadOnlyList<byte[]> accessUnits)
     {
         _accessUnits = accessUnits;
@@ -122,6 +145,8 @@ public sealed class MockCameraServer : IAsyncDisposable
                     {
                         LunaCommands.SetPhotographyOptions => ApplyPhotographySet(msg.Payload),
                         LunaCommands.GetPhotographyOptions => PhotographyReport(msg.Payload),
+                        LunaCommands.GetFileList => FileListReport(),
+                        LunaCommands.GetFileInfoList => AnswerFileInfo ? FileInfoReport() : Array.Empty<byte>(),
                         _ => Array.Empty<byte>(),
                     };
 
@@ -144,6 +169,49 @@ public sealed class MockCameraServer : IAsyncDisposable
             catch (IOException) { }
             catch (ObjectDisposedException) { }
         }
+    }
+
+    /// <summary>
+    /// Die Kartenliste in der Form, die die echte Kamera schickt (gemessen am 06.12.2026):
+    /// wiederholtes Feld 1 mit den Pfaden, Feld 2 mit der Anzahl der Dateien — <b>kein</b> Feld 3.
+    /// </summary>
+    private byte[] FileListReport()
+    {
+        var files = CardFiles;
+        var o = new List<byte>();
+        foreach (var path in files)
+            ProtoVarint.WriteBytesField(o, 1, Encoding.UTF8.GetBytes(path));
+        ProtoVarint.WriteField(o, 2, (ulong)files.Count);
+        return o.ToArray();
+    }
+
+    /// <summary>
+    /// Datum und Dauer je Datei (<c>FileInfo</c> in Feld 1, Metadaten-Blob in Feld 2) — die einzige
+    /// Quelle dafuer. Das Datum leitet der Mock aus dem Dateinamen ab, damit er dieselben Werte
+    /// zeigt wie die echte Karte.
+    /// </summary>
+    private byte[] FileInfoReport()
+    {
+        var o = new List<byte>();
+        foreach (var path in CardFiles)
+        {
+            long created = LunaClipFiles.TryParseCreatedFromName(LunaClipFiles.SafeFileName(path), out var at)
+                ? at.ToUnixTimeMilliseconds()
+                : 0;
+
+            var meta = new List<byte>();
+            ProtoVarint.WriteField(meta, 1, (ulong)created);
+            ProtoVarint.WriteField(meta, 2, (ulong)CardClipDurationMs);
+            ProtoVarint.WriteField(meta, 4, (ulong)LunaQuickShareFileType.Common);
+            ProtoVarint.WriteField(meta, 3, LunaMediaSubtype.Video);
+
+            var fileInfo = new List<byte>();
+            ProtoVarint.WriteBytesField(fileInfo, 1, Encoding.UTF8.GetBytes(path));
+            ProtoVarint.WriteBytesField(fileInfo, 2, meta.ToArray());
+            ProtoVarint.WriteBytesField(o, 1, fileInfo.ToArray());
+        }
+        ProtoVarint.WriteField(o, 2, (ulong)CardFiles.Count);
+        return o.ToArray();
     }
 
     /// <summary>

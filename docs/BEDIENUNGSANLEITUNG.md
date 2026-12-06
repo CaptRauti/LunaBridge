@@ -863,6 +863,66 @@ Dienste melden danach `connected=True` bei 30 fps. Nicht gemessen bleibt der Fal
 und sofort binden" — dort ist die **Reihenfolge** belegt, das Verhalten von Windows beim Import auf
 einen **frisch gesteckten** USB-Adapter nicht.
 
+## 22. Aufnahmen von der Kamera-Speicherkarte holen
+
+Der Knopf **Aufnahmen…** im Kopf des Hauptfensters (neben **Einstellungen**) öffnet den
+Clip-Browser: die Videos, die auf der Karte **in der Kamera** liegen — ansehen und auf den Rechner
+holen, ohne die Karte herauszunehmen.
+
+| Spalte | Quelle |
+|---|---|
+| `Datei` | `GET_FILE_LIST` (cmd 13) — je Aufnahme **eine** Zeile, obwohl auf der Karte zwei Dateien liegen (siehe unten) |
+| `Aufgenommen` | `GET_FILEINFO_LIST` (cmd 38); schweigt die Kamera, aus dem **Dateinamen** der Kamera — dann steht `(aus dem Dateinamen)` dabei |
+| `Länge` | nur cmd 38 — sonst `–`, nicht geraten |
+| `Größe` | Kopfzeile des Dateidienstes, nach dem Anzeigen der Liste nachgereicht |
+
+**Die Liste kommt über den Dienst, der Download direkt zur Kamera.** Die Kamera lässt genau **einen**
+Steuerclient zu: verbindet sich der Browser selbst ein zweites Mal, wirft sie die laufende
+Live-Sitzung raus (gemessen am 06.12.2026 — das Bild brach ab). Die Liste holt deshalb der **Dienst**
+in seiner eigenen Sitzung (cmd 13/38 über den Steuerkanal); nur die Dateien selbst gehen direkt zur
+Kamera, über ihren Dateidienst per HTTP (`192.168.42.1`). Dort sind auch Bereichs-Downloads (Range)
+möglich.
+
+**Zwei Dateien, eine Aufnahme.** Die Kamera legt neben jede Aufnahme `VID_*.mp4` ihre
+Low-Resolution-Kopie `LRV_*.lrv` (das Vorschaumaterial der Handy-App) — beide mit demselben
+Zeitstempel. Der Browser fasst sie zu **einer** Zeile zusammen; gezeigt und heruntergeladen wird die
+Nutzdatei `VID_*.mp4`.
+
+**Warum die Größe einen Sonderweg braucht.** `HEAD` beantwortet der Dateidienst der Kamera mit
+`405 Not Allowed` (nginx 1.24.0) — eine Größenabfrage per Kopf gibt es dort nicht. Gefragt wird
+deshalb nach **einem** Byte (`Range: bytes=0-0`); die Kamera antwortet `206 Partial Content` mit
+`Content-Range: bytes 0-0/<Gesamtgröße>`. Der Körper wird nie gelesen, es gehen nur die Kopfzeilen
+über die Leitung. Die Größen werden **nach** dem Aufbau der Liste geholt (sechs gleichzeitig) — eine
+Kamera, die keine Länge nennt, hält die Liste nicht auf; ohne Antwort bleibt `unbekannt`.
+
+**Herunterladen.** Zielordner wählen (Vorgabe: der Videos-Ordner des Benutzers), dann **Alle
+herunterladen…** oder **Auswahl herunterladen…**. Ohne Auswahl lädt **Auswahl herunterladen…** alles.
+Gespeichert wird **nacheinander** — die Kamera soll weiter streamen können, während geschrieben wird:
+
+- Geschrieben wird zuerst nach `<Ziel>.part` und erst nach dem letzten Byte umbenannt. Ein Abbruch
+  (Kamera weg) lässt damit eine erkennbar **unfertige** `.part` liegen und keine vollständig
+  aussehende, halbe MP4. **Abbrechen** tut genau das — die `.part` bleibt als Beweis stehen.
+- Ein Name, der schon belegt ist, bekommt ` (1)` angehängt: ein Download überschreibt nie eine
+  vorhandene Aufnahme.
+- Gemeldet wird je Datei, nicht gesammelt: eine Datei, die mitten in der Liste scheitert, geht nicht
+  als Erfolg durch. Am Ende steht `x von y gespeichert nach <Ordner>` plus die Zahl der Fehlschläge.
+
+**Auf der Karte wird nichts geändert.** Es gibt hier kein Löschen, kein Umbenennen und kein
+Überschreiben — nur lesen und herunterladen.
+
+**Stand der Prüfung.** Gemessen an der echten Kamera (06.12.2026, Kamera 1, echte Karte mit 39
+Aufnahmen): `cmd 13` liefert 78 Einträge (je Aufnahme `VID_*.mp4` + `LRV_*.lrv`), `cmd 38` bleibt
+stumm — Datum daher aus den Dateinamen, **Länge** offen. Ein Download über denselben Weg wurde live
+durchgeführt: **53,4 MB**, byte-genau die Größe, die die Kamera in `Content-Range` angekündigt hatte.
+Abgesichert durch Unit-Tests (`tests/LunaBridge.Core.Tests/ClipBrowserTests.cs`,
+`LunaClipDownloadTests.cs`: Gruppierung, Namensbildung, Namenskollision, `.part`-Ablauf) und die
+`LunaBridge.Probe`-Schalter `--filelist`, `--filesize`, `--download`.
+
+**Was hier bewusst noch fehlt.** Die **Miniaturbilder** aus der Erweiterungspipeline sind **nicht**
+umgesetzt — die Liste zeigt Name, Datum, Länge und Größe, kein Standbild. Und solange die Kamera
+cmd 38 nicht beantwortet, bleibt die Spalte `Länge` leer; das ist eine Eigenschaft der Kamera, keine
+Auslassung.
+
 ---
 
 LunaBridge ist ein unabhängiges Projekt, nicht mit Insta360 (Arashi Vision Inc.) verbunden.

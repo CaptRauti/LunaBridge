@@ -159,6 +159,13 @@ public sealed class LunaControlClient : IAsyncDisposable
     public Task<LunaResponse?> GetTrackAsync(CancellationToken ct = default)
         => SendAsync(new LunaRequest(LunaControlCommands.GetTrack), ct);
 
+    /// <summary>
+    /// Die Aufnahmen auf der Speicherkarte der Kamera (Block B, Punkt 6). Geht durch die Sitzung des
+    /// Dienstes, weil die Kamera nur einen Steuerclient zulaesst.
+    /// </summary>
+    public Task<LunaResponse?> ListClipsAsync(CancellationToken ct = default)
+        => SendAsync(new LunaRequest(LunaControlCommands.ListClips), ct);
+
     public async ValueTask DisposeAsync()
     {
         await _gate.WaitAsync();

@@ -1165,6 +1165,54 @@ public sealed class CameraLink : IAsyncDisposable
         return false;
     }
 
+    // ---- file access on the card (cmd 13 / 38, Block B point 6) -------------
+
+    /// <summary>
+    /// List the media on the camera card (<c>GET_FILE_LIST</c>, cmd 13). Returns the page's
+    /// entries together with the card's total count, or null when the camera does not answer.
+    /// </summary>
+    /// <remarks>
+    /// Messt am 06.12.2026 (Kamera 1, echte Karte): die Antwort traegt <c>code=200</c> und unsere
+    /// Message-ID mit gesetztem Antwortbit, also loest <see cref="SendRawAsync"/> sie auf. Der
+    /// Rumpf hat die Pfade direkt in Feld 1 (78 Eintraege = 39 Aufnahmen, je <c>.mp4</c> +
+    /// <c>.lrv</c>) und die Anzahl in Feld 2 - <b>kein</b> Feld 3.
+    /// <para>
+    /// Die Kamera laesst nur <b>einen</b> Steuerclient zu: fragt hier eine zweite Verbindung, wirft
+    /// sie die laufende Live-Sitzung raus (gemessen). Deshalb geht der Clip-Browser ueber diesen
+    /// Befehl durch die Sitzung des Dienstes statt selbst zur Kamera zu verbinden.
+    /// </para>
+    /// </remarks>
+    public async Task<(List<LunaClipEntry> Entries, int Total)?> GetFileListAsync(
+        LunaMediaType mediaType = LunaMediaType.Video,
+        uint start = 0,
+        uint limit = LunaFileList.DefaultPageSize,
+        TimeSpan? timeout = null)
+    {
+        var body = LunaFileList.BuildGetFileListBody(mediaType, start, limit);
+        var reply = await SendRawAsync(LunaCommands.GetFileList, body,
+                                       timeout ?? TimeSpan.FromSeconds(5));
+        if (reply is null || !LunaFileList.TryParseFileList(reply, out var entries, out var total)
+            || entries is null)
+            return null;
+        return (entries, total);
+    }
+
+    /// <summary>
+    /// File paths plus metadata (<c>GET_FILEINFO_LIST</c>, cmd 38) - the only source of date and
+    /// duration. Null when the camera does not answer, and it is allowed to: at the measurement on
+    /// 06.12.2026 this command stayed unanswered while cmd 13 served the list, so the browser shows
+    /// the date from the camera's own file name instead.
+    /// </summary>
+    public async Task<List<LunaClipInfo>?> GetFileInfoListAsync(TimeSpan? timeout = null)
+    {
+        var body = LunaFileList.BuildGetFileInfoListBody();
+        var reply = await SendRawAsync(LunaCommands.GetFileInfoList, body,
+                                       timeout ?? TimeSpan.FromSeconds(5));
+        if (reply is null || !LunaFileList.TryParseFileInfoList(reply, out var clips) || clips is null)
+            return null;
+        return clips;
+    }
+
     /// <summary>Ask the camera for its tracking state (cmd 239). Null when it does not answer.</summary>
     public async Task<LunaTracking.TrackReport?> GetTrackReportAsync(TimeSpan? timeout = null)
     {

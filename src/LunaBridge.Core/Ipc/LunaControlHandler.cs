@@ -65,6 +65,8 @@ public sealed class LunaControlHandler
         LunaControlCommands.StopTrack => StopTrackAsync(request),
         LunaControlCommands.GetTrack => GetTrackAsync(),
 
+        LunaControlCommands.ListClips => ListClipsAsync(),
+
         LunaControlCommands.BackCenter => Ack(_link.GimbalBackCenterAsync(), "head centered"),
         LunaControlCommands.WakeHead => Ack(_link.WakeHeadAsync(), "head woken"),
         LunaControlCommands.AcquireLive => Ack(_link.AcquireLiveAsync(), "live requested"),
@@ -74,6 +76,38 @@ public sealed class LunaControlHandler
 
         _ => Task.FromResult(new LunaResponse(false, $"unknown command '{request.Command}'")),
     };
+
+    // ---- Clip-Browser von der Speicherkarte (Block B, Punkt 6) --------------
+
+    /// <summary>
+    /// Listet die Aufnahmen, die auf der Kamera-Speicherkarte liegen. Der Dienst holt die Liste in
+    /// <b>seiner eigenen</b> Sitzung: die Kamera laesst genau einen Steuerclient zu, eine zweite
+    /// Verbindung wuerde den laufenden Stream verwerfen (am 06.12.2026 gemessen). Datum und Dauer
+    /// kann nur cmd 38 liefern; antwortet die Kamera darauf nicht (so gemessen), steht das Datum aus
+    /// dem Dateinamen der Kamera da und die Dauer bleibt offen - erfunden wird hier nichts.
+    /// </summary>
+    private async Task<LunaResponse> ListClipsAsync()
+    {
+        if (!_link.IsConnected)
+            return new LunaResponse(false, "not connected to the camera");
+
+        var listed = await _link.GetFileListAsync();
+        if (listed is null)
+            return new LunaResponse(false, "die Kamera hat die Dateiliste (cmd 13) nicht beantwortet");
+
+        // cmd 38 darf schweigen - dann fehlen Datum und Dauer, die Dateien selbst sind trotzdem da.
+        var metadata = await _link.GetFileInfoListAsync();
+        var recordings = LunaClipFiles.GroupRecordings(listed.Value.Entries, metadata);
+
+        var detail = $"{recordings.Count} Aufnahmen auf der Karte";
+        if (listed.Value.Total > recordings.Count)
+            detail += $" (die Kamera meldet {listed.Value.Total} Dateien)";
+        detail += metadata is null
+            ? " — ohne Datum/Dauer von der Kamera (cmd 38 schwieg), Datum aus dem Dateinamen"
+            : $" — mit Datum/Dauer von der Kamera ({metadata.Count} Eintraege)";
+
+        return new LunaResponse(true, Clips: recordings, ClipTotal: listed.Value.Total, Detail: detail);
+    }
 
     private async Task<LunaResponse> SetAngleAsync(LunaRequest request)
     {

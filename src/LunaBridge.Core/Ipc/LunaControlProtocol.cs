@@ -75,6 +75,14 @@ public static class LunaControlCommands
     /// own display). Uses <see cref="LunaRequest.Code"/> and <see cref="LunaRequest.Body"/>.
     /// </summary>
     public const string Inject = "inject";
+
+    /// <summary>
+    /// Die Aufnahmen auf der Kamera-Speicherkarte auflisten (Block B, Punkt 6). Die Liste holt der
+    /// Dienst <b>in seiner eigenen Sitzung</b> (cmd 13) — die Kamera laesst nur einen Steuerclient
+    /// zu, eine zweite Verbindung wuerde den laufenden Stream verwerfen (gemessen am 06.12.2026).
+    /// Antwortet mit <see cref="LunaResponse.Clips"/>.
+    /// </summary>
+    public const string ListClips = "list-clips";
 }
 
 /// <summary>
@@ -124,7 +132,18 @@ public sealed record LunaResponse(
     /// <summary>Capture snapshot for start-record / stop-record / get-record.</summary>
     LunaCaptureState? Capture = null,
     /// <summary>Tracking snapshot for start-track / stop-track / get-track.</summary>
-    LunaTrackState? Track = null);
+    LunaTrackState? Track = null,
+    /// <summary>
+    /// Die Aufnahmen auf der Karte (Block B, Punkt 6) fuer den Clip-Browser, neueste zuerst. Die
+    /// Dateigroesse steht bewusst nicht hier drin: sie kommt per HTTP-Kopf vom Dateidienst der
+    /// Kamera, den der Client ohnehin fuer den Download benutzt (siehe <see cref="Protocol.LunaClipFiles"/>).
+    /// </summary>
+    IReadOnlyList<Protocol.LunaClipFiles.LunaRecording>? Clips = null,
+    /// <summary>
+    /// Anzahl der Mediendateien, die die Kamera auf der Karte meldet (die Liste kann kuerzer sein,
+    /// weil eine Aufnahme aus zwei Dateien besteht). 0 heisst "nicht gemeldet".
+    /// </summary>
+    int? ClipTotal = null);
 
 /// <summary>
 /// The camera's capture state as the UI needs it - built from <see cref="Link.CameraLink.LastCaptureStatus"/>.

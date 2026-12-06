@@ -74,6 +74,7 @@ public class ControlHandlerTests
                          ("release-preview", () => client.ReleasePreviewAsync()),
                          ("restart-live", () => client.RestartLiveAsync()),
                          ("stop-live", () => client.StopLiveAsync()),
+                         ("list-clips", () => client.ListClipsAsync()),
                      })
             {
                 var reply = await call.Call();

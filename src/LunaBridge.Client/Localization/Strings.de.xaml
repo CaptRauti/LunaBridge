@@ -509,4 +509,35 @@ Handbuch      help\ neben dem Programm</sys:String>
     <sys:String x:Key="Log_LocalControlFailed">Steuer-Endpoint konnte nicht starten: {0}</sys:String>
     <sys:String x:Key="Log_LocalControlCall">Endpoint: {0}</sys:String>
 
+    <!-- Aufnahmen auf der Kamera-Karte (Clip-Browser) -->
+    <sys:String x:Key="Clips_Title">Aufnahmen auf der Kamera</sys:String>
+    <sys:String x:Key="Btn_ClipsOpen">Aufnahmen…</sys:String>
+    <sys:String x:Key="Txt_ClipsNote">Die Liste kommt über die laufende Sitzung von der Kamera — eine zweite Verbindung würde das Live-Bild verwerfen. Heruntergeladen wird über den Dateidienst der Kamera per HTTP; auf der Karte wird dabei nichts geändert oder gelöscht.</sys:String>
+    <sys:String x:Key="Btn_ClipsRefresh">Aktualisieren</sys:String>
+    <sys:String x:Key="Btn_ClipsOpenFolder">Ordner öffnen</sys:String>
+    <sys:String x:Key="Btn_ClipsDownloadAll">Alle herunterladen…</sys:String>
+    <sys:String x:Key="Btn_ClipsDownloadPicked">Auswahl herunterladen…</sys:String>
+    <sys:String x:Key="Btn_ClipsCancel">Abbrechen</sys:String>
+    <sys:String x:Key="Btn_ClipsPickFolder">Wählen…</sys:String>
+    <sys:String x:Key="Clips_ColName">Datei</sys:String>
+    <sys:String x:Key="Clips_Folder">Zielordner:</sys:String>
+    <sys:String x:Key="Clips_ColDate">Aufgenommen</sys:String>
+    <sys:String x:Key="Clips_ColDuration">Länge</sys:String>
+    <sys:String x:Key="Clips_ColSize">Größe</sys:String>
+    <sys:String x:Key="Clips_StatusLoading">Karte wird gelesen…</sys:String>
+    <sys:String x:Key="Clips_StatusLoaded">Aufnahmen: {0}</sys:String>
+    <sys:String x:Key="Clips_NoService">Keine Antwort vom Dienst — läuft LunaBridge und ist sie verbunden?</sys:String>
+    <sys:String x:Key="Clips_StatusEmpty">Die Kamera meldet keine Aufnahmen auf der Karte.</sys:String>
+    <sys:String x:Key="Clips_DateFromName">{0} (aus dem Dateinamen)</sys:String>
+    <sys:String x:Key="Clips_DateUnknown">unbekannt</sys:String>
+    <sys:String x:Key="Clips_SizeUnknown">unbekannt</sys:String>
+    <sys:String x:Key="Clips_SizePending">…</sys:String>
+    <sys:String x:Key="Clips_Downloading">{0} — {1}</sys:String>
+    <sys:String x:Key="Clips_Downloaded">Gespeichert: {0}</sys:String>
+    <sys:String x:Key="Clips_DownloadFailed">Fehlgeschlagen: {0} — {1}</sys:String>
+    <sys:String x:Key="Clips_DownloadSomeFailed">{0} fehlgeschlagen.</sys:String>
+    <sys:String x:Key="Clips_DownloadSummary">{0} von {1} gespeichert nach {2}</sys:String>
+    <sys:String x:Key="Clips_DownloadCancelled">Abgebrochen — ein unfertiger Download bleibt als „.part“-Datei sichtbar und ist keine Aufnahme.</sys:String>
+    <sys:String x:Key="Clips_NoFolder">Bitte zuerst einen Zielordner wählen.</sys:String>
+
 </ResourceDictionary>

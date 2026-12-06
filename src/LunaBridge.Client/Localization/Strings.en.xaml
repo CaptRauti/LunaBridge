@@ -509,6 +509,37 @@ Manual       help\ next to the program</sys:String>
     <sys:String x:Key="Log_LocalControlFailed">Control endpoint could not start: {0}</sys:String>
     <sys:String x:Key="Log_LocalControlCall">Endpoint: {0}</sys:String>
 
+    <!-- Recordings on the camera card (clip browser) -->
+    <sys:String x:Key="Clips_Title">Recordings on the camera</sys:String>
+    <sys:String x:Key="Btn_ClipsOpen">Recordings…</sys:String>
+    <sys:String x:Key="Txt_ClipsNote">The list comes from the camera through the running session — a second connection would drop the live picture. Downloading uses the camera's file service over HTTP; nothing on the card is changed or deleted.</sys:String>
+    <sys:String x:Key="Btn_ClipsRefresh">Refresh</sys:String>
+    <sys:String x:Key="Btn_ClipsOpenFolder">Open folder</sys:String>
+    <sys:String x:Key="Btn_ClipsDownloadAll">Download all…</sys:String>
+    <sys:String x:Key="Btn_ClipsDownloadPicked">Download selection…</sys:String>
+    <sys:String x:Key="Btn_ClipsCancel">Cancel</sys:String>
+    <sys:String x:Key="Btn_ClipsPickFolder">Choose…</sys:String>
+    <sys:String x:Key="Clips_ColName">File</sys:String>
+    <sys:String x:Key="Clips_Folder">Target folder:</sys:String>
+    <sys:String x:Key="Clips_ColDate">Recorded</sys:String>
+    <sys:String x:Key="Clips_ColDuration">Length</sys:String>
+    <sys:String x:Key="Clips_ColSize">Size</sys:String>
+    <sys:String x:Key="Clips_StatusLoading">Reading the card…</sys:String>
+    <sys:String x:Key="Clips_StatusLoaded">Recordings: {0}</sys:String>
+    <sys:String x:Key="Clips_NoService">No answer from the service — is LunaBridge running and connected?</sys:String>
+    <sys:String x:Key="Clips_StatusEmpty">The camera reports no recordings on the card.</sys:String>
+    <sys:String x:Key="Clips_DateFromName">{0} (from the file name)</sys:String>
+    <sys:String x:Key="Clips_DateUnknown">unknown</sys:String>
+    <sys:String x:Key="Clips_SizeUnknown">unknown</sys:String>
+    <sys:String x:Key="Clips_SizePending">…</sys:String>
+    <sys:String x:Key="Clips_Downloading">{0} — {1}</sys:String>
+    <sys:String x:Key="Clips_Downloaded">Saved: {0}</sys:String>
+    <sys:String x:Key="Clips_DownloadFailed">Failed: {0} — {1}</sys:String>
+    <sys:String x:Key="Clips_DownloadSomeFailed">{0} failed.</sys:String>
+    <sys:String x:Key="Clips_DownloadSummary">{0} of {1} saved to {2}</sys:String>
+    <sys:String x:Key="Clips_DownloadCancelled">Cancelled — an unfinished download stays visible as a ".part" file and is not a recording.</sys:String>
+    <sys:String x:Key="Clips_NoFolder">Please choose a target folder first.</sys:String>
+
     <!--
       Checklist for a new language:
         1. Copy this file to Strings.<code>.xaml and translate the values only.
