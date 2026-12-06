@@ -56,6 +56,12 @@
     <sys:String x:Key="Act_RecordStop">Stop recording</sys:String>
     <sys:String x:Key="Act_TrackStart">Start deep tracking</sys:String>
     <sys:String x:Key="Act_TrackStop">Stop deep tracking</sys:String>
+    <sys:String x:Key="Act_ReplaySave">Save replay</sys:String>
+    <sys:String x:Key="Btn_ReplaySave">Save replay</sys:String>
+    <sys:String x:Key="Tip_ReplaySave">Write the buffered seconds to a clip on disk (Ctrl+Shift+R)</sys:String>
+    <sys:String x:Key="Txt_ReplayNote">Instant replay: the service keeps the last seconds from the camera in memory. The button writes them to a clip on disk — the buffer is not cleared.</sys:String>
+    <sys:String x:Key="Val_ReplayLastClip">last: {0}</sys:String>
+    <sys:String x:Key="Log_ReplaySaved">Replay saved: {0}</sys:String>
     <sys:String x:Key="Rep_RecordNotRunning">Recording does not run ({0})</sys:String>
     <sys:String x:Key="Rep_TrackNotRunning">Tracking does not engage ({0})</sys:String>
     <sys:String x:Key="Log_PreviewNoRing">Preview: no image memory — {0}</sys:String>
@@ -488,7 +494,6 @@ Manual       help\ next to the program</sys:String>
     <sys:String x:Key="Rep_PresetSavedPlain">Preset {0} stored.</sys:String>
     <sys:String x:Key="Rep_EndpointFailed">{0}: the camera did not confirm the command — see the log.</sys:String>
     <sys:String x:Key="Rep_EndpointUnknown">Unknown action.</sys:String>
-    <sys:String x:Key="Rep_ReplayNotReady">The instant-replay buffer is not built yet — nothing was written.</sys:String>
     <sys:String x:Key="Val_ActivePreset">active preset: {0}</sys:String>
     <sys:String x:Key="Val_NoActivePreset">active preset: —</sys:String>
 

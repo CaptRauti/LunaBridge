@@ -749,9 +749,10 @@ curl.exe -s -X POST http://127.0.0.1:17823/api/patrol/toggle
 
 In **Bitfocus Companion** genügt ein *Generic HTTP*-Knopf mit `POST` auf
 `http://127.0.0.1:17823/api/preset/3`; ein Status-Feld liest `GET /api/status` und zeigt z. B.
-`Recording` oder `Tally`. **Hinweis:** `/api/replay/save` ist schon verdrahtet, aber der
-Instant-Replay-Puffer ist noch nicht gebaut — der Aufruf antwortet ehrlich mit `501` und schreibt
-nichts, statt einen Erfolg zu melden.
+`Recording` oder `Tally`. **Hinweis:** `/api/replay/save` schreibt die gepufferten Sekunden als Clip
+auf die Festplatte — dafür muss der **Dienst** mit `--replay-seconds <Sekunden>` laufen. Ohne Puffer
+antwortet der Aufruf ehrlich mit `409` und einem Grund (`der Dienst läuft ohne Instant-Replay-Puffer`),
+statt einen Erfolg zu melden; der geschriebene Pfad steht in `Detail`. Siehe Kapitel 24.
 
 ### Aufnahme- und Tally-Anzeige
 
@@ -1014,6 +1015,56 @@ Versatz ist deshalb das Ergebnis **beider** Regelkreise und nicht vorhersagbar. 
 Vorzeichenannahmen (in welche Richtung ein positiver Winkel die Person im Bild schiebt) folgen dem
 üblichen Luna-Protokoll und sind an einer echten Person noch nicht bestätigt — das ist der nächste
 Messschritt, kein fertig gemeldetes Ergebnis.
+
+---
+
+## 24. Instant-Replay am PC
+
+Die letzten Sekunden der Kamera liegen im Speicher des Dienstes und lassen sich auf Knopfdruck als
+Clip auf die Festplatte schreiben — ohne die Kamera anzufassen und ohne die Aufnahme zu unterbrechen.
+
+### Einschalten
+
+Der Puffer ist **standardmäßig aus** (er kostet Speicher, wer ihn nicht braucht, soll ihn nicht
+zahlen). Der Dienst schaltet ihn mit zwei Schaltern ein:
+
+| Schalter | Bedeutung |
+|---|---|
+| `--replay-seconds <n>` | Fensterlänge in Sekunden; `0` (Vorgabe) heißt **aus** |
+| `--replay-dir <Ordner>` | Zielordner; Vorgabe ist `Clips` neben der Dienst-EXE |
+
+Gepuffert werden die **codierten** Bilddaten (HEVC), nicht die dekodierten Bilder: 30 Sekunden sind
+wenige Megabyte statt mehrerer Gigabyte. Beim Speichern wird nur neu verpackt, **nicht neu
+kodiert** — der Clip ist Bit für Bit das, was die Kamera geliefert hat.
+
+### Speichern
+
+Drei Wege, dasselbe zu tun:
+
+* Der Knopf **Replay speichern** im Block *Aufnahme* der App (sichtbar, sobald der Dienst mit Puffer
+  läuft; ohne Puffer wird der Block gar nicht erst angezeigt).
+* Das Tastenkürzel **`Strg+Umschalt+R`** (`Strg+R` allein schaltet weiterhin die Aufnahme um).
+* `POST /api/replay/save` über den lokalen Steuer-Endpoint (§19) — z. B. von Stream Deck oder
+  Companion.
+
+Der Clip beginnt immer an einem **Schlüsselbild**, damit er ab dem ersten Bild dekodierbar ist. Der
+Dateiname trägt den Speicherzeitpunkt (`Replay_2026-12-06_11-04-33.mp4`) — das ist, was man mit
+„gerade eben" meint. Der Puffer wird beim Speichern **nicht geleert**: zwei Replays hintereinander
+sind ein normaler Handgriff, das zweite darf nicht leer ausgehen.
+
+Unter dem Knopf zeigt die App, wie viel gerade im Speicher liegt (`28,4 s / 41,2 MB gepuffert
+(Fenster 30 s)`), den Pfad des zuletzt geschriebenen Clips — oder den Grund, warum der letzte
+Versuch danebenging (z. B. „der Puffer ist leer", direkt nach einem Start).
+
+### Stand der Prüfung
+
+Der Puffer und der Remux sind durch **Unit-Tests** abgesichert
+(`tests/LunaBridge.Core.Tests/ReplayBufferTests.cs`): Fenster und Byte-Deckel, der Schnitt am
+Schlüsselbild, ein kürzerer Wunsch und ein Clip ohne Schlüsselbild (dann wird er als solcher
+gekennzeichnet). Ein Test fährt den Remux **mit echtem ffmpeg** über die Testdatei und prüft die
+Datei zurück (ffprobe erkennt HEVC 1280×720, ein vollständiger Decode-Lauf läuft durch).
+
+**Mit einer echten Kamera wurde noch kein Replay ausgelöst** — das ist der nächste Messschritt.
 
 ---
 

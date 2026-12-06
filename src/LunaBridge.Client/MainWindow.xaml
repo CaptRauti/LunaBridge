@@ -207,6 +207,20 @@
                                      VerticalAlignment="Center" Margin="0,0,6,0"/>
                             <TextBlock x:Name="TrackStateText" VerticalAlignment="Center" TextWrapping="Wrap"/>
                         </StackPanel>
+
+                        <!-- Instant-Replay-Puffer (Block C, Punkt 8). Nur sichtbar, wenn der Dienst
+                             mit dem Schalter replay-seconds laeuft und sein Status ein Replay-Feld
+                             traegt; sonst bleibt der Block eingeklappt und die Fensterhoehe gleich. -->
+                        <StackPanel x:Name="ReplayPanel" Margin="0,10,0,0" Visibility="Collapsed">
+                            <Separator Margin="0,0,0,10"/>
+                            <TextBlock TextWrapping="Wrap" Text="{DynamicResource Txt_ReplayNote}"/>
+                            <WrapPanel Margin="0,8,0,0">
+                                <Button x:Name="ReplaySaveBtn" Content="{DynamicResource Btn_ReplaySave}"
+                                        Padding="12,5" Margin="0,0,0,6" Click="ReplaySave_Click"
+                                        ToolTip="{DynamicResource Tip_ReplaySave}"/>
+                            </WrapPanel>
+                            <TextBlock x:Name="ReplayStateText" Foreground="#777" TextWrapping="Wrap"/>
+                        </StackPanel>
                     </StackPanel>
                 </GroupBox>
 

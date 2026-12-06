@@ -460,6 +460,7 @@ public partial class MainWindow : Window
         // letzten Klick. Damit stimmt sie auch, wenn am Geraet selbst gestartet wurde.
         ApplyCapture(status.Capture);
         ApplyTrack(status.Track);
+        ApplyReplay(status.Replay);
 
         // Die Vorschau haengt am Ring des Dienstes. Kommt er erst spaeter (frisch gestarteter Dienst)
         // oder wechselt die Kamera, dann hier nachziehen - die Checkbox bleibt die Absicht des
@@ -2569,6 +2570,33 @@ public partial class MainWindow : Window
 
         if (!string.IsNullOrWhiteSpace(capture.File))
             RecordFileText.Text = Loc.F("Log_RecordFile", capture.File);
+    }
+
+    /// <summary>
+    /// Den Instant-Replay-Block zeigen und beschriften (Block C, Punkt 8). Ohne Puffer im Dienst
+    /// (aelterer Dienst oder kein <c>--replay-seconds</c>) ist <paramref name="replay"/> null — dann
+    /// bleibt der Block eingeklappt, statt einen Knopf zu zeigen, der nur absagen wuerde.
+    /// </summary>
+    private void ApplyReplay(LunaReplayState? replay)
+    {
+        if (replay is null)
+        {
+            ReplayPanel.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        ReplayPanel.Visibility = Visibility.Visible;
+
+        // Der Zusatz gehoert sichtbar dazu: ein Fehler des letzten Speicherns (z. B. "der Puffer ist
+        // leer") oder der Pfad des zuletzt geschriebenen Clips. Sonst sieht die Zeile wie "alles gut"
+        // aus, obwohl der letzte Versuch danebenging.
+        var line = replay.Text;
+        if (!string.IsNullOrWhiteSpace(replay.LastError))
+            line += "  —  " + replay.LastError;
+        else if (!string.IsNullOrWhiteSpace(replay.LastClip))
+            line += "  —  " + Loc.F("Val_ReplayLastClip", System.IO.Path.GetFileName(replay.LastClip));
+
+        ReplayStateText.Text = line;
     }
 
     // ==================== Deep Tracking (Kamera) ====================

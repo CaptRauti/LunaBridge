@@ -3,8 +3,10 @@ using LunaBridge.Core.Ndi;
 using LunaBridge.Core.Link;
 using LunaBridge.Core.Networking;
 using LunaBridge.Core.Protocol;
+using LunaBridge.Core.Replay;
 using LunaBridge.Core.Update;
 using LunaBridge.Core.Video;
+using System.IO;
 using System.Text;
 
 namespace LunaBridge.Service;
@@ -66,6 +68,11 @@ internal static class LunaBridgeEngine
         bool flip = false;              // 180° (Ueberkopf-/Galgenmontage)
         bool mirror = false;            // horizontale Spiegelung
 
+        // Instant-Replay-Puffer (Block C, Punkt 8). Default AUS: 30 s 1080p-HEVC sind ~40 MB, aber
+        // Speicher soll niemand bezahlen, der ihn nicht bestellt hat.
+        int replaySeconds = 0;
+        string? replayDir = null;
+
         for (int i = 0; i < args.Length; i++)
         {
             switch (args[i])
@@ -76,6 +83,8 @@ internal static class LunaBridgeEngine
                 case "--ring": ringName = args[++i]; break;
                 case "--ffmpeg": ffmpegPath = args[++i]; break;
                 case "--seconds": seconds = int.Parse(args[++i]); break;
+                case "--replay-seconds": replaySeconds = int.Parse(args[++i]); break;
+                case "--replay-dir": replayDir = args[++i]; break;
                 case "--no-rewake": rewake = false; break;
                 case "--no-stall-wake": stallWake = false; break;
                 case "--no-stall": stallOn = false; break;
@@ -243,14 +252,22 @@ internal static class LunaBridgeEngine
         });
         link.Log += m => Console.WriteLine($"[link ] {m}");
 
+        // Instant-Replay-Puffer (Block C, Punkt 8): haelt die letzten replaySeconds Sekunden der
+        // Access Units der Kamera im Speicher. Bewusst die codierten Units und nicht die dekodierten
+        // Bilder: 30 s HEVC kosten ein paar Dutzend MB, dieselbe Spanne als NV12 waere ~3 GB.
+        ReplayBuffer? replay = replaySeconds > 0 ? new ReplayBuffer(TimeSpan.FromSeconds(replaySeconds)) : null;
         long lastAuTs = 0;
         long ausFed = 0;
         link.VideoFrame += au =>
         {
             Volatile.Write(ref lastAuTs, au.TimestampMs);
             Interlocked.Increment(ref ausFed);
+            replay?.Add(au.Data, au.TimestampMs);
             decoder.Feed(au.Data);
         };
+        if (replay is not null)
+            Console.WriteLine($"[repl] Instant-Replay-Puffer aktiv: {replaySeconds} s Fenster, " +
+                              $"Zielordner '{(replayDir ?? Path.Combine(AppContext.BaseDirectory, "Clips"))}'");
 
         // decode loop: ffmpeg -> ring, plus parked-gimbal recovery
         var park = new ParkedFrameDetector();
@@ -461,7 +478,16 @@ internal static class LunaBridgeEngine
                 // Kamera selbst gemeldet hat. Null, solange sie nichts gemeldet hat; die Oberflaeche
                 // schreibt dann "unbekannt" statt einer erfundenen Zahl.
                 Telemetry: TelemetryOf(link),
+                Replay: handler?.ReplayState,
                 Version: LunaVersion.Current),
+                // Instant-Replay-Puffer (Block C, Punkt 8): der Puffer und der Remuxer werden hier
+                // hereingereicht, damit der Handler testbar bleibt - er kennt nur die Funktion, nicht
+                // ffmpeg. Geschrieben wird mit demselben ffmpeg, mit dem auch dekodiert wird.
+                replay: replay,
+                replayDirectory: () => replayDir ?? Path.Combine(AppContext.BaseDirectory, "Clips"),
+                writeClip: replay is null
+                    ? null
+                    : (clip, dir, ct) => ReplayClipWriter.SaveAsync(clip, dir, null, ffmpegPath, ct),
                 // Every control round trip goes into the same log as the link traffic: when a button in the
                 // app does nothing, the first question is always "which command actually reached the camera".
                 log: line => Console.WriteLine(line));
@@ -469,7 +495,8 @@ internal static class LunaBridgeEngine
             Console.WriteLine($"[ctl ] control pipe '{server.PipeName}' ready " +
                               "(status, set-angle, get-angle, back-center, wake-head, acquire-live, " +
                               "release-preview, restart-live, stop-live, inject, start-record, stop-record, " +
-                              "get-record, start-track, stop-track, get-track)");
+                              "get-record, start-track, stop-track, get-track" +
+                              (replay is null ? "" : ", save-replay") + ")");
             controlTask = server.RunAsync(cts.Token);
         }
         else

@@ -83,6 +83,16 @@ public static class LunaControlCommands
     /// Antwortet mit <see cref="LunaResponse.Clips"/>.
     /// </summary>
     public const string ListClips = "list-clips";
+
+    /// <summary>
+    /// Den Instant-Replay-Puffer des Dienstes als Clip auf die Festplatte schreiben (Block C, Punkt 8).
+    /// Der Puffer lebt im Dienst - er sieht die Access Units der Kamera -, deshalb geht der Befehl ueber
+    /// den Kanal statt direkt auf die Platte. <see cref="LunaRequest.Seconds"/> waehlt die Laenge
+    /// (null = das ganze Fenster), <see cref="LunaRequest.Body"/> ist ein optionaler Zielordner.
+    /// Antwortet mit <see cref="LunaResponse.Replay"/>; der geschriebene Pfad steht in
+    /// <see cref="LunaResponse.Detail"/>.
+    /// </summary>
+    public const string SaveReplay = "save-replay";
 }
 
 /// <summary>
@@ -110,7 +120,14 @@ public sealed record LunaRequest(
     ImageSettings? Image = null,
     /// <summary>start-record / stop-record only: the camera's recording mode as a name
     /// ("normal", "timeshift", "hdr", ...). Null = <c>normal</c>, the plain video mode.</summary>
-    string? Mode = null);
+    string? Mode = null,
+    /// <summary>save-replay only: how many seconds back the clip should reach. Null = the whole
+    /// configured window. The service clamps it to what the buffer actually holds and always starts the
+    /// clip at a keyframe.</summary>
+    int? Seconds = null,
+    /// <summary>list-clips / save-replay only: an explicit target folder. Null = the service's own
+    /// default (the folder of its own executable, <c>Clips</c> beside it).</summary>
+    string? Directory = null);
 
 /// <summary>
 /// One response line. Either <c>Ok</c> with a payload (<c>Status</c> and/or an angle) or an error -
@@ -143,7 +160,10 @@ public sealed record LunaResponse(
     /// Anzahl der Mediendateien, die die Kamera auf der Karte meldet (die Liste kann kuerzer sein,
     /// weil eine Aufnahme aus zwei Dateien besteht). 0 heisst "nicht gemeldet".
     /// </summary>
-    int? ClipTotal = null);
+    int? ClipTotal = null,
+    /// <summary>Instant-Replay-Puffer (Block C, Punkt 8): Zustand nach einem save-replay und in jedem
+    /// Status. Null von einem aelteren Dienst ohne Puffer.</summary>
+    LunaReplayState? Replay = null);
 
 /// <summary>
 /// The camera's capture state as the UI needs it - built from <see cref="Link.CameraLink.LastCaptureStatus"/>.
@@ -156,6 +176,31 @@ public sealed record LunaCaptureState(bool Capturing, string? State, uint Second
 {
     /// <summary>One line for the UI, e.g. <c>NORMAL_CAPTURE 12 s</c> or <c>bereit</c>.</summary>
     public string Text => Capturing ? $"{State} {Seconds} s" : "bereit";
+}
+
+/// <summary>
+/// Instant-Replay-Puffer eines Dienstes (Block C, Punkt 8): wie viel gerade im Speicher liegt und was
+/// der letzte Speichervorgang geschrieben hat.
+/// </summary>
+/// <param name="WindowSeconds">Das eingestellte Fenster (<c>--replay-seconds</c>).</param>
+/// <param name="BufferedSeconds">Was der Puffer gerade wirklich haelt, aus den Kamera-Zeitstempeln.
+/// Kann kuerzer sein als das Fenster - direkt nach dem Start ist er leer und fuellt sich erst.</param>
+/// <param name="BufferedBytes">Bytes an Access Units im Speicher.</param>
+/// <param name="Units">Access Units seit dem Start - der Beweis, dass der Puffer gefuettert wird.</param>
+/// <param name="LastClip">Pfad des zuletzt geschriebenen Clips, null solange keiner gespeichert wurde.</param>
+/// <param name="LastError">Fehler des letzten Speichervorgangs, null wenn er lief.</param>
+public sealed record LunaReplayState(
+    int WindowSeconds,
+    double BufferedSeconds,
+    long BufferedBytes,
+    long Units,
+    string? LastClip = null,
+    string? LastError = null)
+{
+    /// <summary>One line for the UI, e.g. <c>28,4 s / 41,2 MB gepuffert</c>.</summary>
+    public string Text =>
+        $"{BufferedSeconds:0.0} s / {BufferedBytes / 1024.0 / 1024.0:0.0} MB gepuffert" +
+        (WindowSeconds > 0 ? $" (Fenster {WindowSeconds} s)" : "");
 }
 
 /// <summary>
@@ -304,7 +349,13 @@ public sealed record LunaStatus(
     /// (siehe <see cref="LunaTelemetryState"/>). Null bzw. leere Felder heissen "noch nichts
     /// gemeldet" - die Oberflaeche schreibt dann "unbekannt" statt einer erfundenen Zahl.
     /// </summary>
-    LunaTelemetryState? Telemetry = null);
+    LunaTelemetryState? Telemetry = null,
+    /// <summary>
+    /// Der Instant-Replay-Puffer dieses Dienstes (Block C, Punkt 8). Null, wenn der Dienst ohne Puffer
+    /// laeuft (<c>--replay-seconds 0</c>, die Voreinstellung) - dann bietet die Oberflaeche den Knopf
+    /// nicht an, statt ihn ins Leere klicken zu lassen.
+    /// </summary>
+    LunaReplayState? Replay = null);
 
 /// <summary>JSON options shared by both ends; the format is newline-delimited JSON in UTF-8.</summary>
 public static class LunaControlJson

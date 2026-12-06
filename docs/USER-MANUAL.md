@@ -734,9 +734,10 @@ curl.exe -s -X POST http://127.0.0.1:17823/api/patrol/toggle
 
 In **Bitfocus Companion** a *Generic HTTP* button with `POST` to
 `http://127.0.0.1:17823/api/preset/3` is enough; a status field reads `GET /api/status` and shows
-e.g. `Recording` or `Tally`. **Note:** `/api/replay/save` is wired up already, but the instant-replay
-buffer is not built yet — the call honestly answers `501` and writes nothing instead of reporting
-success.
+e.g. `Recording` or `Tally`. **Note:** `/api/replay/save` writes the buffered seconds to a clip on
+disk — the **service** must run with `--replay-seconds <seconds>` for that. Without a buffer the call
+honestly answers `409` with a reason (`der Dienst läuft ohne Instant-Replay-Puffer`) instead of
+reporting success; the written path is in `Detail`. See chapter 24.
 
 ### Recording and tally indication
 
@@ -994,6 +995,54 @@ reaction to the correction: the camera is regulating against it at the same time
 actually reached is the result of **both** loops and cannot be predicted. The sign assumptions (which
 way a positive angle pushes the person in frame) also follow the usual Luna protocol and have not
 been confirmed with a real person — that is the next measuring step, not a finished result.
+
+---
+
+## 24. Instant replay on the PC
+
+The camera's last seconds sit in the service's memory and can be written to disk as a clip at the
+press of a button — without touching the camera and without interrupting the recording.
+
+### Switching it on
+
+The buffer is **off by default** (it costs memory; whoever does not need it should not pay for it).
+The service enables it with two switches:
+
+| Switch | Meaning |
+|---|---|
+| `--replay-seconds <n>` | window length in seconds; `0` (default) means **off** |
+| `--replay-dir <folder>` | target folder; default is `Clips` next to the service exe |
+
+What is buffered is the **coded** picture data (HEVC), not the decoded frames: 30 seconds are a few
+megabytes instead of several gigabytes. Saving only repackages, it does **not re-encode** — the clip
+is bit for bit what the camera delivered.
+
+### Saving
+
+Three ways to do the same thing:
+
+* The **Save replay** button in the *Recording* block of the app (visible as soon as the service runs
+  with a buffer; without a buffer the block is not shown at all).
+* The shortcut **`Ctrl+Shift+R`** (`Ctrl+R` alone still toggles recording).
+* `POST /api/replay/save` over the local control endpoint (§19) — e.g. from Stream Deck or Companion.
+
+The clip always starts at a **keyframe**, so it is decodable from its first frame. The file name
+carries the moment of saving (`Replay_2026-12-06_11-04-33.mp4`) — which is what people mean by "just
+now". The buffer is **not** cleared on saving: two replays back to back are a normal move, the second
+must not come up empty.
+
+Below the button the app shows how much is currently buffered (`28,4 s / 41,2 MB gepuffert
+(Fenster 30 s)`), the path of the last clip written — or the reason the last attempt failed (e.g.
+"the buffer is empty", right after a start).
+
+### Verification status
+
+The buffer and the remux are covered by **unit tests** (`tests/LunaBridge.Core.Tests/ReplayBufferTests.cs`):
+window and byte ceiling, the cut at the keyframe, a shorter request, and a clip with no keyframe (it
+is then marked as such). One test drives the remux **with real ffmpeg** over the test file and probes
+the file back (ffprobe reports HEVC 1280×720, a full decode run completes).
+
+**No replay has been triggered against a real camera yet** — that is the next measuring step.
 
 ---
 

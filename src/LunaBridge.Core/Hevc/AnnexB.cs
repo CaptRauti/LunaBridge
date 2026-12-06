@@ -90,6 +90,19 @@ public static class AnnexB
         return aus;
     }
 
+    /// <summary>
+    /// True when the access unit contains a random access point — an IDR (19/20), CRA (21) or BLA
+    /// (16/17/18) NAL. Such a unit can start a file: everything up to and including it decodes from
+    /// scratch. Used by the replay buffer to cut clips that play instead of clips that glitch.
+    /// </summary>
+    public static bool IsRandomAccessPoint(ReadOnlySpan<byte> accessUnit)
+    {
+        foreach (var nal in SplitNalUnits(accessUnit))
+            if (nal.Type is >= 16 and <= 21)
+                return true;
+        return false;
+    }
+
     /// <summary>Encode a u64 timestamp helper (kept here so media code is self-contained).</summary>
     public static void WriteTimestamp(Span<byte> dest, ulong value) =>
         BinaryPrimitives.WriteUInt64LittleEndian(dest, value);

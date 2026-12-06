@@ -18,6 +18,21 @@ public sealed class LunaControlHandler
     private readonly Func<LunaStatus> _status;
     private readonly Action<string>? _log;
 
+    // ---- Instant-Replay-Puffer (Block C, Punkt 8) ---------------------------
+    // Der Puffer gehoert dem Dienst, weil nur er die Access Units der Kamera sieht. Der Handler haelt
+    // ihn nur, um save-replay zu bedienen und den Zustand in den Status zu mischen. Ohne Puffer
+    // (--replay-seconds 0) bleibt _replay null und der Befehl antwortet ehrlich mit einem Fehler.
+    private readonly Replay.ReplayBuffer? _replay;
+    private readonly Func<string>? _replayDirectory;
+    private readonly Func<Replay.ReplayClip, string, CancellationToken, Task<string>> _writeClip;
+
+    /// <summary>Pfad des zuletzt geschriebenen Clips, null solange keiner gespeichert wurde. volatile,
+    /// weil der Status von einem anderen Thread gelesen wird als der Schreibvorgang laeuft.</summary>
+    private volatile string? _lastClipPath;
+
+    /// <summary>Fehler des letzten Speichervorgangs, null wenn er lief.</summary>
+    private volatile string? _lastReplayError;
+
     /// <summary>
     /// The lens the last <c>set-zoom</c> came from - wide until one arrives. The status reports the
     /// camera's own zoom in <i>display</i> units and only this handler knows which lens the operator
@@ -34,7 +49,43 @@ public sealed class LunaControlHandler
         _link = link;
         _status = status;
         _log = log;
+        _writeClip = (clip, dir, ct) => Replay.ReplayClipWriter.SaveAsync(clip, dir, null, "ffmpeg", ct);
     }
+
+    /// <summary>
+    /// Wie oben, aber mit Instant-Replay-Puffer (Block C, Punkt 8).
+    /// </summary>
+    /// <param name="replay">Der Puffer des Dienstes. Null = kein Puffer, <c>save-replay</c> antwortet
+    /// dann mit einem Fehler statt zu luegen.</param>
+    /// <param name="replayDirectory">Wohin Clips geschrieben werden. Null = <c>Clips</c> neben der
+    /// Dienst-EXE.</param>
+    /// <param name="writeClip">Schreibt einen Clip und liefert den Pfad. Tests setzen hier eine eigene
+    /// Funktion ein, damit kein ffmpeg laufen muss; im Dienst ist es der Remuxer.</param>
+    public LunaControlHandler(
+        CameraLink link,
+        Func<LunaStatus> status,
+        Replay.ReplayBuffer? replay,
+        Func<string>? replayDirectory = null,
+        Func<Replay.ReplayClip, string, CancellationToken, Task<string>>? writeClip = null,
+        Action<string>? log = null)
+        : this(link, status, log)
+    {
+        _replay = replay;
+        _replayDirectory = replayDirectory;
+        _writeClip = writeClip
+            ?? ((clip, dir, ct) => Replay.ReplayClipWriter.SaveAsync(clip, dir, null, "ffmpeg", ct));
+    }
+
+    /// <summary>Zustand des Replay-Puffers fuer den Status, oder null ohne Puffer.</summary>
+    public LunaReplayState? ReplayState => _replay is null
+        ? null
+        : new LunaReplayState(
+            WindowSeconds: (int)Math.Round(_replay.Window.TotalSeconds),
+            BufferedSeconds: _replay.Span.TotalSeconds,
+            BufferedBytes: _replay.Bytes,
+            Units: _replay.AddedCount,
+            LastClip: _lastClipPath,
+            LastError: _lastReplayError);
 
     /// <summary>Handle one request and log the round trip. Never throws for a bad request.</summary>
     public async Task<LunaResponse> HandleAsync(LunaRequest request)
@@ -66,6 +117,7 @@ public sealed class LunaControlHandler
         LunaControlCommands.GetTrack => GetTrackAsync(),
 
         LunaControlCommands.ListClips => ListClipsAsync(),
+        LunaControlCommands.SaveReplay => SaveReplayAsync(request),
 
         LunaControlCommands.BackCenter => Ack(_link.GimbalBackCenterAsync(), "head centered"),
         LunaControlCommands.WakeHead => Ack(_link.WakeHeadAsync(), "head woken"),
@@ -107,6 +159,50 @@ public sealed class LunaControlHandler
             : $" — mit Datum/Dauer von der Kamera ({metadata.Count} Eintraege)";
 
         return new LunaResponse(true, Clips: recordings, ClipTotal: listed.Value.Total, Detail: detail);
+    }
+
+    // ---- Instant-Replay-Puffer (Block C, Punkt 8) ---------------------------
+
+    /// <summary>
+    /// Schreibt den Pufferinhalt als Clip auf die Platte. Der Puffer wird dabei <b>nicht</b> geleert:
+    /// zwei Replays hintereinander sind ein normaler Handgriff, das zweite darf nicht leer ausgehen.
+    /// Der Clip beginnt immer an einem Keyframe (siehe <see cref="Replay.ReplayBuffer.Take"/>) und
+    /// wird nur neu verpackt, nicht neu kodiert.
+    /// </summary>
+    private async Task<LunaResponse> SaveReplayAsync(LunaRequest request)
+    {
+        if (_replay is null)
+            return new LunaResponse(false,
+                "der Dienst laeuft ohne Instant-Replay-Puffer (Start mit --replay-seconds <Sekunden>)");
+
+        var clip = _replay.Take(request.Seconds);
+        if (clip.IsEmpty)
+        {
+            _lastReplayError = "der Puffer ist leer";
+            return new LunaResponse(false,
+                "der Puffer ist noch leer — er fuellt sich, waehrend die Kamera laeuft",
+                Replay: ReplayState);
+        }
+
+        string directory = request.Directory
+                           ?? _replayDirectory?.Invoke()
+                           ?? System.IO.Path.Combine(AppContext.BaseDirectory, "Clips");
+
+        try
+        {
+            // Einen Clip zu schreiben ist ein Dateivorgang von Sekundenbruchteilen: weder das Netz noch
+            // die Kamera sind beteiligt, deshalb darf hier auch mal kurz gewartet werden.
+            string path = await _writeClip(clip, directory, CancellationToken.None);
+            _lastClipPath = path;
+            _lastReplayError = null;
+            return new LunaResponse(true, Detail: $"{path} ({clip.Describe()})", Replay: ReplayState);
+        }
+        catch (Exception ex)
+        {
+            _lastReplayError = ex.Message;
+            return new LunaResponse(false, $"Clip konnte nicht geschrieben werden: {ex.Message}",
+                                    Replay: ReplayState);
+        }
     }
 
     private async Task<LunaResponse> SetAngleAsync(LunaRequest request)

@@ -57,6 +57,12 @@
     <sys:String x:Key="Act_RecordStop">Aufnahme stoppen</sys:String>
     <sys:String x:Key="Act_TrackStart">Deep Tracking starten</sys:String>
     <sys:String x:Key="Act_TrackStop">Deep Tracking stoppen</sys:String>
+    <sys:String x:Key="Act_ReplaySave">Replay speichern</sys:String>
+    <sys:String x:Key="Btn_ReplaySave">Replay speichern</sys:String>
+    <sys:String x:Key="Tip_ReplaySave">Die gepufferten Sekunden als Clip auf die Festplatte schreiben (Strg+Umschalt+R)</sys:String>
+    <sys:String x:Key="Txt_ReplayNote">Instant-Replay: Der Dienst hält die letzten Sekunden der Kamera im Speicher. Der Knopf schreibt sie als Clip auf die Festplatte — der Puffer wird dabei nicht geleert.</sys:String>
+    <sys:String x:Key="Val_ReplayLastClip">zuletzt: {0}</sys:String>
+    <sys:String x:Key="Log_ReplaySaved">Replay gespeichert: {0}</sys:String>
     <sys:String x:Key="Rep_RecordNotRunning">Aufnahme läuft nicht ({0})</sys:String>
     <sys:String x:Key="Rep_TrackNotRunning">Tracking greift nicht ({0})</sys:String>
     <sys:String x:Key="Log_PreviewNoRing">Vorschau: kein Bildspeicher — {0}</sys:String>
@@ -488,7 +494,6 @@ Handbuch      help\ neben dem Programm</sys:String>
     <sys:String x:Key="Rep_PresetSavedPlain">Preset {0} gespeichert.</sys:String>
     <sys:String x:Key="Rep_EndpointFailed">{0}: die Kamera hat den Befehl nicht bestätigt — siehe Protokoll.</sys:String>
     <sys:String x:Key="Rep_EndpointUnknown">Unbekannte Aktion.</sys:String>
-    <sys:String x:Key="Rep_ReplayNotReady">Der Instant-Replay-Puffer ist noch nicht gebaut — es wurde nichts gespeichert.</sys:String>
     <sys:String x:Key="Val_ActivePreset">aktives Preset: {0}</sys:String>
     <sys:String x:Key="Val_NoActivePreset">aktives Preset: —</sys:String>
 

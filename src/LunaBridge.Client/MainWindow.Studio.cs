@@ -330,7 +330,8 @@ public partial class MainWindow
     // ------------------------------------------------------------------ Tastenkuerzel
 
     /// <summary>
-    /// Strg+1..Strg+6 fahren ein Preset an, Strg+R schaltet die Aufnahme um.
+    /// Strg+1..Strg+6 fahren ein Preset an, Strg+R schaltet die Aufnahme um, Strg+Umschalt+R schreibt
+    /// ein Replay (Block C, Punkt 8).
     /// </summary>
     /// <remarks>
     /// Am Fenster und nicht an einzelnen Knoepfen: die Kuerzel sollen greifen, egal welches Feld
@@ -340,6 +341,15 @@ public partial class MainWindow
     /// </remarks>
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        // Replay speichern VOR der Aufnahme-Maske pruefen: Strg+Umschalt+R ist Strg+R mit Umschalt,
+        // die beiden duerfen nicht verwechselt werden.
+        if (e.Key == Key.R && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
+        {
+            e.Handled = true;
+            _ = ReplaySaveAsync();
+            return;
+        }
+
         if (Keyboard.Modifiers != ModifierKeys.Control) return;
 
         if (e.Key == Key.R)
@@ -457,9 +467,7 @@ public partial class MainWindow
                     : LocalControlReply.Error(409, PatrolState.Text);
 
             case LocalControlAction.ReplaySave:
-                // Block C8 (Instant-Replay-Puffer) ist noch nicht gebaut. Ehrlich 501 statt eines
-                // Erfolgs, der nichts geschrieben haette.
-                return LocalControlReply.Error(501, Loc.T("Rep_ReplayNotReady"));
+                return await ReplaySaveAsync();
 
             default:
                 return LocalControlReply.Error(404, Loc.T("Rep_EndpointUnknown"));
@@ -467,6 +475,41 @@ public partial class MainWindow
     }
 
     private bool IsRecording => _cameras[_selected].Status?.Capture?.Capturing == true;
+
+    /// <summary>
+    /// Den Instant-Replay-Puffer des Dienstes auf die Platte schreiben, ausgeloest ueber den lokalen
+    /// Steuer-Endpunkt (Block C, Punkt 8). Der Endpunkt ist absichtlich ohne Parameter (siehe
+    /// <see cref="LocalControlRoutes"/>) — es geht also immer der ganze Puffer in den Standardordner
+    /// des Dienstes. Der geschriebene Pfad kommt als <c>Detail</c> zurueck, damit ein curl-Aufrufer
+    /// weiss, welche Datei entstanden ist.
+    /// </summary>
+    private async Task<LocalControlReply> ReplaySaveAsync()
+    {
+        var what = Loc.T("Act_ReplaySave");
+        var reply = await RunForResultAsync(what, () => Client.SaveReplayAsync());
+        if (reply is not { Ok: true })
+        {
+            // Die Fehlermeldung des Dienstes ist hier die hilfreichere ("der Puffer ist noch leer,
+            // die Aufnahme liefert noch keine Bilder") als ein allgemeines "hat nicht geklappt".
+            return LocalControlReply.Error(409, reply?.Error ?? Loc.F("Rep_EndpointFailed", what));
+        }
+
+        // Den Pufferzustand gleich mitziehen — die Antwort traegt ihn (BufferedSeconds, LastClip).
+        if (reply.Replay is { } replay)
+        {
+            ApplyReplay(replay);
+            var cam = _cameras[_selected];
+            if (cam.Status is { } status)
+                cam.Status = status with { Replay = replay };
+        }
+
+        var path = reply.Detail ?? what;
+        Log(Loc.F("Log_ReplaySaved", path));
+        return LocalControlReply.Ok(new LocalControlDone(Detail: path));
+    }
+
+    /// <summary>Der Bedienknopf in der App: dasselbe wie die lokale Route <c>/api/replay/save</c>.</summary>
+    private async void ReplaySave_Click(object sender, RoutedEventArgs e) => await ReplaySaveAsync();
 
     private async Task<LocalControlReply> RecordingAsync(bool start)
     {

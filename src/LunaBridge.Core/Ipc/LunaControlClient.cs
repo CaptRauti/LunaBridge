@@ -166,6 +166,16 @@ public sealed class LunaControlClient : IAsyncDisposable
     public Task<LunaResponse?> ListClipsAsync(CancellationToken ct = default)
         => SendAsync(new LunaRequest(LunaControlCommands.ListClips), ct);
 
+    /// <summary>
+    /// Den Instant-Replay-Puffer des Dienstes auf die Platte schreiben (Block C, Punkt 8). Der Puffer
+    /// wird <b>nicht</b> geleert — zwei Replays hintereinander sind ein normaler Handgriff, das zweite
+    /// darf nicht leer ausgehen. <paramref name="seconds"/> kuerzt auf die letzten N Sekunden (null =
+    /// ganzer Puffer), <paramref name="directory"/> uebersteuert den Standardordner des Dienstes. Der
+    /// geschriebene Pfad steht in <see cref="LunaResponse.Detail"/>.
+    /// </summary>
+    public Task<LunaResponse?> SaveReplayAsync(int? seconds = null, string? directory = null, CancellationToken ct = default)
+        => SendAsync(new LunaRequest(LunaControlCommands.SaveReplay, Seconds: seconds, Directory: directory), ct);
+
     public async ValueTask DisposeAsync()
     {
         await _gate.WaitAsync();
