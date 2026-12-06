@@ -305,7 +305,9 @@ public partial class MainWindow
         {
             var number = slot;
             var preset = set.Get(slot);
-            var label = preset is null
+            // Dieselbe Regel wie die Knopfleiste: ein belegter, aber unbenannter Slot heisst wie ein
+            // leerer - sonst traegt die Beschriftung den Namen "leer" und beim Umbenennen stolpert man.
+            var label = preset is null || preset.DisplayName.Length == 0
                 ? Loc.F("Preset_SlotEmpty", slot)
                 : Loc.F("Preset_SlotNamed", preset.DisplayName, slot);
             menu.Items.Add(PresetMenuItem(label, () => _ = SavePresetAsync(number)));

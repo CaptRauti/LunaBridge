@@ -353,6 +353,8 @@
     <sys:String x:Key="Log_QualityApplied">Bildqualität {0}: „{1}“ gesetzt</sys:String>
     <sys:String x:Key="Log_QualityFailed">Bildqualität {0}: fehlgeschlagen (Code {1})</sys:String>
     <sys:String x:Key="Log_QualityDenied">Bildqualität: ohne Windows-Rechte nicht änderbar (UAC abgelehnt), nichts geändert</sys:String>
+    <sys:String x:Key="Msg_QualityDenied">Ohne Windows-Rechte lässt sich die Bildqualität nicht ändern (UAC abgelehnt). Es wurde nichts geändert — die Einstellung läuft unverändert weiter.</sys:String>
+    <sys:String x:Key="Rep_QualityNothing">Bildqualität: nichts zu ändern — wählen Sie ein Profil oder ändern Sie die Geometrie.</sys:String>
     <sys:String x:Key="Cam_Line">{0} — {1}×{2}{3} · {4} Frames</sys:String>
     <sys:String x:Key="Cam_AtFps"> @ {0} fps</sys:String>
     <sys:String x:Key="Cam_NoImage"> (kein Bild)</sys:String>
@@ -465,7 +467,7 @@ Handbuch      help\ neben dem Programm</sys:String>
     <sys:String x:Key="Menu_PresetRename">Umbenennen…</sys:String>
     <sys:String x:Key="Menu_PresetClear">Slot löschen</sys:String>
     <sys:String x:Key="Preset_SlotEmpty">Preset {0}</sys:String>
-    <sys:String x:Key="Preset_SlotNamed">{}{0}  ({1})</sys:String>
+    <sys:String x:Key="Preset_SlotNamed">{0}  ({1})</sys:String>
     <sys:String x:Key="Preset_TipEmpty">Preset {0} — noch leer. Rechtsklick speichert die aktuelle Position.</sys:String>
     <sys:String x:Key="Preset_TipNamed">Preset {0}: {1}&#10;Linksklick fährt an, Rechtsklick ändert den Slot.</sys:String>
     <sys:String x:Key="Preset_NamePrompt">Name für Preset {0} (leer lassen = nur Nummer):</sys:String>

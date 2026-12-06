@@ -407,6 +407,10 @@ public partial class MainWindow : Window
             NdiDownloadBtn.Visibility = Visibility.Collapsed;
             PipelineValue.Text = Loc.T("Val_PipelineUnknown");
             UpdateQualityPresetSelection(null);
+            // Auch ohne Statuszeile: die Geometrieschalter sind gesperrt, solange der Dienst nicht
+            // sagt, was er faehrt. Ohne diesen Aufruf blieben sie sichtbar aktiv (Vorbelegung aus
+            // dem XAML), und ein Klick darauf liefe ins Leere - "Keaestchen umgelegt, nichts passiert".
+            UpdateTransformUi(null);
             // Ohne Statusmeldung des Dienstes gibt es auch keine Telemetrie - "noch keine Meldung"
             // statt einer stehengebliebenen Zahl der vorigen Kamera.
             ApplyTelemetry(null);
@@ -2159,7 +2163,13 @@ public partial class MainWindow : Window
         // Ohne gewaehltes Profil laesst sich immer noch die Geometrie schreiben - sonst waere
         // "Drehung an" ein Knopf, der nichts tut, solange die Liste leer steht (und leer steht sie
         // genau dann, wenn der Dienst etwas faehrt, das zu keinem Profil passt).
-        if (preset is null && !_transformUserChoice) return;
+        if (preset is null && !_transformUserChoice)
+        {
+            // Nicht stumm bleiben: "Anwenden" ohne gewaehltes Profil und ohne geaenderte Geometrie
+            // hat nichts zu tun - das muss dastehen, sonst sieht es wie ein toter Knopf aus.
+            Log(Loc.T("Rep_QualityNothing"));
+            return;
+        }
 
         var cam = _cameras[_selected];
         var label = preset is null
@@ -2198,6 +2208,8 @@ public partial class MainWindow : Window
             else if (code == 1223)
             {
                 Log(Loc.T("Log_QualityDenied"));
+                MessageBox.Show(this, Loc.T("Msg_QualityDenied"), Loc.T("Msg_QualityTitle"),
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
             }
             else
             {
