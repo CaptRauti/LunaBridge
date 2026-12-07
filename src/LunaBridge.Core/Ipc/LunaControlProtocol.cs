@@ -67,6 +67,34 @@ public static class LunaControlCommands
     public const string StopTrack = "stop-track";
 
     /// <summary>Ask the camera for its tracking state (cmd 239) - answers with <see cref="LunaResponse.Track"/>.</summary>
+
+    /// <summary>
+    /// Die Bildkomposition der Kamera setzen (<c>cmd 244 SET_PRESET_COMPOSITION</c>) - die Stelle,
+    /// an der die Kamera die Person <b>mit ihrer eigenen Regelschleife</b> haelt. Das sind die neun
+    /// festen Positionen der Insta360-App (Mitte, links, rechts und die sechs drumherum).
+    /// <see cref="LunaRequest.X"/> / <see cref="LunaRequest.Y"/> sind der <b>Zielpunkt</b>: dort
+    /// soll die <b>Mitte</b> des verfolgten Rechtecks sitzen (alle normalisiert <c>0..1</c>).
+    /// <see cref="LunaRequest.W"/> / <see cref="LunaRequest.H"/> sind der kleine Marker, den der
+    /// Befehl traegt; ohne Angabe der Marker der App. Antwortet mit
+    /// <see cref="LunaResponse.Composition"/> - dem gesetzten Rechteck, sobald die Kamera den
+    /// Befehl quittiert hat. <b>Die Kamera meldet die Komposition nicht zurueck</b> (gemessen
+    /// 07.12.2026: <c>code=200</c> ohne Rechteck, keine <c>8318</c>-Meldung), deshalb heisst
+    /// &bdquo;Ok&ldquo; hier &bdquo;der Befehl ist angekommen&ldquo; - ob die Stelle
+    /// <b>gehalten</b> wird, zeigt die Neuausrichtung im Bild.
+    /// </summary>
+    public const string SetComposition = "set-composition";
+
+    /// <summary>Die Bildkomposition zuruecklesen (<c>cmd 245</c>) - Antwort in <see cref="LunaResponse.Composition"/>.</summary>
+    public const string GetComposition = "get-composition";
+
+    /// <summary>
+    /// Den Gimbal-Stick druecken (<c>cmd 226 MOVE</c> mit <c>VirtualRC</c>): eine <b>Geschwindigkeits</b>-
+    /// vorgabe, keine Position. Nutzt <see cref="LunaRequest.UpDown"/> und
+    /// <see cref="LunaRequest.LeftRight"/> in <c>-99..99</c> (positiv = rechts bzw. oben).
+    /// Beide 0 = Stick loslassen, der Kopf bleibt stehen, wo er ist. Der Befehl wartet bewusst
+    /// nicht auf eine Antwort: die App schickt ihn fortlaufend, waehrend der Finger unten ist.
+    /// </summary>
+    public const string SetStick = "stick";
     public const string GetTrack = "get-track";
 
     /// <summary>
@@ -127,7 +155,28 @@ public sealed record LunaRequest(
     int? Seconds = null,
     /// <summary>list-clips / save-replay only: an explicit target folder. Null = the service's own
     /// default (the folder of its own executable, <c>Clips</c> beside it).</summary>
-    string? Directory = null);
+    string? Directory = null,
+    /// <summary>set-composition only: linke obere Ecke des Zielrechtecks, normalisiert 0..1.
+    /// <c>0</c> = links/oben, <c>1</c> = rechts/unten - dieselbe Einheit, in der die Kamera ihr
+    /// eigenes <c>TrackRect</c> meldet (am Geraet gemessen).</summary>
+    double? X = null,
+    /// <summary>set-composition only: obere Kante des Zielrechtecks, normalisiert 0..1.</summary>
+    double? Y = null,
+    /// <summary>set-composition only: Breite des Zielrechtecks, normalisiert 0..1. Null = die zuletzt
+    /// gemeldete Personengroesse, sonst der Vorgabewert.</summary>
+    double? W = null,
+    /// <summary>set-composition only: Hoehe des Zielrechtecks, normalisiert 0..1.</summary>
+    double? H = null,
+    /// <summary>stick only: Nickachse in <c>-99..99</c>, positiv = nach oben.</summary>
+    int? UpDown = null,
+    /// <summary>stick only: Gierachse in <c>-99..99</c>, positiv = nach rechts. Beide Achsen 0 = loslassen.</summary>
+    int? LeftRight = null,
+    /// <summary>
+    /// stick only: keine Protokollzeilen im Dienst. Die Pendelfahrt legt 25 Stick-Befehle je Sekunde
+    /// auf die Leitung; mit Protokoll waeren das 50 Zeilen je Sekunde, und das Protokoll ist zum Lesen
+    /// da, nicht zum Zuschuetten. Fehler werden trotzdem gemeldet.
+    /// </summary>
+    bool? Quiet = null);
 
 /// <summary>
 /// One response line. Either <c>Ok</c> with a payload (<c>Status</c> and/or an angle) or an error -
@@ -150,6 +199,9 @@ public sealed record LunaResponse(
     LunaCaptureState? Capture = null,
     /// <summary>Tracking snapshot for start-track / stop-track / get-track.</summary>
     LunaTrackState? Track = null,
+    /// <summary>Bildkomposition fuer set-composition / get-composition: das Rechteck, das die Kamera
+    /// zurueckmeldet.</summary>
+    LunaCompositionState? Composition = null,
     /// <summary>
     /// Die Aufnahmen auf der Karte (Block B, Punkt 6) fuer den Clip-Browser, neueste zuerst. Die
     /// Dateigroesse steht bewusst nicht hier drin: sie kommt per HTTP-Kopf vom Dateidienst der
@@ -355,7 +407,39 @@ public sealed record LunaStatus(
     /// laeuft (<c>--replay-seconds 0</c>, die Voreinstellung) - dann bietet die Oberflaeche den Knopf
     /// nicht an, statt ihn ins Leere klicken zu lassen.
     /// </summary>
-    LunaReplayState? Replay = null);
+    LunaReplayState? Replay = null,
+    /// <summary>Bildkomposition dieses Dienstes (cmd 244/245 bzw. Meldung 8318), null solange keine
+    /// gesetzt oder gemeldet wurde.</summary>
+    LunaCompositionState? Composition = null);
+
+/// <summary>
+/// Die Bildkomposition einer Kamera in normalisierten Bildkoordinaten <c>0..1</c>: wo im Bild die
+/// Person sitzen soll. Dieselbe Geometrie und dieselbe Einheit wie das <c>TrackRect</c>, das die
+/// Kamera selbst meldet.
+/// </summary>
+/// <param name="X">Linke Kante, <c>0</c> = Bildrand links.</param>
+/// <param name="Y">Obere Kante, <c>0</c> = Bildrand oben.</param>
+/// <param name="Width">Breite als Anteil der Bildbreite.</param>
+/// <param name="Height">Hoehe als Anteil der Bildhoehe.</param>
+public sealed record LunaCompositionState(double X, double Y, double Width, double Height)
+{
+    /// <summary>Waagerechte Mitte des Zielrechtecks - der Punkt, den die Kamera haelt.</summary>
+    public double CenterX => X + Width / 2;
+
+    /// <summary>Senkrechte Mitte des Zielrechtecks.</summary>
+    public double CenterY => Y + Height / 2;
+
+    /// <summary>Aus dem Rechteck der Kamera uebernehmen.</summary>
+    public static LunaCompositionState From(LunaTracking.TrackRect rect)
+        => new(rect.X, rect.Y, rect.Width, rect.Height);
+
+    /// <summary>Eine Zeile fuer die Oberflaeche, z. B. <c>Links x 30 % y 50 % 13 x 30 %</c>.
+    /// Invariant culture: die Zahlen gehen in Log und Status, ein deutsches Komma waere dort ein Fehler.</summary>
+    public string Text => string.Format(CultureInfo.InvariantCulture,
+        "{0} x {1:0.#} % y {2:0.#} % · {3:0.#} x {4:0.#} %",
+        TrackingComposition.Nearest(CenterX, CenterY)?.ToString() ?? "frei",
+        X * 100, Y * 100, Width * 100, Height * 100);
+}
 
 /// <summary>JSON options shared by both ends; the format is newline-delimited JSON in UTF-8.</summary>
 public static class LunaControlJson

@@ -41,6 +41,10 @@ param(
     # -NdiName erzwingt einen anderen Namen als den der virtuellen Kamera.
     [switch]$NoNdi,
     [string]$NdiName = '',
+    # Instant-Replay-Fenster in Sekunden (Block C, Punkt 30), 0 = aus. Ohne diesen Schalter
+    # hatte der Dienst der ersten Kamera den Puffer nur von Hand im binPath - ein
+    # Neuinstallieren haette die Funktion stillschweigend entfernt (gemessen 06.12.2026).
+    [ValidateRange(0, 600)][int]$ReplaySeconds = 15,
     [string]$RepoRoot = (Split-Path -Parent $PSScriptRoot)
 )
 
@@ -423,8 +427,10 @@ function Register-Service {
     # NDI: ohne Argument an und unter dem Namen der virtuellen Kamera. Nur Abweichungen landen
     # im binPath - so bleibt die Registrierung lesbar und ein Update aendert nichts am Verhalten.
     $ndiArg = if ($NoNdi) { ' --no-ndi' } elseif ($NdiName) { ' --ndi-name "{0}"' -f $NdiName } else { '' }
-    $binPath = '"{0}" --service --ip 192.168.42.1 --ffmpeg "{1}" --vcam-name {2} --vcam-lifetime system --vcam-access all{3}{4}' `
-                -f $exe, $ffmpeg, $VcamFriendly, $wlanArg, $ndiArg
+    # Instant-Replay-Fenster (0 = aus): der Puffer lebt im Dienst, ohne den Schalter gibt es ihn nicht.
+    $replayArg = if ($ReplaySeconds -gt 0) { ' --replay-seconds {0}' -f $ReplaySeconds } else { '' }
+    $binPath = '"{0}" --service --ip 192.168.42.1 --ffmpeg "{1}" --vcam-name {2} --vcam-lifetime system --vcam-access all{3}{4}{5}' `
+                -f $exe, $ffmpeg, $VcamFriendly, $wlanArg, $ndiArg, $replayArg
 
     # sc.exe legt einen binPath mit eigenen Anfuehrungszeichen nicht an: die von PowerShell erzeugte
     # Quotierung laesst sc.exe mit Exit 1639 abbrechen, sobald --wlan-ssid ein Ziel mit Leerzeichen

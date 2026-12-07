@@ -463,6 +463,12 @@ internal static class LunaBridgeEngine
                                          trk.Rect?.X, trk.Rect?.Y, trk.Rect?.Width, trk.Rect?.Height,
                                          link.TrackFrames)
                     : null,
+                // Die Bildkomposition, die die Kamera selbst gemeldet hat (cmd 244/245 oder Meldung
+                // 8318). Sie ist der Beleg dafuer, dass SET_PRESET_COMPOSITION angekommen ist - das
+                // code=200 allein ist keiner.
+                Composition: link.LastComposition is { } comp
+                    ? new LunaCompositionState(comp.X, comp.Y, comp.Width, comp.Height)
+                    : null,
                 // The ring this service publishes - the WPF app opens it read-only for its own preview.
                 RingName: ringName,
                 // NDI output, worded by the service (see the record): "runtime not found" is a

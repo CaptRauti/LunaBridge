@@ -63,4 +63,23 @@ public readonly record struct ImageTransform(bool Flip180, bool Mirror)
         var (sy, sp) = OperatorSigns;
         return (sy * yaw, sp * pitch);
     }
+
+    /// <summary>
+    /// Rechnet einen Punkt aus dem <b>sichtbaren</b> Bild (Bediener-Sicht, <c>0..1</c>, links oben =
+    /// <c>0,0</c>) in die Kamera-Koordinaten um, die <c>TrackRect</c> und
+    /// <c>SET_PRESET_COMPOSITION</c> benutzen.
+    /// </summary>
+    /// <remarks>
+    /// Hier zaehlt die <b>Bildgeometrie</b>, nicht die Kopf-Achse aus <see cref="OperatorSigns"/>:
+    /// laut <see cref="Filters"/> wird die Querachse genau dann gespiegelt, wenn sich 180°-Drehung und
+    /// Spiegelung <i>unterscheiden</i> (beides zusammen ergibt eine reine Vertikalspiegelung). Der
+    /// Bediener zeigt auf eine Stelle im Bild, und die Person soll dort bleiben - die Achsen des
+    /// Kopfes spielen dafuer keine Rolle mehr, weil die Kamera die Komposition selbst haelt.
+    /// </remarks>
+    public (double X, double Y) MapOperatorPoint(double x, double y)
+    {
+        double mx = Flip180 != Mirror ? 1 - x : x;
+        double my = Flip180 ? 1 - y : y;
+        return (mx, my);
+    }
 }

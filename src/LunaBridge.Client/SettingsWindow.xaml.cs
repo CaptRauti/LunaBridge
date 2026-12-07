@@ -18,33 +18,63 @@ public partial class SettingsWindow : Window
     {
         Settings = settings;
         InitializeComponent();
-        LoadAdapters();
-        // Aeltere Builds belegten dieses Feld mit dem Modellnamen, den die Kamera nie anzeigt —
-        // dieser gespeicherte Platzhalter gilt als „kein Filter“.
-        BleNameBox.Text = settings.CameraBleName == LunaBridgeSettings.DefaultBleNamePlaceholder
-            ? string.Empty
-            : settings.CameraBleName;
-        SsidBox.Text = settings.CameraSsid;
-
-        LanguageCombo.ItemsSource = Loc.Languages;
-        LanguageCombo.SelectedItem = Loc.Languages.FirstOrDefault(l => l.Code == Loc.Normalize(settings.Language))
-                                     ?? Loc.Languages[0];
+        LoadAdapters(settings.WifiAdapterId);
+        LoadControls(settings);
 
         Log(Loc.T("Set_LogReady"));
+    }
+
+    /// <summary>
+    /// Die sichtbaren Felder aus einer Einstellung fuellen — beim Oeffnen aus der gespeicherten,
+    /// beim Zuruecksetzen aus einer frischen. Die Kopplungsgeheimnisse (WLAN-Passwort, gekoppelte
+    /// Kamera) stehen bewusst nicht hier: sie sind in diesem Fenster nicht sichtbar, und ohne die
+    /// Kamera waeren sie nicht wiederzubeschaffen.
+    /// </summary>
+    private void LoadControls(LunaBridgeSettings source)
+    {
+        // Aeltere Builds belegten dieses Feld mit dem Modellnamen, den die Kamera nie anzeigt —
+        // dieser gespeicherte Platzhalter gilt als „kein Filter“.
+        BleNameBox.Text = source.CameraBleName == LunaBridgeSettings.DefaultBleNamePlaceholder
+            ? string.Empty
+            : source.CameraBleName;
+        SsidBox.Text = source.CameraSsid;
+
+        LanguageCombo.ItemsSource = Loc.Languages;
+        LanguageCombo.SelectedItem = Loc.Languages.FirstOrDefault(l => l.Code == Loc.Normalize(source.Language))
+                                     ?? Loc.Languages[0];
 
         // Port als Text: eine Zahl mit Tippfehler soll beim Speichern auffallen, nicht beim Start
         // des Endpoints. Deshalb hier der gespeicherte Wert, nicht ein heimlich korrigierter.
-        LocalControlCheck.IsChecked = settings.LocalControlEnabled;
-        LocalControlPortBox.Text = settings.LocalControlPort.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        LocalControlCheck.IsChecked = source.LocalControlEnabled;
+        LocalControlPortBox.Text = source.LocalControlPort.ToString(System.Globalization.CultureInfo.InvariantCulture);
     }
 
-    private void LoadAdapters()
+    /// <summary>
+    /// Die Titelleiste zeichnet Windows selbst und folgt der Systemeinstellung — im dunklen Design
+    /// bliebe sie sonst ein heller Streifen ueber der dunklen Flaeche. Wie beim Hauptfenster wird
+    /// sie beim Erscheinen mitgefaerbt; ein Wechsel waehrend der Anzeige kommt aus
+    /// <see cref="Theming.Theme.Apply"/>.
+    /// </summary>
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        Theming.TitleBar.Apply(this, Theming.Theme.IsDark);
+    }
+
+    private void LoadAdapters() => LoadAdapters(Settings.WifiAdapterId);
+
+    /// <summary>
+    /// Adapterliste fuellen und den zu einer Kennung passenden auswaehlen. Die Kennung kommt beim
+    /// Oeffnen aus der gespeicherten Einstellung, beim Zuruecksetzen aus einer frischen — sonst
+    /// waehlte das Zuruecksetzen heimlich den alten Adapter wieder aus.
+    /// </summary>
+    private void LoadAdapters(string? adapterId)
     {
         var wirelessOnly = WirelessOnlyCheck.IsChecked == true;
         var adapters = NetworkAdapterService.ListAdapters(wirelessOnly);
         AdapterCombo.ItemsSource = adapters;
 
-        var current = adapters.FirstOrDefault(a => a.Id == Settings.WifiAdapterId);
+        var current = adapters.FirstOrDefault(a => a.Id == adapterId);
         if (current is not null)
         {
             AdapterCombo.SelectedItem = current;
@@ -209,6 +239,30 @@ public partial class SettingsWindow : Window
     }
 
     private void CancelPair_Click(object sender, RoutedEventArgs e) => _pairCts?.Cancel();
+
+    /// <summary>
+    /// Alle sichtbaren Felder auf die Vorgabewerte stellen. Geschrieben wird erst mit „Speichern“ —
+    /// wer danach abbricht, behaelt seine Einstellung. Die Kopplung bleibt unberuehrt.
+    /// </summary>
+    private void Reset_Click(object sender, RoutedEventArgs e)
+    {
+        if (MessageBox.Show(this, Loc.T("Set_ResetAsk"), Loc.T("Set_Title"),
+                            MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK)
+        {
+            return;
+        }
+
+        var defaults = new LunaBridgeSettings();
+
+        // Die gezogene Aufteilung haengt an keinem Feld in diesem Fenster: sie wird hier direkt
+        // zurueckgesetzt, sonst ueberlebte sie ein „Zuruecksetzen“ unbemerkt.
+        Settings.PreviewColumnWidth = 0;
+        Settings.LeftSectionHeights = null;
+
+        LoadAdapters(defaults.WifiAdapterId);
+        LoadControls(defaults);
+        Log(Loc.T("Set_LogReset"));
+    }
 
     private void Save_Click(object sender, RoutedEventArgs e)
     {

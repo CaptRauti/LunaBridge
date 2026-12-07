@@ -107,6 +107,26 @@ public static class LunaTracking
     /// <summary><c>cmd 246 START_TRACK_AUTO_DETECT</c> - empty body.</summary>
     public const ushort StartTrackAutoDetect = 246;
 
+    /// <summary>
+    /// <c>cmd 244 SET_PRESET_COMPOSITION</c> - the camera's <b>own</b> composition point:
+    /// <c>{1: timestamp, 2: x, 3: y, 4: rect_width, 5: rect_height}</c>, i.e. exactly the geometry of
+    /// <see cref="OpenWithRectBody"/>.
+    /// </summary>
+    /// <remarks>
+    /// This is the command behind the nine fixed positions of the Insta360 app (middle, left, right
+    /// and the corners). The camera then holds the subject at that point <b>with its own tracking
+    /// loop</b>. That is the whole point: the PC must <b>not</b> nudge the angle on top of it. Two
+    /// controllers on the same axis (camera tracking + our own offset loop) fight each other, and the
+    /// picture wobbles - measured at the device on 2026-12-07.
+    /// </remarks>
+    public const ushort SetPresetComposition = 244;
+
+    /// <summary><c>cmd 245 GET_PRESET_COMPOSITION</c> - empty body, reply <c>GetPresetCompositionResp{1: rect}</c>.</summary>
+    public const ushort GetPresetComposition = 245;
+
+    /// <summary>Notification <c>CAMERA_NOTIFICATION_PRESET_COMPOSITION</c> - <c>NotifyPresetCompositionResp{1: rect}</c>.</summary>
+    public const ushort PresetCompositionReport = 8318;
+
     /// <summary>Notification <c>CAMERA_NOTIFICATION_PTZ_TRACK_STATE</c> - carries a <see cref="TrackReport"/>.</summary>
     public const ushort PtzTrackStateReport = 8315;
 
@@ -145,6 +165,38 @@ public static class LunaTracking
         ProtoVarint.WriteFloatField(o, 4, (float)widthPercent);
         ProtoVarint.WriteFloatField(o, 5, (float)heightPercent);
         return o.ToArray();
+    }
+
+    /// <summary>
+    /// <c>cmd 244 SET_PRESET_COMPOSITION</c> body: same geometry as <see cref="OpenWithRectBody"/>
+    /// (<c>{1: timestamp, 2: x, 3: y, 4: w, 5: h}</c>, normalised 0..1 - the unit the camera reports
+    /// its own track rectangle in, see <see cref="TrackRect"/>).
+    /// </summary>
+    public static byte[] CompositionBody(double x, double y, double width, double height, long timestampMs = 0)
+        => OpenWithRectBody(x, y, width, height, timestampMs);
+
+    /// <summary>
+    /// Read a <c>GetPresetCompositionResp</c> / <c>NotifyPresetCompositionResp</c> body: the target
+    /// rectangle, either wrapped in field 1 (<c>{1: rect}</c>) or bare. False when neither is there.
+    /// </summary>
+    public static bool TryParseComposition(ReadOnlySpan<byte> payload, out TrackRect rect)
+    {
+        rect = new TrackRect(0, 0, 0, 0);
+        if (payload.Length == 0) return false;
+
+        if (LunaCapture.TryReadBytesField(payload, 1, out var inner) && inner.Length > 0
+            && ParseRect(inner) is { } nested)
+        {
+            rect = nested;
+            return true;
+        }
+
+        if (ParseRect(payload) is { } bare)
+        {
+            rect = bare;
+            return true;
+        }
+        return false;
     }
 
     /// <summary><c>cmd 243 SWITCH_TRACK_TARGET</c> body - same geometry as <see cref="OpenWithRectBody"/>, without the timestamp.</summary>

@@ -202,10 +202,6 @@ public partial class MainWindow
         await RunAsync(Loc.F("Act_PresetRecall", slot),
                        () => Client.SetAngleAsync(0, wirePitch, wireYaw));
 
-        // Die befohlene Stellung ist auch eine brauchbare Grundstellung des Tracking-Versatzes —
-        // sie steht auf der Leitung fest, anders als eine Vermutung.
-        NoteOffsetBase(wireYaw, wirePitch);
-
         // Die Regler zeigen den Befehl, nicht die Messung — wie beim Zentrieren. Der tatsaechliche
         // Winkel kommt beim naechsten Statuslauf aus der Kamera.
         YawSlider.Value = preset.Yaw;

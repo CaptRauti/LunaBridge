@@ -128,4 +128,75 @@ public static class LunaGimbal
         angle = new GimbalAngle(grf, roll, pitch, yaw);
         return any;
     }
+
+    /// <summary>Full deflection of the virtual stick - the app's own range (<c>±99</c>).</summary>
+    public const int StickRange = 99;
+
+    /// <summary>
+    /// cmd 226 <c>MOVE</c> with a <c>VirtualRC</c> stick push - the command behind the app's on-screen
+    /// pad: <c>{1: MOVE, 2: {1: up_down, 2: left_right}}</c>, both axes <b>sint32</b> (zigzag) within
+    /// <c>±99</c>, a zero axis omitted. Reference bytes from the device: right end <c>10 C6 01</c>
+    /// (left_right 99) and up <c>08 C6 01</c> (up_down 99).
+    /// </summary>
+    /// <remarks>
+    /// This is a <b>rate</b> command, not a position: the head keeps travelling as long as the stick is
+    /// pushed and stops where it is when released (<see cref="StickReleaseBody"/>). That is why it
+    /// moves smoothly where a chain of <see cref="SetAngleBody"/> targets steps - every SET_ANGLE
+    /// starts a fresh position move with its own ramp-in/ramp-out, and ten of those per second look
+    /// like a stepper motor. Signs measured at the device: up_down up = <c>+</c>, down = <c>-</c>;
+    /// left_right right = <c>+</c>, left = <c>-</c>.
+    /// </remarks>
+    public static byte[] StickBody(int upDown, int leftRight)
+    {
+        upDown = Math.Clamp(upDown, -StickRange, StickRange);
+        leftRight = Math.Clamp(leftRight, -StickRange, StickRange);
+
+        var inner = new List<byte>(4);
+        if (upDown != 0) ProtoVarint.WriteSignedField(inner, 1, upDown);
+        if (leftRight != 0) ProtoVarint.WriteSignedField(inner, 2, leftRight);
+
+        var o = new List<byte>(4 + inner.Count);
+        ProtoVarint.WriteField(o, 1, (ulong)GimbalAction.Move);
+        ProtoVarint.WriteBytesField(o, 2, inner.ToArray());
+        return o.ToArray();
+    }
+
+    /// <summary>
+    /// Wie viel Grad je Sekunde eine Stick-Einheit ergibt.
+    /// </summary>
+    /// <remarks>
+    /// <b>Am Geraet gemessen</b> (Kamera 1, 07.12.2026, Gierachse, je 2,2 s gedrueckt und den Winkel
+    /// vorher/nachher gelesen): Stick 10 ergab 0,68 Grad/s, Stick 30 ergab 2,05 Grad/s, Stick 60
+    /// ergab 4,13 Grad/s. Das ist innerhalb der Messgenauigkeit linear — 0,068 / 0,0683 / 0,0688 Grad
+    /// je Sekunde und Einheit. Der Wert gilt fuer die Gierachse; fuer die Nickachse ist derselbe
+    /// Antrieb anzunehmen, aber nicht gemessen.
+    /// </remarks>
+    public const double StickDegPerSecPerUnit = 0.0688;
+
+    /// <summary>
+    /// Die Stick-Einheiten fuer eine gewuenschte Drehrate in Grad je Sekunde. Eine Rate ungleich 0
+    /// ergibt mindestens eine Einheit — sonst waere ein sehr langsamer Befehl ein Befehl zum Stehen,
+    /// und die Fahrt kaeme nie an.
+    /// </summary>
+    public static int StickUnitsFor(double degPerSec)
+    {
+        if (!double.IsFinite(degPerSec) || degPerSec == 0) return 0;
+
+        var units = (int)Math.Round(Math.Abs(degPerSec) / StickDegPerSecPerUnit,
+                                    MidpointRounding.AwayFromZero);
+        units = Math.Clamp(units, 1, StickRange);
+        return degPerSec < 0 ? -units : units;
+    }
+
+    /// <summary>
+    /// Release the stick: <c>{1: MOVE, 2: {}}</c> - an <b>empty</b> <c>VirtualRC</c>, which is what the
+    /// app sends on finger-up. The head stops where it is; it does not spring back to centre.
+    /// </summary>
+    public static byte[] StickReleaseBody()
+    {
+        var o = new List<byte>(4);
+        ProtoVarint.WriteField(o, 1, (ulong)GimbalAction.Move);
+        ProtoVarint.WriteBytesField(o, 2, ReadOnlySpan<byte>.Empty);
+        return o.ToArray();
+    }
 }

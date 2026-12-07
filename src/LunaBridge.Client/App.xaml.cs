@@ -1,5 +1,6 @@
 ﻿using System.Windows;
 using LunaBridge.Client.Localization;
+using LunaBridge.Client.Theming;
 using LunaBridge.Core.Config;
 
 namespace LunaBridge.Client;
@@ -17,8 +18,11 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         // Fehlt settings.json (frische Installation), liefert der Speicher die Vorgaben —
-        // und deren Language ist "en".
-        Loc.Apply(SettingsStore.Load().Language);
+        // deren Language ist "en".
+        var settings = SettingsStore.Load();
+        Loc.Apply(settings.Language);
+        // Farbwelt ebenfalls vor dem ersten Fenster: sonst blitzt beim Start das Standard-Weiss auf.
+        Theme.Apply(settings.Layout, settings.Theme);
 
         base.OnStartup(e);
 

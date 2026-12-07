@@ -11,7 +11,9 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using LunaBridge.Client.Layout;
 using LunaBridge.Client.Localization;
+using LunaBridge.Client.Theming;
 using LunaBridge.Core.Config;
 using LunaBridge.Core.Diagnostics;
 using LunaBridge.Core.Ipc;
@@ -202,6 +204,9 @@ public partial class MainWindow : Window
     // deklarierten Felder (ImagePro, ImageProPanel) noch null. Ohne dieses Tor stirbt der Prozess
     // beim Start an einer NullReferenceException (gemessen 2026-12-02).
     private bool _imageUiReady;
+
+    /// Oberflaechenauswahl: solange false, gilt ein SelectionChanged als Aufbau, nicht als Bedienung.
+    private bool _layoutUiReady;
     private ImageSettings? _sentImage;
     private DateTime _lastImageSend = DateTime.MinValue;  // EV-Live: hoechstens ~10 Nachrichten/s
     private double[] _shutterValues = Array.Empty<double>();  // Index -> Sekunden (0 = Auto)
@@ -225,6 +230,7 @@ public partial class MainWindow : Window
         LensWide.IsChecked = true;
         ApplyLensWindow();
         VersionValue.Text = $"{Loc.T("Txt_Version")} {LunaVersion.Current}";
+        UpdateThemeButton();  // Beschriftung des Umschalters haengt an der Sprache
         // Deinstallieren geht nur bei einer installierten Fassung (Eintrag in "Apps & Features").
         UninstallBtn.IsEnabled = InstalledUninstallerPath() is not null;
         UpdateCameraValue();
@@ -232,7 +238,12 @@ public partial class MainWindow : Window
         FillImagePickers();  // Auswahllisten der Bildeinstellungen (Werte = die der Kamera)
         FillQualityBox();    // Profile der Bildqualitaet (Beschriftungen in der aktuellen Sprache)
         UpdateImageLabels();
+        FillLayoutBox();     // Oberflaechen (Assistent/Cockpit/Studio) in die Kopfzeile
+        ApplyLayout(_settings.Layout);   // Anordnung herstellen — Standard ist "assistant"
         _imageUiReady = true;   // ab hier darf ein Ereignis als Bedienung gelten
+
+        // Zieht der Anwender an einem Trenner, wandert die neue Groesse sofort in die Einstellungen.
+        AddHandler(Thumb.DragCompletedEvent, new DragCompletedEventHandler(Splitter_DragCompleted));
 
         // Auto-Update: still im Hintergrund. Kein Netz oder kein GitHub ist kein Fehlerfall -
         // so etwas landet im Log, nicht in einem Dialog beim Start.
@@ -252,6 +263,11 @@ public partial class MainWindow : Window
             try { await TickAsync(); }
             catch (Exception ex) { Log(Loc.F("Log_TickError", ex.Message)); }
             finally { _tickRunning = false; }
+
+            // Zustandszeile der Arbeitsflaeche nachziehen: der Satz und die Chips lesen dieselben
+            // Werte wie die Statuskarte im Reiter "Diagnose", deshalb genuegt der Takt der
+            // Statusabfrage.
+            UpdateAssistantSurface();
         };
         _timer.Start();
 
@@ -927,10 +943,8 @@ public partial class MainWindow : Window
         PitchSlider.Value = 0;
         UpdateAngleLabels();
 
-        // Zentrieren faehrt den Kopf — die Pendelfahrt haelt an. Und 0/0 ist eine bekannte
-        // Grundstellung, auf der der Tracking-Versatz aufsetzen kann.
+        // Zentrieren faehrt den Kopf — die Pendelfahrt haelt an.
         PausePatrolForManualInput();
-        NoteOffsetBase(0, 0);
 
         await RunAsync(Loc.T("Act_Center"), () => Client.SetAngleAsync(0, 0, 0));
         _sentYaw = 0; _sentPitch = 0;
@@ -1633,24 +1647,30 @@ public partial class MainWindow : Window
         ZoomValue.Text = $"{ZoomSlider.Value:0.0#}×";
     }
 
-    private async Task RunAsync(string what, Func<Task<LunaResponse?>> call, Action<LunaResponse>? onOk = null)
+    private async Task<bool> RunAsync(string what, Func<Task<LunaResponse?>> call, Action<LunaResponse>? onOk = null)
     {
         try
         {
             if (!Client.IsConnected && !await TryConnectAsync(silent: true))
             {
                 Log(Loc.F("Rep_NoControlFor", what));
-                return;
+                return false;
             }
 
             var response = await call();
             Report(what, response);
-            if (response is { Ok: true }) onOk?.Invoke(response);
+            if (response is { Ok: true })
+            {
+                onOk?.Invoke(response);
+                return true;
+            }
+            return false;
         }
         catch (Exception ex)
         {
             Log($"{what}: {ex.Message}");
             ShowLink(false);
+            return false;
         }
     }
 
@@ -1678,11 +1698,6 @@ public partial class MainWindow : Window
         if (response.Pitch is { } p) PitchSlider.Value = p;
         UpdateAngleLabels();
 
-        // Eine gelesene Stellung ist die Grundstellung des Tracking-Versatzes: nur von hier aus
-        // sind die kleinen Nachfuehr-Schritte ein Versatz und keine willkuerliche Vorgabe.
-        if (response.Yaw is { } baseYaw && response.Pitch is { } basePitch)
-            NoteOffsetBase(baseYaw, basePitch);
-
         // Die Winkel-Zeile zeigt den ZURUECKGELESENEN Wert — nur er belegt, wo der Kopf steht.
         // Der Sekundentakt laesst sie stehen (der Dienst liefert im Status keinen Winkel), sonst
         // waere das Ergebnis von "Winkel lesen" nach einer Sekunde wieder weg (gemessen 2026-11-29).
@@ -1702,6 +1717,187 @@ public partial class MainWindow : Window
         new ClipsWindow(Client) { Owner = this }.ShowDialog();
     }
 
+    /// <summary>
+    /// Fuellt die Oberflaechenauswahl der Kopfzeile. Der Text kommt aus dem Sprachwörterbuch,
+    /// die Reihenfolge aus <see cref="Layouts.All"/>.
+    /// </summary>
+    private void FillLayoutBox()
+    {
+        _layoutUiReady = false;
+
+        var wanted = Layouts.Normalize(_settings.Layout);
+        var labels = new List<string>();
+        var selected = 0;
+
+        for (var i = 0; i < Layouts.All.Count; i++)
+        {
+            labels.Add(Loc.T(Layouts.All[i].LabelKey));
+            if (Layouts.All[i].Code == wanted) selected = i;
+        }
+
+        LayoutBox.ItemsSource = labels;
+        LayoutBox.SelectedIndex = selected;
+        _layoutUiReady = true;
+    }
+
+    /// <summary>
+    /// Stellt die gewuenschte Anordnung her. Die Zellen vergibt <see cref="Layouts.Apply"/>; diese
+    /// Methode reicht nur die vier beweglichen Abschnitte des Fensters durch. Weil jede Oberflaeche
+    /// ihre eigene Farbwelt hat, wechselt hier auch das Farbwörterbuch mit.
+    /// </summary>
+    private void ApplyLayout(string? code)
+    {
+        Layouts.Apply(code, new LayoutParts
+        {
+            Root = RootGrid,
+            AssistantLeft = AssistantLeft,
+            SideTabs = SideTabs,
+            TabCameraHost = TabCameraHost,
+            TabImageHost = TabImageHost,
+            TabStatusHost = TabStatusHost,
+            TabLogHost = TabLogHost,
+            ServicePanel = ServicePanel,
+            PreviewCard = PreviewCard,
+            CameraBar = CameraBar,
+            GimbalCard = GimbalCard,
+            TrackCard = TrackCard,
+            PresetCard = PresetCard,
+            ImageCard = ImageCard,
+            StatusCard = StatusCard,
+            LogCard = LogCard,
+        });
+
+        // Die Anordnung vergibt nur die Zellen: Breite und Hoehen der linken Spalte hat der Anwender
+        // gezogen, und die gehoeren ihm — nicht dem Layout.
+        RestoreLayoutSizes();
+
+        Theme.Apply(code, _settings.Theme);
+    }
+
+    /// <summary>
+    /// Die gezogenen Groessen der linken Spalte herstellen: Breite der Vorschau und Hoehen ihrer
+    /// Abschnitte. Ohne gespeicherten Wert bleibt es bei dem, was die Anordnung vorgibt.
+    /// </summary>
+    private void RestoreLayoutSizes()
+    {
+        if (_settings.PreviewColumnWidth >= PreviewColumn.MinWidth &&
+            _settings.PreviewColumnWidth <= PreviewColumn.MaxWidth)
+        {
+            PreviewColumn.Width = new GridLength(_settings.PreviewColumnWidth);
+        }
+
+        if (string.IsNullOrWhiteSpace(_settings.LeftSectionHeights)) return;
+
+        var heights = _settings.LeftSectionHeights.Split(';', StringSplitOptions.RemoveEmptyEntries);
+        var index = 0;
+
+        // Nur die Abschnitte, die wirklich links stehen: in "studio" liegt zum Beispiel nur die
+        // Vorschau dort, die uebrigen Zahlen gehoeren dann zu Abschnitten im Reiter.
+        foreach (var card in new FrameworkElement[] { PreviewCard, CameraBar, GimbalCard })
+        {
+            if (card.Parent != AssistantLeft) continue;
+            if (index >= heights.Length) break;
+
+            if (double.TryParse(heights[index], NumberStyles.Float, CultureInfo.InvariantCulture, out var height) &&
+                height > 0)
+            {
+                var row = Grid.GetRow(card);
+                if (row >= 0 && row < AssistantLeft.RowDefinitions.Count)
+                {
+                    // Nicht unter die Mindesthoehe des Abschnitts ziehen: sonst laege sein Inhalt
+                    // ueber der naechsten Zeile.
+                    var min = double.IsNaN(card.MinHeight) ? 120 : card.MinHeight;
+                    AssistantLeft.RowDefinitions[row].Height = new GridLength(Math.Max(min, height));
+                }
+            }
+
+            index++;
+        }
+    }
+
+    /// <summary>
+    /// Breite und Hoehen der linken Spalte merken. Wird nach jedem Ziehen an einem Trenner
+    /// aufgerufen: der Anwender gestaltet die Oberflaeche selbst, und das soll den Neustart
+    /// ueberleben.
+    /// </summary>
+    private void SaveLayoutSizes()
+    {
+        _settings.PreviewColumnWidth = Math.Round(PreviewColumn.ActualWidth);
+        _settings.LeftSectionHeights = string.Join(';',
+            new FrameworkElement[] { PreviewCard, CameraBar, GimbalCard }
+                .Where(card => card.Parent == AssistantLeft)
+                .Select(card => Math.Round(card.ActualHeight).ToString(CultureInfo.InvariantCulture)));
+
+        SettingsStore.Save(_settings);
+    }
+
+    /// <summary>
+    /// Nach dem Ziehen an einem Trenner die neue Groesse merken. Das Ereignis kommt vom Thumb, den
+    /// jeder GridSplitter mitbringt; es steigt auf, deshalb haengt der Handler am Fenster.
+    /// </summary>
+    private void Splitter_DragCompleted(object sender, DragCompletedEventArgs e)
+    {
+        if (e.OriginalSource is GridSplitter) SaveLayoutSizes();
+    }
+
+    /// <summary>
+    /// Andere Anordnung gewaehlt: sofort herstellen und merken. Wirkt wie der Farbwechsel ohne
+    /// Neustart, weil nur Zellen neu vergeben werden — die Bedienelemente bleiben dieselben.
+    /// </summary>
+    private void Layout_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_layoutUiReady) return;
+
+        var index = LayoutBox.SelectedIndex;
+        if (index < 0 || index >= Layouts.All.Count) return;
+
+        _settings.Layout = Layouts.All[index].Code;
+        ApplyLayout(_settings.Layout);
+        SettingsStore.Save(_settings);
+    }
+
+    /// <summary>
+    /// Farbwelt umschalten (hell/dunkel). Wirkt sofort: die Oberflaeche haengt an
+    /// <c>DynamicResource</c>, deshalb genuegt der Wörterbuchtausch — anders als beim
+    /// Sprachwechsel, der einen Neustart braucht.
+    /// </summary>
+    private void Theme_Click(object sender, RoutedEventArgs e)
+    {
+        _settings.Theme = Theme.Toggle();
+        Theme.Apply(Theme.Surface, _settings.Theme);
+        TitleBar.Apply(this, Theme.IsDark);
+        UpdateThemeButton();
+        SettingsStore.Save(_settings);
+    }
+
+    /// <summary>
+    /// Beschriftet den Umschalter mit dem Ziel, nicht mit dem Zustand: im dunklen Modus steht
+    /// "Hell" darauf. Nebenwirkung erwünscht — der Anwender sieht, dass sich etwas aendern wird.
+    /// </summary>
+    private void UpdateThemeButton()
+    {
+        if (ThemeBtn is null) return;
+        ThemeBtn.Content = Loc.T(Theme.IsDark ? "Btn_ThemeLight" : "Btn_ThemeDark");
+        var label = Loc.T(Theme.Current switch
+        {
+            "light" => "Theme_Light",
+            "dark" => "Theme_Dark",
+            _ => "Theme_System",
+        });
+        ThemeBtn.ToolTip = Loc.F("Tip_Theme", label);
+    }
+
+    /// <summary>
+    /// Die Titelleiste gehoert zu Windows, nicht zu WPF: sie bleibt hell, wenn die App im dunklen
+    /// Design laeuft, und liegt dann als heller Streifen ueber der dunklen Flaeche. Deshalb wird sie
+    /// einmal beim Erscheinen des Fensters (und bei jedem Wechsel) mitgefaerbt.
+    /// </summary>
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        TitleBar.Apply(this, Theme.IsDark);
+    }
+
     private void Settings_Click(object sender, RoutedEventArgs e)
     {
         // Vor dem Dialog merken: das Einstellungsfenster schreibt in DIESE Instanz.
@@ -1712,6 +1908,10 @@ public partial class MainWindow : Window
         {
             _settings = window.Settings;
             SettingsStore.Save(_settings);
+
+            // Zuruecksetzen in den Einstellungen stellt auch die Aufteilung wieder her: die
+            // Anordnung neu auslegen und die gezogenen Groessen (jetzt wieder leer) anwenden.
+            ApplyLayout(_settings.Layout);
 
             // Endpoint-Schalter und Port wirken sofort: sonst muesste der Anwender das Programm
             // neu starten, um etwas einzuschalten, das er gerade eingeschaltet hat.
@@ -2556,6 +2756,9 @@ public partial class MainWindow : Window
     /// </summary>
     private void ApplyCapture(LunaCaptureState? capture)
     {
+        // Der Zustand der Aufnahme kommt aus der Meldung der Kamera, nicht aus dem eigenen Wunsch.
+        _capturing = capture?.Capturing == true;
+
         if (capture is null)
         {
             RecordLamp.Fill = LampOff;

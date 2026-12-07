@@ -41,6 +41,18 @@ public partial class ClipsWindow : Window
         Loaded += async (_, _) => await RefreshAsync();
     }
 
+    /// <summary>
+    /// Die Titelleiste zeichnet Windows selbst und folgt der Systemeinstellung — im dunklen Design
+    /// bliebe sie sonst ein heller Streifen ueber der dunklen Flaeche. Wie beim Hauptfenster wird
+    /// sie beim Erscheinen mitgefaerbt; ein Wechsel waehrend der Anzeige kommt aus
+    /// <see cref="Theming.Theme.Apply"/>.
+    /// </summary>
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        Theming.TitleBar.Apply(this, Theming.Theme.IsDark);
+    }
+
     /// <summary>Videos-Ordner des Benutzers; gibt es ihn nicht, das Benutzerprofil.</summary>
     private static string DefaultFolder()
     {

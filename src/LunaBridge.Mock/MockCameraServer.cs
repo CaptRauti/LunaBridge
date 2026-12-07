@@ -147,13 +147,22 @@ public sealed class MockCameraServer : IAsyncDisposable
                         LunaCommands.GetPhotographyOptions => PhotographyReport(msg.Payload),
                         LunaCommands.GetFileList => FileListReport(),
                         LunaCommands.GetFileInfoList => AnswerFileInfo ? FileInfoReport() : Array.Empty<byte>(),
+                        LunaTracking.SetPresetComposition => ApplyCompositionSet(msg.Payload),
+                        LunaTracking.GetPresetComposition => DropCompositionToCentre(),
                         _ => Array.Empty<byte>(),
                     };
 
-                    // Reply 200 with the same message id (response flag cleared).
-                    var body = LunaCommands.BuildMessageBody(
-                        LunaCommands.ResponseOk, msg.MessageId, reply, request: false);
-                    SendFrame(Ucd2FrameType.Message, body);
+                    // Reply 200 with the same message id (response flag cleared). Auf ein
+                    // SET_PRESET_COMPOSITION antwortet die echte Kamera mit code=200 OHNE Rechteck -
+                    // und sie meldet die Komposition danach auch nicht selbst nach (gemessen am
+                    // 07.12.2026: keine 8318-Meldung). Der Mock bildet genau das nach; ein Rueckgriff
+                    // auf ein zurueckgemeldetes Rechteck faellt damit hier auf, statt am Geraet.
+                    if (msg.Code != LunaTracking.SetPresetComposition || AcknowledgeCompositionSet)
+                    {
+                        var body = LunaCommands.BuildMessageBody(
+                            LunaCommands.ResponseOk, msg.MessageId, reply, request: false);
+                        SendFrame(Ucd2FrameType.Message, body);
+                    }
 
                     if (msg.Code == LunaCommands.StartLive)
                         streaming ??= Task.Run(() => StreamVideoAsync(ct), ct);
@@ -215,7 +224,95 @@ public sealed class MockCameraServer : IAsyncDisposable
     }
 
     /// <summary>
-    /// Applies a <c>SET_PHOTOGRAPHY_OPTIONS</c> the way the device does: 1.0..15.0 is taken, anything
+    /// Applies a <c>SET_PRESET_COMPOSITION</c> (cmd 244) the way the device does: the rectangle is taken
+    /// and <b>not</b> echoed in the command's reply — the camera reports it afterwards as its own
+    /// notification (8318). The body of the command is <c>{1: Zeitstempel, 2: x, 3: y, 4: w, 5: h}</c>
+    /// (all floats, normalised), while the notification carries <c>TrackRect{1: x, 2: y, 3: w, 4: h}</c>.
+    /// </summary>
+    private byte[] ApplyCompositionSet(ReadOnlySpan<byte> payload)
+    {
+        if (TryReadRectFields(payload, timestampFirst: true) is { } rect)
+        {
+            lock (_compositionLock) { _composition = rect; _compositionSets++; }
+        }
+        return Array.Empty<byte>();
+    }
+
+    /// <summary>
+    /// <c>GET_PRESET_COMPOSITION</c> (cmd 245) - <b>kein reines Lesen</b>: die Kamera setzt dabei ihre
+    /// eigene Voreinstellung (Mitte) und hebt eine zuvor gesetzte Stelle auf. Genau das hat den
+    /// Regler in der Oberflaeche zum Springen gebracht; der Mock bildet es nach, damit ein
+    /// Rueckgriff auf 245 in einem Test auffaellt statt erst am Geraet.
+    /// </summary>
+    private byte[] DropCompositionToCentre()
+    {
+        var centre = (X: 0.5, Y: 0.5, W: 0.25, H: 0.25);
+        lock (_compositionLock) { _composition = centre; }
+        return CompositionReportBody(centre);
+    }
+
+    /// <summary>Das Rechteck in der Form, in der die Kamera es selbst meldet (<c>TrackRect{1..4}</c>).</summary>
+    private static byte[] CompositionReportBody((double X, double Y, double W, double H) rect)
+    {
+        var o = new List<byte>(20);
+        ProtoVarint.WriteFloatField(o, 1, (float)rect.X);
+        ProtoVarint.WriteFloatField(o, 2, (float)rect.Y);
+        ProtoVarint.WriteFloatField(o, 3, (float)rect.W);
+        ProtoVarint.WriteFloatField(o, 4, (float)rect.H);
+        return o.ToArray();
+    }
+
+    /// <summary>
+    /// Liest <c>x, y, w, h</c> aus einem Kompositions-Body: beim Befehl liegen sie in Feld 2..5
+    /// (Feld 1 ist der Zeitstempel), in einer Meldung in Feld 1..4.
+    /// </summary>
+    private static (double X, double Y, double W, double H)? TryReadRectFields(
+        ReadOnlySpan<byte> payload, bool timestampFirst)
+    {
+        var shift = timestampFirst ? 1 : 0;
+        var x = 0d; var y = 0d; var w = 0d; var h = 0d; var any = false;
+        var pos = 0;
+        while (pos < payload.Length)
+        {
+            if (!ProtoVarint.TryReadTag(payload, ref pos, out var field, out var wire)) break;
+            if (wire == 5)
+            {
+                if (!ProtoVarint.TryReadFloatAt(payload, ref pos, out var f)) break;
+                if (field == 1 + shift) { x = f; any = true; }
+                else if (field == 2 + shift) { y = f; any = true; }
+                else if (field == 3 + shift) { w = f; any = true; }
+                else if (field == 4 + shift) { h = f; any = true; }
+            }
+            else if (wire == 0)
+            {
+                if (!ProtoVarint.TryReadValue(payload, ref pos, out _)) break;
+            }
+            else break;
+        }
+        return any ? (x, y, w, h) : null;
+    }
+
+    private readonly object _compositionLock = new();
+    private (double X, double Y, double W, double H) _composition = (0.5, 0.5, 0.25, 0.25);
+    private int _compositionSets;
+
+    /// <summary>Die Stelle, auf der die Kamera steht (Mitte, solange nichts gesetzt wurde).</summary>
+    public (double X, double Y, double W, double H) CompositionNow()
+    {
+        lock (_compositionLock) return _composition;
+    }
+
+    /// <summary>Wie oft die Komposition gesetzt wurde - ein zweiter Befehl ohne Aenderung faellt damit auf.</summary>
+    public int CompositionSets { get { lock (_compositionLock) return _compositionSets; } }
+
+    /// <summary>
+    /// Ob die Kamera den Kompositions-Befehl quittiert (<c>code=200</c> ohne Rechteck, wie am Geraet
+    /// gemessen). Auf <c>false</c> gesetzt bleibt die Quittung aus - dann darf ein Aufrufer die Stelle
+    /// nicht als abgeschickt behandeln.
+    /// </summary>
+    public bool AcknowledgeCompositionSet { get; set; } = true;
+
+    /// <summary>Applies a <c>SET_PHOTOGRAPHY_OPTIONS</c> the way the device does: 1.0..15.0 is taken, anything
     /// outside is ignored rather than clamped (measured: 14.53x arrived, 15.02x was dropped). The reply
     /// is the success list - empty when nothing was applied, which is how a caller can tell an accepted
     /// zoom from a swallowed one.

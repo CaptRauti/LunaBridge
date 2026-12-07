@@ -88,6 +88,33 @@ public sealed class LunaControlClient : IAsyncDisposable
 
     public Task<LunaResponse?> GetAngleAsync(CancellationToken ct = default) => SendAsync(new LunaRequest(LunaControlCommands.GetAngle), ct);
 
+    /// <summary>
+    /// Die Bildkomposition setzen (<c>cmd 244</c>): die Stelle, an der die Kamera die verfolgte Person
+    /// halten soll, als Rechteck auf der Leitung — <paramref name="x"/>/<paramref name="y"/> sind die
+    /// linke/obere Kante in <c>0..1</c> (Kamera-Koordinaten), <paramref name="w"/>/<paramref name="h"/>
+    /// die Groesse. Die Kamera haelt die Stelle danach mit ihrer eigenen Regelschleife.
+    /// </summary>
+    public Task<LunaResponse?> SetCompositionAsync(
+        double x, double y, double w, double h, bool quiet = false, CancellationToken ct = default)
+        => SendAsync(new LunaRequest(LunaControlCommands.SetComposition, X: x, Y: y, W: w, H: h, Quiet: quiet), ct);
+
+    /// <summary>Die Bildkomposition zuruecklesen (<c>cmd 245</c>).</summary>
+    public Task<LunaResponse?> GetCompositionAsync(CancellationToken ct = default)
+        => SendAsync(new LunaRequest(LunaControlCommands.GetComposition), ct);
+
+    /// <summary>
+    /// Die Geschwindigkeitsvorgabe der Kamera: <paramref name="upDown"/> = Nickachse, positiv nach oben,
+    /// <paramref name="leftRight"/> = Gierachse, positiv nach rechts, beide in <c>-99..99</c>.
+    /// Beide Achsen 0 lassen den Stick los, dann steht der Kopf.
+    /// </summary>
+    /// <remarks>
+    /// <paramref name="quiet"/> = true laesst den Dienst den Befehl nicht protokollieren. Fuer die
+    /// Pendelfahrt gesetzt: sie schickt 25 Befehle je Sekunde, und ein Protokoll, das man nicht mehr
+    /// lesen kann, ist keines. Fehler stehen auch dann im Protokoll.
+    /// </remarks>
+    public Task<LunaResponse?> SetStickAsync(int upDown, int leftRight, bool quiet = false, CancellationToken ct = default)
+        => SendAsync(new LunaRequest(LunaControlCommands.SetStick, UpDown: upDown, LeftRight: leftRight, Quiet: quiet), ct);
+
     /// <summary>Set the zoom. <paramref name="live"/> = true skips the service-side read-back while a
     /// slider is being dragged; the release call (live: false) verifies. <paramref name="lens"/> selects
     /// the window the range is checked against ("tele" for the screw-on tele lens, otherwise wide).</summary>

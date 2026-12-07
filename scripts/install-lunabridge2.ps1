@@ -72,6 +72,12 @@ param(
     [ValidateSet('', 'off', 'on')][string]$Flip = '',
     [ValidateSet('', 'off', 'on')][string]$Mirror = '',
     [switch]$ResetQuality,
+    # --- Instant-Replay (Block C, Punkt 30) ---------------------------------
+    # Der Puffer lebt im Dienst und wird beim Start aus diesem Schalter gebaut - ohne ihn
+    # fehlt die Funktion komplett (gemessen 06.12.2026: Kamera 1 hatte --replay-seconds 15
+    # von Hand im binPath, die zweite Kamera hatte nichts und antwortete auf save-replay
+    # nur mit "der Dienst laeuft ohne Instant-Replay-Puffer"). 0 = aus.
+    [ValidateRange(0, 600)][int]$ReplaySeconds = 15,
     [string]$RepoRoot = ''
 )
 
@@ -352,12 +358,14 @@ $IfGuidResolved = Resolve-IfGuid
 $guidArg = if ($IfGuidResolved) { ' --if-guid "{0}"' -f $IfGuidResolved } else { '' }
 # Bildqualitaet/Groesse: angegebene Schalter, sonst die Werte der vorhandenen Installation.
 $quality = Resolve-Quality2
+# Instant-Replay-Fenster (0 = aus): siehe Kommentar am Parameter oben.
+$replayArg = if ($ReplaySeconds -gt 0) { ' --replay-seconds {0}' -f $ReplaySeconds } else { '' }
 
 Stop-OwnInstance
 Remove-Service2
 
-$binPath = '"{0}" --service --ip 192.168.42.1 --if-index {1}{2}{3} --ffmpeg "{4}" --ring {5} --control-pipe {6} --vcam-name "{7}" --vcam-clsid {8} --vcam-lifetime system --vcam-access all --log "{9}"{10}' `
-           -f $exe, $IfIndex, $guidArg, $wlanArg, $ffmpeg, $Ring, $ControlPipe, $VcamFriendly, $VcamClsid, $ServiceLog, $quality.Args
+$binPath = '"{0}" --service --ip 192.168.42.1 --if-index {1}{2}{3} --ffmpeg "{4}" --ring {5} --control-pipe {6} --vcam-name "{7}" --vcam-clsid {8} --vcam-lifetime system --vcam-access all --log "{9}"{10}{11}' `
+           -f $exe, $IfIndex, $guidArg, $wlanArg, $ffmpeg, $Ring, $ControlPipe, $VcamFriendly, $VcamClsid, $ServiceLog, $quality.Args, $replayArg
 
 if ($quality.Text) { Write-Log ("image quality: {0}{1}" -f $quality.Text, $(if ($quality.Kept) { ' (kept from the existing installation)' } else { '' })) }
 else { Write-Log 'image quality: off - the service runs its default path' }

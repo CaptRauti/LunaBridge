@@ -1,3 +1,4 @@
+using System.Globalization;
 using LunaBridge.Core.Link;
 using LunaBridge.Core.Protocol;
 
@@ -90,11 +91,21 @@ public sealed class LunaControlHandler
     /// <summary>Handle one request and log the round trip. Never throws for a bad request.</summary>
     public async Task<LunaResponse> HandleAsync(LunaRequest request)
     {
-        _log?.Invoke($"[ctl ] <- {Describe(request)}");
+        // Ein Stick-Befehl der Pendelfahrt kommt 25-mal je Sekunde. Er wird deshalb nicht mitgeschrieben
+        // — ausser er geht schief: dann ist die Zeile das Wichtigste im Protokoll.
+        var quiet = request.Quiet == true;
+
+        if (!quiet) _log?.Invoke($"[ctl ] <- {Describe(request)}");
+
         var response = await DispatchAsync(request);
-        _log?.Invoke($"[ctl ] -> {request.Command}: {(response.Ok ? "ok" : "fehlgeschlagen")}" +
-                     (response.Detail is null ? "" : $" — {response.Detail}") +
-                     (response.Error is null ? "" : $" ({response.Error})"));
+
+        if (!quiet || !response.Ok)
+        {
+            _log?.Invoke($"[ctl ] -> {request.Command}: {(response.Ok ? "ok" : "fehlgeschlagen")}" +
+                         (response.Detail is null ? "" : $" — {response.Detail}") +
+                         (response.Error is null ? "" : $" ({response.Error})"));
+        }
+
         return response;
     }
 
@@ -115,6 +126,9 @@ public sealed class LunaControlHandler
         LunaControlCommands.StartTrack => StartTrackAsync(request),
         LunaControlCommands.StopTrack => StopTrackAsync(request),
         LunaControlCommands.GetTrack => GetTrackAsync(),
+        LunaControlCommands.SetComposition => SetCompositionAsync(request),
+        LunaControlCommands.GetComposition => GetCompositionAsync(),
+        LunaControlCommands.SetStick => SetStickAsync(request),
 
         LunaControlCommands.ListClips => ListClipsAsync(),
         LunaControlCommands.SaveReplay => SaveReplayAsync(request),
@@ -436,7 +450,100 @@ public sealed class LunaControlHandler
         return new LunaResponse(true, Track: snapshot, Detail: detail);
     }
 
-    /// <summary>The capture snapshot the UI shows, from the camera's last report.</summary>
+    /// <summary>
+    /// Die Bildkomposition der Kamera setzen (<c>cmd 244</c>) - die Stelle, an der die Kamera die
+    /// Person mit <b>ihrer eigenen</b> Regelschleife haelt. Genau das ersetzt das Nachregeln von
+    /// aussen: zwei Regler auf derselben Achse kaempfen gegeneinander, und das Bild wackelt.
+    /// </summary>
+    /// <remarks>
+    /// <c>x</c>/<c>y</c> sind der <b>Zielpunkt</b> - die Stelle, an der die <b>Mitte</b> der Person
+    /// sitzen soll (gemessen, siehe <see cref="TrackingComposition"/>). Das Rechteck auf der Leitung
+    /// baut <see cref="TrackingComposition.Rect"/> daraus: ein kleiner Marker um den Punkt, nicht die
+    /// Personengroesse - mit der Personengroesse im Befehl bewegt die Kamera sich <b>nicht</b>
+    /// (am Geraet gemessen am 07.12.2026). <c>w</c>/<c>h</c> aus der Anfrage werden nur noch
+    /// weitergereicht, wenn sie ausdruecklich gesetzt sind; Vorgabe ist der Marker der App.
+    /// <para>
+    /// Die Kamera antwortet mit <c>code=200</c> ohne Rechteck und meldet die Komposition auch sonst
+    /// nicht zurueck (gemessen: keine <c>8318</c>-Meldung). &bdquo;Ok&ldquo; heisst deshalb: der
+    /// Befehl ist quittiert an die Kamera gegangen. Ob sie die Stelle <b>haelt</b>, sagt der Befehl
+    /// nicht - das zeigt die Neuausrichtung im Bild, die die Oberflaeche selbst beobachtet.
+    /// </para>
+    /// </remarks>
+    private async Task<LunaResponse> SetCompositionAsync(LunaRequest request)
+    {
+        if (!_link.IsConnected)
+            return new LunaResponse(false, "not connected to the camera");
+
+        if (request.X is not { } x || request.Y is not { } y)
+            return new LunaResponse(false, "set-composition needs x and y (0..1, the target point for the subject's centre)");
+        if (x is < 0 or > 1 || y is < 0 or > 1)
+            return new LunaResponse(false, string.Create(CultureInfo.InvariantCulture,
+                $"set-composition x/y must be 0..1 (got x={x}, y={y})"));
+
+        var markerWidth = request.W ?? TrackingComposition.MarkerWidth;
+        var markerHeight = request.H ?? TrackingComposition.MarkerHeight;
+        if (markerWidth is <= 0 or > 1 || markerHeight is <= 0 or > 1)
+            return new LunaResponse(false, string.Create(CultureInfo.InvariantCulture,
+                $"set-composition w/h must be 0..1 (got w={markerWidth}, h={markerHeight})"));
+
+        var (rectX, rectY, width, height) = TrackingComposition.Rect(x, y, markerWidth, markerHeight);
+        var rect = await _link.SetCompositionAsync(rectX, rectY, width, height);
+        if (rect is null)
+            return new LunaResponse(false,
+                "the camera did not acknowledge the composition command (cmd 244); "
+                + "see the service log for cmd 244");
+
+        var state = LunaCompositionState.From(rect);
+        string detail = $"set {TrackingComposition.Describe(x, y)}";
+        return new LunaResponse(true, Composition: state, Detail: detail);
+    }
+
+    /// <summary>Die Bildkomposition zuruecklesen (<c>cmd 245</c>).</summary>
+    private async Task<LunaResponse> GetCompositionAsync()
+    {
+        if (!_link.IsConnected)
+            return new LunaResponse(false, "not connected to the camera");
+
+        var rect = await _link.GetCompositionAsync();
+        if (rect is null)
+            return new LunaResponse(false, "camera did not report a composition point");
+
+        var state = LunaCompositionState.From(rect);
+        return new LunaResponse(true, Composition: state, Detail: $"composition {state.Text}");
+    }
+
+    /// <summary>
+    /// Den virtuellen Stick druecken (<c>cmd 226 MOVE</c>): eine <b>Geschwindigkeits</b>vorgabe, keine
+    /// Position - der Kopf faehrt, solange der Stick gedrueckt ist, und bleibt beim Loslassen stehen.
+    /// </summary>
+    /// <remarks>
+    /// Bewusst ohne Rueckmeldung: die App schickt diese Pakete fortlaufend, waehrend der Finger unten
+    /// ist. Ein Paket, das auf eine Antwort wartet, wuerde die Schleife anhalten, die die Fahrt
+    /// fluessig macht - und ein Positionsbefehl pro Schritt ist genau das Ruckeln, das hier weg soll.
+    /// </remarks>
+    private async Task<LunaResponse> SetStickAsync(LunaRequest request)
+    {
+        if (!_link.IsConnected)
+            return new LunaResponse(false, "not connected to the camera");
+
+        int upDown = Math.Clamp(request.UpDown ?? 0, -LunaGimbal.StickRange, LunaGimbal.StickRange);
+        int leftRight = Math.Clamp(request.LeftRight ?? 0, -LunaGimbal.StickRange, LunaGimbal.StickRange);
+        bool release = upDown == 0 && leftRight == 0;
+
+        bool sent = release ? await _link.ReleaseStickAsync() : await _link.SetStickAsync(upDown, leftRight);
+        return sent
+            ? new LunaResponse(true, Detail: release
+                ? "stick released"
+                : $"stick up_down={upDown} left_right={leftRight}")
+            : new LunaResponse(false, "stick packet not sent");
+    }
+
+    /// <summary>Die zuletzt gemeldete Bildkomposition, fuer den Status der Oberflaeche.</summary>
+    public LunaCompositionState? CompositionState => _link.LastComposition is { } r
+        ? LunaCompositionState.From(r)
+        : null;
+
+    /// <summary>The capture snapshot the UI shows, from the camera's last report.</summary>    /// <summary>The capture snapshot the UI shows, from the camera's last report.</summary>
     private LunaCaptureState? CaptureSnapshot() => _link.LastCaptureStatus is { } s
         ? new LunaCaptureState(s.IsCapturing, s.State.ToString(), s.CaptureTimeSeconds, _link.LastRecordFile)
         : null;
@@ -529,6 +636,11 @@ public sealed class LunaControlHandler
         LunaControlCommands.GetTrack => "get-track",
         LunaControlCommands.Inject =>
             $"inject cmd={request.Code} body={request.Body ?? "(empty)"}",
+        LunaControlCommands.SetComposition => string.Create(CultureInfo.InvariantCulture,
+            $"set-composition x={request.X} y={request.Y} w={request.W} h={request.H}"),
+        LunaControlCommands.GetComposition => "get-composition",
+        LunaControlCommands.SetStick =>
+            $"stick up_down={request.UpDown ?? 0} left_right={request.LeftRight ?? 0}",
         _ => request.Command,
     };
 }

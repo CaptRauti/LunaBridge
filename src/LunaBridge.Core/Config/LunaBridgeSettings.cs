@@ -63,6 +63,35 @@ public sealed class LunaBridgeSettings
     public string Language { get; set; } = "en";
 
     /// <summary>
+    /// Farbwelt der GUI: "system" (folgt der Windows-Einstellung), "light" oder "dark".
+    /// Anders als die Sprache wirkt ein Wechsel sofort — die Oberflaeche haengt an
+    /// DynamicResource und zieht beim Umschalten nach (siehe Theming/Theme.cs).
+    /// </summary>
+    public string Theme { get; set; } = "system";
+
+    /// <summary>
+    /// Anordnung der Oberflaeche: "assistant" (Standard), "cockpit" oder "studio". Alle drei zeigen
+    /// dieselben Bedienelemente in anderer Aufteilung, siehe Layout/Layouts.cs. Ein Wechsel wirkt
+    /// sofort, ohne Neustart.
+    /// </summary>
+    public string Layout { get; set; } = "assistant";
+
+    /// <summary>
+    /// Breite der linken Spalte (Vorschau) in Pixeln; 0 heisst: so breit, wie die Anordnung es
+    /// vorgibt. Die Vorschau ist ein 16:9-Bild und skaliert allein ueber die Hoehe — eine breite
+    /// Spalte laesst links und rechts nur leere Flaeche stehen, die den Karten fehlt. Der Anwender
+    /// zieht die Breite deshalb am Trenner; ein gezogener Wert bleibt ueber den Neustart erhalten.
+    /// </summary>
+    public double PreviewColumnWidth { get; set; }
+
+    /// <summary>
+    /// Hoehen der Abschnitte in der linken Spalte in Pixeln, mit Semikolon getrennt und in der
+    /// Reihenfolge Vorschau, Aufnahme, Kopfsteuerung ("220;180;448"). Leer heisst: die Anordnung
+    /// gibt die Hoehen vor. Wird wie die Breite am Trenner gezogen.
+    /// </summary>
+    public string? LeftSectionHeights { get; set; }
+
+    /// <summary>
     /// Lokaler Steuer-Endpoint (127.0.0.1) fuer Stream Deck, Companion und Skripte. Standard aus:
     /// ein Dienst, der auf einem Port lauscht, wird nur eingeschaltet, wenn der Anwender das will —
     /// nicht, weil er die Anwendung gestartet hat.

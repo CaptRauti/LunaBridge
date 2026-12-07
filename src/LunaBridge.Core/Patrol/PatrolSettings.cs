@@ -1,4 +1,5 @@
 using LunaBridge.Core.Presets;
+using LunaBridge.Core.Protocol;
 
 namespace LunaBridge.Core.Patrol;
 
@@ -18,10 +19,18 @@ public sealed record PatrolSettings
     public const double MinSpeedDegPerSec = 0.5;
 
     /// <summary>
-    /// Schnellste Fahrt. Darueber wird es kein Schwenk mehr, sondern ein Sprung — die Kamera regelt
-    /// den Winkel nach, aber das Bild wuerde verwischen.
+    /// Schnellste Fahrt, die der Stick tatsaechlich fahren kann (Grad je Sekunde).
     /// </summary>
-    public const double MaxSpeedDegPerSec = 60.0;
+    /// <remarks>
+    /// Das ist keine Geschmacksgrenze, sondern die Reichweite des Befehls: der Stick geht bis
+    /// <see cref="LunaGimbal.StickRange"/> Einheiten, und eine Einheit ist
+    /// <see cref="LunaGimbal.StickDegPerSecPerUnit"/> Grad je Sekunde (am Geraet gemessen, Kamera 1,
+    /// 07.12.2026). Schneller laesst sich mit dem Stick nicht bestellen. Vorher stand hier 60 — der
+    /// Kopf konnte das nicht fahren: das Modell rechnete eine kurze Fahrzeit, der Kopf brauchte ein
+    /// Vielfaches davon, und am schon errechneten Endpunkt riss der dort nachgesetzte Winkel ihn
+    /// schlagartig ans Ziel. Ein Sprung, den die Einstellung selbst versprochen hatte.
+    /// </remarks>
+    public const double MaxSpeedDegPerSec = LunaGimbal.StickRange * LunaGimbal.StickDegPerSecPerUnit;
 
     /// <summary>Laengste Verweildauer an einem Endpunkt (Sekunden).</summary>
     public const double MaxDwellSeconds = 3600.0;
@@ -31,6 +40,20 @@ public sealed record PatrolSettings
 
     /// <summary>Vorgabe-Verweildauer an den Endpunkten.</summary>
     public const double DefaultDwellSeconds = 3.0;
+
+    /// <summary>
+    /// Laengste Anlauf- und Auslaufzeit eines Fahrabschnitts (Sekunden). Eine Fahrt, die mit voller
+    /// Geschwindigkeit anfaengt und aufhoert, ruckt am Anfang und am Ende — der Kopf muss die Masse
+    /// erst beschleunigen. Die Rampe ist die Zeit, in der die Geschwindigkeit von 0 auf die
+    /// eingestellte steigt und wieder faellt.
+    /// </summary>
+    public const double MaxRampSeconds = 10.0;
+
+    /// <summary>
+    /// Vorgabe-Rampe. Kurz genug, dass sie bei den ueblichen Fahrzeiten kaum Zeit kostet, lang genug,
+    /// dass der Anlauf nicht als Ruck zu sehen ist.
+    /// </summary>
+    public const double DefaultRampSeconds = 0.5;
 
     /// <summary>Erster Endpunkt (Preset-Slot 1..6).</summary>
     public int SlotA { get; set; } = 1;
@@ -45,6 +68,12 @@ public sealed record PatrolSettings
     public double DwellSeconds { get; set; } = DefaultDwellSeconds;
 
     /// <summary>
+    /// Anlauf- und Auslaufzeit eines Abschnitts in Sekunden. 0 heisst: ohne Rampe fahren, also wie
+    /// frueher mit sofort voller Geschwindigkeit.
+    /// </summary>
+    public double RampSeconds { get; set; } = DefaultRampSeconds;
+
+    /// <summary>
     /// Klammerung und Ersatzwerte. <c>NaN</c> und <c>Unendlich</c> kommen aus keinem Regler, aber aus
     /// einer von Hand geschriebenen Datei — sie werden wie „nicht gesetzt" behandelt, nicht
     /// weitergereicht: ein <c>NaN</c> im Winkelverlauf waere ein Befehl, den die Kamera nicht
@@ -56,6 +85,7 @@ public sealed record PatrolSettings
         SlotB = ClampSlot(SlotB),
         SpeedDegPerSec = ClampFinite(SpeedDegPerSec, MinSpeedDegPerSec, MaxSpeedDegPerSec, DefaultSpeedDegPerSec),
         DwellSeconds = ClampFinite(DwellSeconds, 0, MaxDwellSeconds, DefaultDwellSeconds),
+        RampSeconds = ClampFinite(RampSeconds, 0, MaxRampSeconds, DefaultRampSeconds),
     };
 
     /// <summary>Wahr, wenn beide Endpunkte denselben Slot meinen — dann gibt es nichts zu pendeln.</summary>
@@ -68,7 +98,8 @@ public sealed record PatrolSettings
     public bool IsDefault =>
         SlotA == 1 && SlotB == 2 &&
         Math.Abs(SpeedDegPerSec - DefaultSpeedDegPerSec) < 1e-9 &&
-        Math.Abs(DwellSeconds - DefaultDwellSeconds) < 1e-9;
+        Math.Abs(DwellSeconds - DefaultDwellSeconds) < 1e-9 &&
+        Math.Abs(RampSeconds - DefaultRampSeconds) < 1e-9;
 
     /// <summary>Preset-Slot in 1..6 klemmen; ein unbrauchbarer Wert wird zu Slot 1.</summary>
     public static int ClampSlot(int slot) => Math.Clamp(slot, 1, PtzPresetSet.SlotCount);

@@ -11,6 +11,23 @@
     <sys:String x:Key="App_Subtitle">  Insta360 Luna Ultra → Kamera am PC</sys:String>
     <sys:String x:Key="Btn_Settings">Einstellungen…</sys:String>
 
+    <!-- Hauptfenster: Farbwelt und Herkunft -->
+    <sys:String x:Key="Btn_ThemeDark">Dunkel</sys:String>
+    <sys:String x:Key="Btn_ThemeLight">Hell</sys:String>
+    <sys:String x:Key="Tip_Theme">Farbwelt umschalten (aktuell: {0})</sys:String>
+    <sys:String x:Key="Theme_System">Wie Windows</sys:String>
+    <sys:String x:Key="Theme_Light">Hell</sys:String>
+    <sys:String x:Key="Theme_Dark">Dunkel</sys:String>
+    <sys:String x:Key="Txt_Credit">Crafted by Rautenbach Fotografie + Medienproduktion</sys:String>
+
+    <!-- Hauptfenster: Oberflaechen (Anordnung) -->
+    <sys:String x:Key="Lb_Layout">Oberfläche</sys:String>
+    <sys:String x:Key="Tip_Layout">Anordnung der Oberfläche wechseln — alle drei zeigen dieselben Funktionen</sys:String>
+    <sys:String x:Key="Layout_Assistant">Assistent</sys:String>
+    <sys:String x:Key="Layout_Cockpit">Cockpit</sys:String>
+    <sys:String x:Key="Layout_Studio">Studio</sys:String>
+    <sys:String x:Key="Splitter_Hint">Ziehen, um die Größe zu ändern</sys:String>
+
     <!-- Hauptfenster: Status -->
     <sys:String x:Key="Grp_Status">Status</sys:String>
     <sys:String x:Key="Lb_Service">Dienst:</sys:String>
@@ -255,6 +272,10 @@
     <sys:String x:Key="Set_Ssid">Kamera-SSID:</sys:String>
     <sys:String x:Key="Set_PairStart">Kopplung starten</sys:String>
     <sys:String x:Key="Set_Cancel">Abbrechen</sys:String>
+    <sys:String x:Key="Set_Reset">Zurücksetzen</sys:String>
+    <sys:String x:Key="Tip_Reset">Alle Felder in diesem Fenster auf die Vorgabewerte stellen. Die Kopplung mit der Kamera bleibt erhalten; geschrieben wird erst mit „Speichern“.</sys:String>
+    <sys:String x:Key="Set_ResetAsk">Alle Felder in diesem Fenster auf die Vorgabewerte zurücksetzen? Die Kopplung mit der Kamera bleibt erhalten.</sys:String>
+    <sys:String x:Key="Set_LogReset">Felder auf die Vorgabewerte gestellt — noch nicht gespeichert.</sys:String>
     <sys:String x:Key="Set_Simulate">Simulation (ohne Kamera)</sys:String>
     <sys:String x:Key="Set_PairInfo">Erstverbindung: die Kamera fragt die Freigabe am eigenen Display ab — bitte dort bestätigen. Der BLE-Name ist optional: die Kamera meldet nur das Ende ihrer Seriennummer (z. B. 9SVKRS); ohne Eintrag wird das stärkste BE80-Gerät genommen und anhand der Geräteinfo geprüft.</sys:String>
     <sys:String x:Key="Set_PairLogGroup">Kopplungs-Protokoll</sys:String>
@@ -525,17 +546,37 @@ Handbuch      help\ neben dem Programm</sys:String>
     <sys:String x:Key="Act_PatrolResume">Fahrt fortsetzen</sys:String>
     <sys:String x:Key="Act_PatrolStep">Fahrt</sys:String>
     <sys:String x:Key="Log_PatrolHeld">Fahrt angehalten: {0}.</sys:String>
+    <sys:String x:Key="Log_PatrolStickFailed">Fahrt: die Kamera hat den Fahrbefehl abgelehnt ({0}) — die Fahrt läuft, aber nicht flüssig.</sys:String>
 
-    <sys:String x:Key="Grp_Offset">Tracking-Versatz</sys:String>
-    <sys:String x:Key="Lb_OffsetHold">Versatz beim Tracking halten</sys:String>
-    <sys:String x:Key="Tip_OffsetHold">Hält die verfolgte Person neben der Bildmitte, damit am Rand Platz für Einblendungen bleibt.</sys:String>
+    <sys:String x:Key="Grp_Offset">Bildkomposition beim Tracking</sys:String>
+    <sys:String x:Key="Lb_OffsetHold">Person auf dieser Stelle halten</sys:String>
+    <sys:String x:Key="Tip_OffsetHold">Die Kamera hält die verfolgte Person an der gewählten Stelle, statt sie zu zentrieren — damit am Rand Platz für Bauchbinden oder Overlays bleibt. Die Kamera führt selbst nach; der Rechner gibt nur die Stelle vor.</sys:String>
     <sys:String x:Key="Lb_OffsetX">X</sys:String>
     <sys:String x:Key="Lb_OffsetY">Y</sys:String>
     <sys:String x:Key="Tip_OffsetX">Versatz nach rechts, als Anteil der Bildbreite — negativ heißt nach links.</sys:String>
     <sys:String x:Key="Tip_OffsetY">Versatz nach unten, als Anteil der Bildhöhe — negativ heißt nach oben.</sys:String>
-    <sys:String x:Key="Txt_OffsetNote">Wirkt nur, während das Deep Tracking läuft. Der Versatz wird in kleinen Schritten nachgeführt; wie weit er sich wirklich hält, hängt davon ab, wie stark die Kamera selbst nachregelt — am Gerät nachzumessen.</sys:String>
-    <sys:String x:Key="Act_OffsetStep">Tracking-Versatz</sys:String>
-    <sys:String x:Key="Log_OffsetNeedsAngle">Tracking-Versatz: zuerst die Kopfstellung lesen (Knopf „Winkel lesen"), sonst fehlt dem Versatz die Grundstellung.</sys:String>
+    <sys:String x:Key="Lb_OffsetAnchor">Feste Positionen</sys:String>
+    <sys:String x:Key="Tip_OffsetAnchor">Dieselben neun Stellen wie in der Insta360-App: Mitte, außen herum und die vier Ecken. Ein Klick stellt die Regler; gesendet wird danach aus derselben Rechnung wie bei freier Feinjustage.</sys:String>
+    <sys:String x:Key="Txt_OffsetNote">Wirkt nur, während das Deep Tracking läuft. Die Stelle wird einmal gesetzt; das Nachführen macht die Kamera mit ihrer eigenen Regelschleife — ein zweiter Regler auf derselben Achse ließe das Bild wackeln.</sys:String>
+    <sys:String x:Key="Act_OffsetHold">Komposition halten</sys:String>
+    <sys:String x:Key="Act_OffsetRelease">Komposition freigeben</sys:String>
+    <sys:String x:Key="Off_StateOff">Versatz aus.</sys:String>
+    <sys:String x:Key="Off_StateZero">Kein Versatz — die Kamera zentriert selbst.</sys:String>
+    <sys:String x:Key="Off_StateNoTrack">Wartet auf das Deep Tracking (Rechteck muss stehen).</sys:String>
+    <sys:String x:Key="Off_StateWaiting">Stelle wird gesetzt …</sys:String>
+    <sys:String x:Key="Off_StateReframed">Hält {0} — die Kamera hat neu ausgerichtet ({1}× gesetzt).</sys:String>
+    <sys:String x:Key="Off_StateSetOnly">Gesetzt: {0} ({1}×) — die Kamera hat noch nicht merklich neu ausgerichtet.</sys:String>
+    <sys:String x:Key="Off_StateFailed">Die Kamera hat die Stelle nicht bestätigt — nächster Versuch in Kürze (nicht im Takt der Schleife, damit das Bild nicht ruckelt).</sys:String>
+    <sys:String x:Key="Off_Anchor_Center">Mitte</sys:String>
+    <sys:String x:Key="Off_Anchor_Left">Links</sys:String>
+    <sys:String x:Key="Off_Anchor_Right">Rechts</sys:String>
+    <sys:String x:Key="Off_Anchor_TopLeft">Oben links</sys:String>
+    <sys:String x:Key="Off_Anchor_Top">Oben</sys:String>
+    <sys:String x:Key="Off_Anchor_TopRight">Oben rechts</sys:String>
+    <sys:String x:Key="Off_Anchor_BottomLeft">Unten links</sys:String>
+    <sys:String x:Key="Off_Anchor_Bottom">Unten</sys:String>
+    <sys:String x:Key="Off_Anchor_BottomRight">Unten rechts</sys:String>
+    <sys:String x:Key="Off_Anchor_Custom">frei gewählt</sys:String>
     <sys:String x:Key="Log_SettingsSaveFailed">Einstellungen nicht gespeichert: {0}</sys:String>
 
     <!-- Tally: wer greift das Bild ab, und läuft eine Aufnahme? -->
@@ -588,5 +629,37 @@ Handbuch      help\ neben dem Programm</sys:String>
     <sys:String x:Key="Clips_DownloadSummary">{0} von {1} gespeichert nach {2}</sys:String>
     <sys:String x:Key="Clips_DownloadCancelled">Abgebrochen — ein unfertiger Download bleibt als „.part“-Datei sichtbar und ist keine Aufnahme.</sys:String>
     <sys:String x:Key="Clips_NoFolder">Bitte zuerst einen Zielordner wählen.</sys:String>
+    <!-- ===== Assistent: Begruessung, Kamera-Karten, grosse Griffe ===== -->
+    <sys:String x:Key="Hello_Wait">Kamera wird geprüft …</sys:String>
+    <sys:String x:Key="Hello_Sub">Nur die drei häufigsten Griffe stehen vorn. Alles Weitere — Kopf, Presets, Bildweg, Verbindung, Diagnose, Protokoll — steckt unter „Mehr“.</sys:String>
+    <sys:String x:Key="Hello_Ready">Kamera {0} ist startklar — Bild läuft mit {1}.</sys:String>
+    <sys:String x:Key="Hello_Linked">Kamera {0} ist verbunden — das Bild steht noch aus.</sys:String>
+    <sys:String x:Key="Hello_Idle">Kamera {0} ist nicht verbunden — „WLAN verbinden“ liegt unter „Mehr“.</sys:String>
+    <sys:String x:Key="Pill_Active">aktiv</sys:String>
+    <sys:String x:Key="Pill_Connected">verbunden</sys:String>
+    <sys:String x:Key="Pill_Idle">getrennt</sys:String>
+    <sys:String x:Key="Cam_Current">Steuert diese Ansicht</sys:String>
+    <sys:String x:Key="Cam_Switch">Diese Ansicht steuern</sys:String>
+    <sys:String x:Key="CamCard_Second">Vorschau der zweiten Kamera erscheint hier, sobald sie die Ansicht steuert.</sys:String>
+    <sys:String x:Key="Txt_WhatNow">Was möchtest du tun?</sys:String>
+    <sys:String x:Key="Txt_WhatNowSub">Die drei häufigsten Griffe stehen vorn — alles andere ist einen Klick entfernt.</sys:String>
+    <sys:String x:Key="Btn_BigRecord">Aufnahme starten</sys:String>
+    <sys:String x:Key="Btn_BigRecordSub">auf die Karte der Kamera</sys:String>
+    <sys:String x:Key="Btn_BigRecordStop">Aufnahme beenden</sys:String>
+    <sys:String x:Key="Btn_BigRecordStopSub">läuft — hier beenden</sys:String>
+    <sys:String x:Key="Btn_BigReplay">Letzte Sekunden sichern</sys:String>
+    <sys:String x:Key="Btn_BigReplaySub">Instant-Replay vom laufenden Bild</sys:String>
+    <sys:String x:Key="Btn_BigHead">Kopf ausrichten</sys:String>
+    <sys:String x:Key="Btn_BigHeadSub">zentrieren, wecken oder Preset anfahren</sys:String>
+    <sys:String x:Key="Txt_VcamHint">Gut zu wissen: Für Teams, OBS oder Zoom wählst du als Kamera einfach „LunaBridge“ — beides läuft ohne Zusatzsoftware.</sys:String>
+    <sys:String x:Key="Exp_More">Mehr — Kopf, Presets, Bildweg, Verbindung, Diagnose</sys:String>
+    <sys:String x:Key="Grp_CameraBar">Kamera &amp; Aufnahme</sys:String>
+    <sys:String x:Key="Grp_Track">Deep Tracking</sys:String>
+    <sys:String x:Key="Exp_Service">Dienste &amp; Verbindung — Dienst, Verbindung, Bildqualität, Geometrie</sys:String>
+    <sys:String x:Key="Lb_ImageSection">Bildeinstellungen</sys:String>
+    <sys:String x:Key="Tab_Camera">Kamera</sys:String>
+    <sys:String x:Key="Tab_Image">Bild</sys:String>
+    <sys:String x:Key="Tab_Status">Diagnose</sys:String>
+    <sys:String x:Key="Tab_Log">Protokoll</sys:String>
 
 </ResourceDictionary>

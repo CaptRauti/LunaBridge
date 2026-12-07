@@ -1,9 +1,11 @@
+using LunaBridge.Core.Protocol;
 using LunaBridge.Core.Video;
 
 namespace LunaBridge.Core.Patrol;
 
 /// <summary>
-/// Wo im Bild die verfolgte Person sitzen soll — als Versatz aus der Bildmitte.
+/// Wo im Bild die verfolgte Person sitzen soll — als Versatz aus der Mitte der neun
+/// App-Positionen (<c>x 0.470, y 0.447</c>).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -31,21 +33,8 @@ public sealed record TrackingOffsetSettings
     /// </summary>
     public const double MaxOffset = 0.45;
 
-    /// <summary>Vorgabe: wie viele Grad die Kamera fuer eine volle Bildbreite dreht (mittleres Objektiv).</summary>
-    public const double DefaultDegreesPerUnit = 40.0;
-
-    /// <summary>Vorgabe: hoechste Nachfuehr-Geschwindigkeit des Versatzes.</summary>
-    public const double DefaultMaxRateDegPerSec = 4.0;
-
-    /// <summary>Vorgabe: Toleranz, ab der nicht mehr nachgefuehrt wird (Bildanteile).</summary>
+    /// <summary>Vorgabe: Toleranz, ab der dieselbe Stelle als „steht schon" gilt (Bildanteile).</summary>
     public const double DefaultDeadband = 0.02;
-
-    /// <summary>
-    /// Wie weit der Nachfuehr-Versatz hoechstens laufen darf (Grad, je Achse, ab der Grundstellung).
-    /// Eine Kamera, deren eigener Regler den Fehler nicht abbaut, treibt den Kopf sonst Schritt fuer
-    /// Schritt bis an den Anschlag: der Versatz ist eine Komposition, keine Dauerfahrt.
-    /// </summary>
-    public const double MaxHoldDegrees = 20.0;
 
     /// <summary>Versatz nach rechts (Bildanteile; positiv = rechts, wie der Bediener es sieht).</summary>
     public double X { get; set; }
@@ -54,39 +43,23 @@ public sealed record TrackingOffsetSettings
     public double Y { get; set; }
 
     /// <summary>
-    /// Wie viele Grad Schwenk eine volle Bildbreite entsprechen. Haengt am Objektiv; der Wert ist
-    /// eine Schaetzung, bis die Bildkomposition an der echten Kamera nachgemessen ist (siehe
-    /// Handbuch, Stand der Pruefung).
+    /// Toleranz um die Zielstelle, in der nicht erneut gesendet wird. Eine Bildkomposition wird
+    /// <b>gesetzt</b>, nicht nachgefuehrt — derselbe Befehl im Sekundentakt waere eine Anfrage ohne
+    /// Wirkung.
     /// </summary>
-    public double DegreesPerUnit { get; set; } = DefaultDegreesPerUnit;
-
-    /// <summary>Hoechste Geschwindigkeit, mit der der Versatz nachgefuehrt wird.</summary>
-    public double MaxRateDegPerSec { get; set; } = DefaultMaxRateDegPerSec;
-
-    /// <summary>Toleranz um den Zielpunkt, in der nicht nachgefuehrt wird.</summary>
     public double Deadband { get; set; } = DefaultDeadband;
 
     /// <summary>Wahr, wenn gar kein Versatz gewuenscht ist — dann bleibt alles in der Bildmitte.</summary>
     public bool IsZero => Math.Abs(X) < 1e-9 && Math.Abs(Y) < 1e-9;
 
     /// <summary>Wahr, wenn alles auf Vorgabe steht; solche Eintraege werden nicht gespeichert.</summary>
-    public bool IsDefault =>
-        IsZero &&
-        Math.Abs(DegreesPerUnit - DefaultDegreesPerUnit) < 1e-9 &&
-        Math.Abs(MaxRateDegPerSec - DefaultMaxRateDegPerSec) < 1e-9 &&
-        Math.Abs(Deadband - DefaultDeadband) < 1e-9;
+    public bool IsDefault => IsZero && Math.Abs(Deadband - DefaultDeadband) < 1e-9;
 
     /// <summary>Geklammerte Werte; unbrauchbare Zahlen werden zu Vorgabewerten.</summary>
     public TrackingOffsetSettings Normalized() => new()
     {
         X = ClampFinite(X, -MaxOffset, MaxOffset, 0),
         Y = ClampFinite(Y, -MaxOffset, MaxOffset, 0),
-        // Eine Bildbreite, die 0 Grad entspricht, ist keine Einstellung, sondern ein fehlender Wert:
-        // dann lieber die Vorgabe als ein Versatz, der nie greift.
-        DegreesPerUnit = DegreesPerUnit > 0 && double.IsFinite(DegreesPerUnit)
-            ? Math.Clamp(DegreesPerUnit, 1, 180)
-            : DefaultDegreesPerUnit,
-        MaxRateDegPerSec = ClampFinite(MaxRateDegPerSec, 0, 60, DefaultMaxRateDegPerSec),
         Deadband = ClampFinite(Deadband, 0, 0.2, DefaultDeadband),
     };
 
@@ -114,82 +87,58 @@ public readonly record struct TrackingBox(double X, double Y, double W, double H
     public double CenterY => Y + H / 2;
 }
 
-/// <summary>Ein Nachfuehr-Schritt fuer den Gimbal, in Grad auf der Leitung.</summary>
-/// <param name="YawDelta">Zusaetzlicher Gierwinkel (positiv = nach rechts schwenken).</param>
-/// <param name="PitchDelta">Zusaetzlicher Nickwinkel (positiv = nach oben neigen).</param>
-/// <param name="ErrorX">Verbleibender Fehler in Bildanteilen, positiv = Person ist zu weit links.</param>
-/// <param name="ErrorY">Verbleibender Fehler, positiv = Person ist zu weit oben.</param>
-/// <param name="InDeadband">Wahr, wenn der Fehler innerhalb der Toleranz liegt.</param>
-public sealed record TrackingNudge(double YawDelta, double PitchDelta, double ErrorX, double ErrorY, bool InDeadband);
-
 /// <summary>
 /// Der Kompositions-Versatz fuer das Deep Tracking: die Kamera zentriert die verfolgte Person von
-/// sich aus; dieser Baustein schiebt den Zielpunkt so, dass die Person bildkompositorisch sauber
-/// steht (Drittel-Regel, Kopfraum).
+/// sich aus; dieser Baustein sagt ihr, wo sie sie stattdessen halten soll (Drittel-Regel, Kopfraum).
 /// </summary>
 /// <remarks>
 /// <para>
-/// Das ist eine Rueckfuehrung auf der PC-Seite, keine Kameraeinstellung: die Kamera hat kein Feld
-/// fuer einen Bildversatz (siehe <c>LunaTracking</c> — der Zielpunkt steckt in einem Rechteck, nicht
-/// in einem Versatz). Der Baustein rechnet aus dem gemeldeten Rechteck, wohin die Kamera
-/// nachfuehren muss, gedrosselt auf <see cref="TrackingOffsetSettings.MaxRateDegPerSec"/>, damit ein
-/// grosser Fehler nicht als Sprung am Bild ankommt.
+/// <b>Gesetzt, nicht geregelt.</b> Die Kamera kann die Bildkomposition selbst halten — sie hat
+/// dafuer einen eigenen Befehl (<c>cmd 244 SET_PRESET_COMPOSITION</c>, derselbe, hinter dem die neun
+/// festen Positionen der Insta360-App stehen). Der PC rechnet deshalb nur die gewuenschte Stelle aus
+/// und gibt sie einmal dorthin; das Nachfuehren ist danach Sache der Kamera.
 /// </para>
 /// <para>
-/// Die Kamera regelt gleichzeitig selbst gegen. Der erreichte Versatz ist deshalb das Ergebnis
-/// beider Regelkreise und NICHT vorhersagbar — er muss an der echten Kamera mit einer echten Person
-/// nachgemessen werden. Geprueft ist hier die Rechnung: Richtung, Toleranz, Drosselung.
+/// Der fruehere Weg — der PC rechnet aus dem gemeldeten Rechteck einen Winkel und schickt ihn als
+/// Stellbefehl nach — ist <b>verworfen</b>: die Kamera regelt beim Deep Tracking selbst gegen, und
+/// zwei Regler auf derselben Achse schaukeln sich auf. Am Geraet gemessen wackelte das Bild dabei
+/// stark und der Versatz blieb ungenau (Rueckmeldung Stefan, 07.12.2026).
 /// </para>
 /// </remarks>
 public static class TrackingOffset
 {
     /// <summary>
-    /// Ein Nachfuehr-Schritt.
+    /// Die Stelle, an der die Kamera die Person halten soll — als Rechteck auf der Leitung
+    /// (Marker um den Zielpunkt, <c>0..1</c>, Kamera-Koordinaten).
     /// </summary>
-    /// <param name="box">Wo die Kamera die Person gerade sieht.</param>
-    /// <param name="settings">Gewuenschter Versatz und Drosselung.</param>
+    /// <remarks>
+    /// <para>
+    /// <b>Der Zielpunkt ist die Mitte der Person, nicht die linke obere Ecke</b> - siehe die Messung
+    /// in <see cref="TrackingComposition"/>. Der Bezug ist die Mitte der neun App-Positionen
+    /// (<c>0.470 / 0.447</c>), nicht die Bildmitte: bei den Tele-Stufen der App liegt das Zentrum
+    /// ohnehin nicht auf 0.5, und der Versatz des Bedieners ist ein Zusatz zu genau dieser Mitte.
+    /// </para>
+    /// <para>
+    /// <b>Die Groesse im Befehl ist der Marker der App</b> (<see cref="TrackingComposition.MarkerWidth"/>),
+    /// nicht die gemessene Personengroesse: mit der Personengroesse bewegt die Kamera sich nicht
+    /// (gemessen am Geraet am 07.12.2026).
+    /// </para>
+    /// </remarks>
+    /// <param name="settings">Gewuenschter Versatz aus der App-Mitte (Absicht des Bedieners).</param>
     /// <param name="display">Anzeige-Abbildung — dreht den Versatz mit, wenn das Bild gespiegelt oder gedreht laeuft.</param>
-    /// <param name="elapsed">Zeit seit dem letzten Schritt; begrenzt mit der Hoechstgeschwindigkeit.</param>
-    public static TrackingNudge Step(
-        TrackingBox box, TrackingOffsetSettings settings, ImageTransform display, TimeSpan elapsed)
+    public static (double X, double Y, double W, double H) Composition(
+        TrackingOffsetSettings settings, ImageTransform display)
     {
         var s = settings.Normalized();
 
-        // Der Bediener meint sein Bild. Laeuft das Bild gespiegelt oder auf dem Kopf, ist seine
-        // rechte Seite die linke der Kamera — der Versatz wird mitgedreht, damit die Komposition
-        // die bleibt, die er eingestellt hat. Dieselben Vorzeichen wie die Bedienachsen: es gibt
-        // genau eine Stelle im Programm, die „Bediener sieht" in „Kamera" uebersetzt.
-        var (xSign, ySign) = display.OperatorSigns;
+        // Der Bediener meint sein Bild. Es gibt genau eine Stelle im Programm, die „Bediener sieht"
+        // in „Kamera" uebersetzt — und hier zaehlt die Bildgeometrie, nicht die Kopf-Achse: die
+        // Person soll dort bleiben, wo der Bediener hinzeigt, und das haelt die Kamera selbst.
+        var (pointX, pointY) = display.MapOperatorPoint(
+            TrackingComposition.CenterX + s.X, TrackingComposition.CenterY + s.Y);
 
-        var desiredX = 0.5 + xSign * s.X;
-        var desiredY = 0.5 + ySign * s.Y;
-
-        // Fehler positiv heisst: die Person ist im Kamerabild noch nicht weit genug rechts bzw.
-        // unten. Beides in Bildkoordinaten (Y nach unten).
-        var errorX = desiredX - box.CenterX;
-        var errorY = desiredY - box.CenterY;
-
-        if (Math.Abs(errorX) <= s.Deadband && Math.Abs(errorY) <= s.Deadband)
-        {
-            return new TrackingNudge(0, 0, errorX, errorY, InDeadband: true);
-        }
-
-        var dt = elapsed.TotalSeconds;
-        if (!double.IsFinite(dt) || dt <= 0) dt = 0;
-        var maxStep = s.MaxRateDegPerSec * dt;
-
-        // Ein positiver Yaw dreht den Blick nach rechts — die Person im Bild wandert dadurch nach
-        // LINKS. Um sie nach rechts zu bringen, muss der Blick nach links: deshalb das Minus.
-        // Ein positiver Pitch hebt den Blick, die Person wandert im Bild nach unten — passt zum
-        // Vorzeichen von errorY und bleibt deshalb positiv. Beide Vorzeichenannahmen stehen im
-        // Handbuch unter „Stand der Pruefung": sie folgen dem ueblichen Luna-Protokoll, sind an
-        // einer echten Person aber noch nicht nachgemessen.
-        var yawDelta = Limit(-errorX * s.DegreesPerUnit, maxStep);
-        var pitchDelta = Limit(errorY * s.DegreesPerUnit, maxStep);
-
-        return new TrackingNudge(yawDelta, pitchDelta, errorX, errorY, InDeadband: false);
+        // Der Punkt wird zur Mitte des Markers; Groesse und Randpruefung macht der gemeinsame
+        // Baustein, damit App und Kamera dieselbe Geometrie benutzen.
+        return TrackingComposition.Rect(pointX, pointY);
     }
-
-    private static double Limit(double value, double max)
-        => Math.Clamp(value, -Math.Abs(max), Math.Abs(max));
 }

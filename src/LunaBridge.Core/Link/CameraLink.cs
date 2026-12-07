@@ -159,6 +159,7 @@ public sealed class CameraLink : IAsyncDisposable
     private LunaCapture.CaptureStatus? _lastCapture;
 
     /// <summary>Last deep-track sample from the <c>0x85</c> media frames - see <see cref="LastTrackData"/>.</summary>
+    private LunaTracking.TrackRect? _lastComposition;
     private LunaTracking.TrackData? _lastTrack;
 
     /// <summary>Akkustand der Kamera (8195/8196) - see <see cref="LastBattery"/>.</summary>
@@ -236,6 +237,9 @@ public sealed class CameraLink : IAsyncDisposable
     /// Fires on every <c>0x85</c> deep-track sample - 30 per second while tracking runs, so a
     /// subscriber must be cheap and must not log per frame.
     /// </summary>
+    /// <summary>Die Kamera hat ihre Bildkomposition gemeldet (notification 8318) - der Beweis,
+    /// dass <c>SET_PRESET_COMPOSITION</c> angekommen ist. Kein <c>code=200</c> noetig.</summary>
+    public event Action<LunaTracking.TrackRect>? CompositionChanged;
     public event Action<LunaTracking.TrackData>? TrackDataReceived;
 
     /// <summary>
@@ -1110,6 +1114,8 @@ public sealed class CameraLink : IAsyncDisposable
     /// <summary>Last <c>0x85</c> sample - see <see cref="LunaTracking.TrackData"/>.</summary>
     public LunaTracking.TrackData? LastTrackData => Volatile.Read(ref _lastTrack);
 
+    /// <summary>Zuletzt gemeldete Bildkomposition (cmd 244/245 bzw. 8318).</summary>
+    public LunaTracking.TrackRect? LastComposition => Volatile.Read(ref _lastComposition);
     /// <summary>Number of <c>0x85</c> samples seen since the session started.</summary>
     public long TrackFrames => Volatile.Read(ref _trackFrames);
 
@@ -1164,6 +1170,83 @@ public sealed class CameraLink : IAsyncDisposable
 
         return false;
     }
+
+    // ---- Bildkomposition (cmd 244/245) und Gimbal-Stick (cmd 226 MOVE) -------
+
+    /// <summary>
+    /// Set the camera's <b>own</b> composition point (<c>cmd 244 SET_PRESET_COMPOSITION</c>): the
+    /// rectangle the subject should sit in, normalised <c>0..1</c> with <paramref name="x"/> and
+    /// <paramref name="y"/> as the <b>top-left corner</b>.
+    /// </summary>
+    /// <remarks>
+    /// Das ist die Stelle, an der die neun festen Positionen der App sitzen. Die Kamera haelt den
+    /// Punkt danach mit ihrer <b>eigenen</b> Regelschleife - deshalb darf hier nichts nachgeregelt
+    /// werden: Kamera-Tracking und ein zweiter Regler von aussen kaempfen auf derselben Achse, und das
+    /// Bild wackelt (gemessen am Geraet, 07.12.2026). Rueckgabe ist das Rechteck, das die Kamera
+    /// zurueckmeldet; <c>code=200</c> allein ist kein Nachweis.
+    /// </remarks>
+    /// <remarks>
+    /// <b>Kein Ruecklesen per <c>cmd 245</c> nach dem Setzen.</b> Die App benutzt <c>245</c> nur, um
+    /// beim Oeffnen ihres Framing-Rasters den <b>aktuellen</b> Punkt anzuzeigen
+    /// (<c>OpenInstaCine/docs/research/luna-official-fw1115-capture.md</c>); zum Setzen braucht sie es
+    /// nicht, und wir auch nicht. Ein Ruecklesen hat hier nichts zu suchen - es waere ein zweiter
+    /// Befehl an dieselbe Regelung, und gemessen hat der Dienst nach einem <c>245</c> eine andere
+    /// Stelle gemeldet als die gesetzte. Die Stelle wird <b>gesetzt</b>, nicht abgefragt.
+    /// </remarks>
+    /// <remarks>
+    /// <b>Die Kamera meldet die Komposition nicht zurueck.</b> Auf <c>244</c> antwortet sie mit
+    /// <c>code=200</c> <b>ohne</b> Rechteck; eine Meldung <c>8318 PRESET_COMPOSITION</c> kam im
+    /// gesamten Mitschnitt der Sitzung vom 07.12.2026 kein einziges Mal (Messung am Geraet). Der
+    /// Rueckgabewert ist deshalb <b>die gesetzte Stelle selbst</b>, sobald die Kamera den Befehl
+    /// quittiert hat - <c>null</c> heisst &bdquo;keine Quittung&ldquo;. Ob die Kamera die Stelle
+    /// <b>haelt</b>, zeigt danach nur das Bild: sie richtet neu aus, und das ist im
+    /// <c>0x85</c>-Rechteck der Statusmeldung zu sehen (die Oberflaeche prueft das und schreibt es
+    /// hin; hier wird es nicht behauptet).
+    /// </remarks>
+    public async Task<LunaTracking.TrackRect?> SetCompositionAsync(
+        double x, double y, double width, double height, TimeSpan? timeout = null)
+    {
+        var t = timeout ?? TimeSpan.FromSeconds(2);
+        var body = LunaTracking.CompositionBody(x, y, width, height,
+                                                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        var reply = await SendRawAsync(LunaTracking.SetPresetComposition, body, t);
+        if (reply is null) return null;                                  // keine Quittung
+        if (LunaTracking.TryParseComposition(reply, out var rect)) return rect; // falls doch ein Rechteck kommt
+
+        // Quittung ohne Rechteck - der gemessene Normalfall. Die gesetzte Stelle ist damit an die
+        // Kamera gegangen; mehr weiss der Befehl selbst nicht zu sagen.
+        return new LunaTracking.TrackRect((float)x, (float)y, (float)width, (float)height);
+    }
+
+    /// <summary>Read the composition point back (<c>cmd 245 GET_PRESET_COMPOSITION</c>). Null when the
+    /// camera does not answer or the answer carries no rectangle.</summary>
+    /// <remarks>
+    /// <b>Achtung, 245 ist kein reines Lesen.</b> Die Kamera setzt die Komposition dabei auf ihre
+    /// Voreinstellung (Mitte) zurueck und hebt eine zuvor per <c>244</c> gesetzte Position wieder auf
+    /// (gemessen am Geraet, 07.12.2026). Nie als Rueckles-Schritt hinter ein <c>244</c> haengen - nur
+    /// aufrufen, wenn die Voreinstellung ausdruecklich gewuenscht ist.
+    /// </remarks>
+    public async Task<LunaTracking.TrackRect?> GetCompositionAsync(TimeSpan? timeout = null)
+    {
+        var reply = await SendRawAsync(LunaTracking.GetPresetComposition, Array.Empty<byte>(),
+                                       timeout ?? TimeSpan.FromSeconds(2));
+        return reply is not null && LunaTracking.TryParseComposition(reply, out var rect) ? rect : null;
+    }
+
+    /// <summary>
+    /// Push the gimbal stick (<c>cmd 226 MOVE</c> with <c>VirtualRC</c>): a <b>rate</b> command, both
+    /// axes in <c>±99</c>, positive = right / up. Fire and forget on purpose - the app sends these
+    /// continuously while the finger is down and never waits for an answer; a stick packet that needs
+    /// an acknowledgement would stall the loop that keeps the motion smooth.
+    /// </summary>
+    public Task<bool> SetStickAsync(int upDown, int leftRight, TimeSpan? timeout = null)
+        => TrySendAsync(LunaCommands.GimbalControl, LunaGimbal.StickBody(upDown, leftRight),
+                        timeout ?? TimeSpan.FromMilliseconds(500), quiet: true);
+
+    /// <summary>Release the stick (<c>{1: MOVE, 2: {}}</c>) - the head stops where it is.</summary>
+    public Task<bool> ReleaseStickAsync(TimeSpan? timeout = null)
+        => TrySendAsync(LunaCommands.GimbalControl, LunaGimbal.StickReleaseBody(),
+                        timeout ?? TimeSpan.FromMilliseconds(500), quiet: true);
 
     // ---- file access on the card (cmd 13 / 38, Block B point 6) -------------
 
@@ -1475,6 +1558,21 @@ public sealed class CameraLink : IAsyncDisposable
                 Log?.Invoke($"Tracking {report.State}" +
                             (report.State == PtzTrackState.End ? $" (reason {report.EndReason})" : "") +
                             (report.DetectCount > 0 ? $" - {report.DetectCount} target(s)" : ""));
+            }
+        }
+        else if (m.Code == LunaTracking.PresetCompositionReport) // notification 8318
+        {
+            // Body ist NotifyPresetCompositionResp{1: rect}. Einmal loggen, nicht pro Frame: die
+            // Kamera schickt die Komposition auch dann, wenn sie ihr eigenes Tracking nachfuehrt.
+            if (LunaTracking.TryParseComposition(m.Payload, out var composition))
+            {
+                Volatile.Write(ref _lastComposition, composition);
+                Log?.Invoke($"composition point {composition} (8318)");
+                CompositionChanged?.Invoke(composition);
+            }
+            else
+            {
+                Log?.Invoke($"composition notification 8318 without a rectangle (body={Hex(m.Payload, 32)})");
             }
         }
         else if (m.Code == LunaCommands.ResponseOk && LunaCapture.TryParseStoppedFile(m.Payload) is { } stoppedFile)

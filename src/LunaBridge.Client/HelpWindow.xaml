@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="{DynamicResource Help_Title}"
         Width="720" Height="620" MinWidth="520" MinHeight="420"
+        Background="{DynamicResource Brush_Window}"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
     <Grid Margin="14">
         <Grid.RowDefinitions>
@@ -44,9 +45,9 @@
                 <TextBlock Text="{DynamicResource Help_PdfHead}" FontWeight="SemiBold" Margin="0,14,0,4"/>
                 <TextBlock Text="{DynamicResource Help_PdfInfo}" TextWrapping="Wrap"/>
                 <TextBlock x:Name="PdfPathText" TextWrapping="Wrap" Margin="0,4,0,0"
-                           FontFamily="Consolas" FontSize="12" Foreground="#555"/>
+                           FontFamily="Consolas" FontSize="12" Foreground="{DynamicResource Brush_TextMuted}"/>
                 <TextBlock x:Name="PdfMissingText" Text="{DynamicResource Help_PdfMissing}"
-                           TextWrapping="Wrap" Foreground="#a15c00" Margin="0,4,0,0"
+                           TextWrapping="Wrap" Foreground="{DynamicResource Brush_Warn}" Margin="0,4,0,0"
                            Visibility="Collapsed"/>
             </StackPanel>
         </ScrollViewer>
