@@ -7,6 +7,15 @@ HDMI, ohne Handy dazwischen.** Bild *und* Steuerung gleichzeitig am PC, in der S
 ohnehin benutzen: Gimbal, Zoom mit Objektivwahl, Belichtung, Weißabgleich, Aufnahme, Deep Tracking,
 Live-Vorschau.
 
+> Unabhängiges Projekt. Nicht mit Insta360 (Arashi Vision Inc.) verbunden, von dort
+> weder unterstützt noch empfohlen. „Insta360“ und „Luna“ sind Marken der Arashi
+> Vision Inc. und werden hier nur zur Identifikation genannt. Es wird kein
+> Insta360-SDK verwendet.
+
+<p align="center">
+  <img src="docs/images/lunabridge-client.png" alt="LunaBridge unter Windows" width="640">
+</p>
+
 ## Was Sie davon haben
 
 **Ihre Kamera in jeder App, die Sie schon nutzen.** Das Live-Bild geht als virtuelle Kamera

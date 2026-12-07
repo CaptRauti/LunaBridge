@@ -6,6 +6,14 @@
 phone in the loop.** Picture *and* control on the PC at the same time, in the software you already
 use: gimbal, zoom with lens choice, exposure, white balance, recording, deep tracking, live preview.
 
+> Independent project. Not affiliated with, endorsed by, or supported by Insta360
+> (Arashi Vision Inc.). "Insta360" and "Luna" are trademarks of Arashi Vision Inc.,
+> used here for identification only. No Insta360 SDK is used.
+
+<p align="center">
+  <img src="docs/images/lunabridge-client.png" alt="LunaBridge on Windows" width="640">
+</p>
+
 ## What it gives you
 
 **Your camera in every app you already use.** The live picture goes out as a virtual camera
