@@ -130,7 +130,47 @@ Das Passwort landet in den Einstellungen und wird **nicht** protokolliert.
 
 ## 5. Das Hauptfenster
 
+Das Fenster lässt sich in **drei Anordnungen** bedienen: **Assistent**, **Cockpit** und **Studio**.
+Umgeschaltet wird über die Auswahl **Oberfläche** (Tooltip „Anordnung der Oberfläche wechseln —
+alle drei zeigen dieselben Funktionen"). Alle drei zeigen **dieselben Funktionen**, nur anders
+geordnet — die Wahl wird gemerkt. Dazu kommt die **Farbwelt**: ein Knopf mit dem Tooltip
+„Farbwelt umschalten (aktuell: …)" stellt zwischen **Wie Windows**, **Hell** und **Dunkel** um.
+Die drei Layouts, die Farbwelt und das Zurücksetzen im Einzelnen beschreibt Kapitel 25.
+
+### Die drei Layouts
+
+* **Assistent** — die drei häufigsten Griffe stehen groß vorn: **Aufnahme starten**,
+  **Letzte Sekunden sichern** und **Kopf ausrichten**. Alles Weitere — Kopf, Presets, Bildweg,
+  Verbindung, Diagnose, Protokoll — steckt im aufklappbaren Bereich
+  **„Mehr — Kopf, Presets, Bildweg, Verbindung, Diagnose"**. Eine Begrüßungszeile meldet den
+  Kamerazustand.
+* **Cockpit** — die volle Übersicht mit den Reitern **Kamera**, **Bild**, **Diagnose** und
+  **Protokoll**.
+* **Studio** — Regler links, große Vorschau rechts.
+
+### Der Assistent im Einzelnen
+
+| Großer Knopf | Untertitel | Wirkung |
+|---|---|---|
+| **Aufnahme starten** | auf die Karte der Kamera | startet die Aufnahme **in der Kamera**; läuft sie schon, steht dort **Aufnahme beenden** mit dem Untertitel „läuft — hier beenden" |
+| **Letzte Sekunden sichern** | Instant-Replay vom laufenden Bild | schreibt die letzten Sekunden als Clip auf die Festplatte (§24) |
+| **Kopf ausrichten** | zentrieren, wecken oder Preset anfahren | führt zu den Kopf-Funktionen (Zentrieren, Wecken, Preset anfahren) |
+
+Die **Begrüßungszeile** je Kamerazustand:
+
+| Zeile | Zustand |
+|---|---|
+| `Kamera wird geprüft …` | der Client liest gerade den Status |
+| `Kamera {0} ist startklar — Bild läuft mit {1}.` | verbunden, Bild läuft (`{0}` = Kamera, `{1}` = z. B. Bildrate) |
+| `Kamera {0} ist verbunden — das Bild steht noch aus.` | Steuerkanal steht, Bild fehlt noch |
+| `Kamera {0} ist nicht verbunden — „WLAN verbinden" liegt unter „Mehr".` | keine Verbindung |
+
+Unter der Begrüßung steht der Hinweis „Nur die drei häufigsten Griffe stehen vorn …", darunter der
+aufklappbare Bereich **„Mehr"**.
+
 ### Status
+
+Die Statuszeilen sitzen im **Cockpit** unter dem Reiter **Kamera**.
 
 | Zeile | Bedeutung |
 |---|---|
@@ -146,6 +186,8 @@ Das Passwort landet in den Einstellungen und wird **nicht** protokolliert.
 
 ### Bild
 
+Diese Griffe sitzen im **Cockpit** im Reiter **Bild** (im Bereich **Bildeinstellungen**).
+
 * **Display zurückgeben** — gibt das Display der Kamera zurück; das Live-Bild pausiert dabei.
 * **Bild wieder holen** — holt das Live-Bild nach einer Display-Freigabe zurück.
 * Hinweis im Fenster: Kamera-Display und Live-Bild schließen sich in der aktuellen
@@ -155,12 +197,17 @@ Das Passwort landet in den Einstellungen und wird **nicht** protokolliert.
 
 ### Aufnahme & Tracking
 
+Aufnahme und Deep Tracking stehen im **Cockpit** im Bereich **Kamera & Aufnahme**; im
+**Assistenten** liegt die Aufnahme vorn unter den großen Knöpfen, das Deep Tracking unter „Mehr".
+
 | Element | Wirkung |
 |---|---|
 | **Aufnahme starten** / **Aufnahme stoppen** | Aufnahme **in der Kamera** mit deren Aufnahmewerten — das Live-Bild läuft weiter. Die Zeile **Aufnahme:** zeigt `bereit`, `Aufnahme läuft: <Name>, <n> s` (Lampe rot) und nach dem Stopp `Aufnahme gespeichert: <Pfad>` — dieser Pfad liegt **auf der Kamera**, nicht auf dem PC. |
 | **Deep Tracking starten** / **Deep Tracking stoppen** | wie ein Tastendruck am Joystick der Kamera: sie sucht das Motiv selbst und hält es. Die Zeile **Deep Tracking:** zeigt `aus` oder `aktiv <Werte>`. |
 
 ### Live-Vorschau in der App
+
+Die Vorschau steht im **Cockpit** im Reiter **Bild**.
 
 * **Vorschau zeigen** blendet das Kamerabild **im Fenster** ein (dieselbe Bildfolge wie in OBS, aber
   ohne Übertragung nach außen). Die Vorschau liest denselben Bildspeicher wie die virtuelle Kamera,
@@ -169,7 +216,12 @@ Das Passwort landet in den Einstellungen und wird **nicht** protokolliert.
 
 Aufnahme, Deep Tracking und Vorschau im Detail: §10.
 
-### Erweitert (Dienst, Diagnose)
+### Dienst, Verbindung, Diagnose
+
+Diese Knöpfe und Felder sitzen im **Cockpit** und im **Studio** in der aufklappbaren Gruppe
+**„Dienste & Verbindung — Dienst, Verbindung, Bildqualität, Geometrie"** unterhalb der Reiter; im
+**Assistenten** liegen sie unter „Mehr". Der Reiter **Diagnose** zeigt daneben den Zustand von Bild
+und Stream.
 
 | Knopf/Feld | Wirkung |
 |---|---|
@@ -185,6 +237,7 @@ Aufnahme, Deep Tracking und Vorschau im Detail: §10.
 
 ### Kamera-Kopf
 
+Der Kopf liegt im **Cockpit** im Reiter **Kamera**, im **Assistenten** unter „Mehr".
 Regler ziehen und loslassen — der Kopf fährt die Position an. Die Regler halten die **Vorgabe**,
 die Winkel-Zeile oben zeigt die **tatsächliche** Stellung.
 
@@ -204,6 +257,7 @@ Die Drehung (roll) ist am Gerät **ohne Funktion**.
 
 ### Protokoll
 
+Der Reiter **Protokoll** (im **Assistenten** unter „Mehr").
 Alle Aktionen und Antworten des Dienstes, inklusive der WLAN-Automatik. **Leeren** räumt das
 Fenster, **Automatisch scrollen** hält die neueste Zeile sichtbar.
 
@@ -602,7 +656,7 @@ der Dienst rechnet `hflip,vflip`. `--mirror on` spiegelt waagerecht (`hflip`), f
 und Spiegelaufbauten. Beides steckt **vor** dem Shared-Memory-Ring, also einmal gerechnet und
 danach für virtuelle Kamera, NDI und Vorschau gemeinsam richtig — nicht dreimal.
 
-In der App stehen die beiden Schalter unter **Erweitert → Bild-Geometrie** („180° drehen
+In der App stehen die beiden Schalter unter **Dienste & Verbindung → Bild-Geometrie** („180° drehen
 (Überkopf)" und „Waagerecht spiegeln"), direkt darunter der Knopf **Geometrie anwenden**. Sie
 gehören wie Skalierung und Schärfe zur Dienst-Registrierung, haben aber ihren eigenen Knopf:
 **Geometrie anwenden** schreibt **nur** `--flip`/`--mirror` und startet den Dienst neu (UAC) —
@@ -625,7 +679,7 @@ Shared-Memory-Ring `LunaBridgeFrames` und NDI aus dem VRAM zurück in den System
 PCIe-Strecke laufen — für 720p30 kann reines CPU-Decoding (`off`) daher geringere Bus-Last und
 stabilere Frameraten liefern als `--hwdec`.
 
-**Umstellen in der App:** **Erweitert → Bildqualität des Dienstes** → Profil wählen → **Anwenden**.
+**Umstellen in der App:** **Dienste & Verbindung → Bildqualität des Dienstes** → Profil wählen → **Anwenden**.
 Die Liste ist auf den **IST-Zustand** gestellt (siehe §5): passt Rechenweg *und* Bildgröße zu keinem
 Profil, ist nichts vorausgewählt und darunter steht, was der Dienst tatsächlich meldet. **Anwenden**
 braucht Administratorrechte (UAC) und startet den Dienst neu — das Bild setzt dabei einige Sekunden
@@ -936,7 +990,8 @@ Auslassung.
 
 Zwei Bausteine fürs Bild, die zusammengehören: die Kamera soll sich **von selbst bewegen** (zwischen
 zwei Positionen pendeln) — und wenn sie einer Person folgt, soll die Person **nicht mittig**, sondern
-kompositorisch sauber im Bild stehen. Beide sitzen im **Erweitert**-Bereich des Hauptfensters.
+kompositorisch sauber im Bild stehen. Beide sitzen im Reiter **Kamera** — im **Assistenten**
+unter „Mehr".
 
 ### Pendelfahrt („Smooth Patrol")
 
@@ -949,11 +1004,15 @@ und `Halt je Ende` in Sekunden. Der Knopf **Fahrt starten** beginnt, **Fahrt sto
 | Tempo | 0,5 … 60 Grad/s (darunter Stillstand, darüber ein Sprung) | 6 |
 | Halt je Ende | 0 … 3600 s | 3 |
 
-**Warum das nicht ruckelt.** Die App schickt alle **100 ms** eine neue Sollstellung, berechnet aus
-der *tatsächlich* vergangenen Zeit — nicht aus einem festen Raster. Verschluckt Windows einen Tick,
-bekommt die Kamera einen größeren Schritt und die Fahrt bleibt gleich schnell; sie wird nicht
-langsamer. Nach einer Zwangspause (Zuklappen des Rechners) wird ein Schritt über einer halben
-Sekunde **verworfen** statt nachgeholt — sonst wäre die Fahrt in einem Satz weitergesprungen.
+**Warum das nicht ruckelt.** Die Fahrt schiebt den **virtuellen Stick** der Kamera (`cmd 226 MOVE`
+mit einem `VirtualRC`-Wert) statt eine Kette von Sollwinkeln zu schicken. Eine Kette von
+Sollstellungen sieht aus wie ein Schrittmotor: jede einzelne fährt ihre eigene Rampe an und wieder
+ab. Ein Stickstoß ist dagegen ein **Rate-Befehl** — der Kopf fährt gleichmäßig, solange der Stick
+gehalten wird, und hält beim Loslassen an (leerer `VirtualRC` = loslassen). Am Gerät gemessen
+(07.12.2026): Stick 10 ergibt 0,68 °/s, Stick 30 ergibt 2,05 °/s, Stick 60 ergibt 4,13 °/s — also
+linear **0,0688 °/s je Stick-Einheit**. Lehnt die Kamera den Fahrbefehl ab, steht das im Protokoll:
+„Fahrt: die Kamera hat den Fahrbefehl abgelehnt ({0}) — die Fahrt läuft, aber nicht flüssig." Statt
+es als ruckelfrei auszugeben, sagt das Log, was los ist.
 
 **Anhalten statt kämpfen.** Jeder Eingriff am Kopf — **Zentrieren**, ein Preset anfahren, ein Zug am
 Achsenregler — hält die Fahrt **an**, statt dass zwei Stellen gegeneinander regeln. Dasselbe gilt,
@@ -970,30 +1029,68 @@ Dienstes, und ein Kanalwechsel holt sie sich (und hält eine laufende Fahrt an).
 ### Tracking-Versatz (Komposition beim Deep Tracking)
 
 Das Deep Tracking zentriert die verfolgte Person von sich aus. Für die Drittel-Regel soll sie aber
-**neben** der Mitte stehen. Der Haken **Versatz beim Tracking halten** schaltet das ein, die Regler
-`X` (rechts/links) und `Y` (oben/unten) stellen die Richtung ein.
+**neben** der Mitte stehen — mit Rand für Bauchbinden oder Overlays. Die Gruppe **„Bildkomposition
+beim Tracking"** (im Bereich Deep Tracking) schaltet das ein. Es ist derselbe Weg, den die
+Insta360-App geht: du gibst die Stelle **einmal** vor, die Kamera hält sie mit ihrer **eigenen
+Regelschleife**.
 
-**Der Versatz ist in Bildanteilen, nicht in Grad.** `X = 0,15` heißt „ein Siebtel Bildbreite nach
-rechts" — und das bleibt dieselbe Komposition, ob gerade weit oder tele gefahren wird. In Grad wäre
-derselbe Wert im Tele ein völlig anderes Bild. Der Reglerbereich ist ±0,45 (bei 0,45 sitzt die
-Person schon fast am Rand).
+| Element | Bedeutung |
+|---|---|
+| Haken **Person auf dieser Stelle halten** | schaltet die Komposition ein: die Kamera hält die verfolgte Person an der gewählten Stelle, statt sie zu zentrieren. Die Kamera führt selbst nach; der Rechner gibt nur die Stelle vor. |
+| Regler **X** | Versatz nach rechts, als Anteil der Bildbreite — negativ heißt nach links |
+| Regler **Y** | Versatz nach unten, als Anteil der Bildhöhe — negativ heißt nach oben |
+| Knopfreihe **Feste Positionen** | neun Stellen: **Mitte**, **Links**, **Rechts**, **Oben links**, **Oben**, **Oben rechts**, **Unten links**, **Unten**, **Unten rechts** (dieselben neun wie in der Insta360-App). Ein Klick stellt die Regler; gesendet wird danach aus derselben Rechnung. |
 
-| Schraube | Vorgabe | Bedeutung |
-|---|---|---|
-| Grad je Bildbreite | 40 | wie viel Schwenk eine volle Bildbreite ist (Objektiv-abhängig — bis zur Messung eine Schätzung) |
-| Höchstgeschwindigkeit | 4 Grad/s | damit ein großer Fehler nicht als Sprung ankommt |
-| Totband | 0,02 | darunter wird gar nicht nachgeführt (zappelt sonst um den Zielpunkt) |
+**Die Stelle ist in Bildanteilen, nicht in Grad.** Der Reglerbereich ist ±0,45 (bei 0,45 sitzt die
+Person schon fast am Rand); Vorgabe ist 0. Weil die Stelle in Bildanteilen angegeben wird, bleibt
+dieselbe Komposition erhalten, ob gerade weit oder tele gefahren wird — in Grad wäre derselbe Wert
+im Tele ein völlig anderes Bild. Es gibt **keine** Grad-Umrechnung mehr.
 
-**Er fährt kleine Schritte auf die zuletzt befohlene Stellung**, keine absolute Vorgabe: die Kamera
-regelt gleichzeitig selbst gegen, und der Sekundentakt des Dienstes meldet keinen Winkel. Ein Schritt
-geht alle **250 ms** heraus. Der Versatz ist auf ±20 Grad je Achse **begrenzt** — eine Kamera, deren
-eigener Regler den Fehler nicht abbaut, triebe den Kopf sonst Schritt für Schritt an den Anschlag.
-Der Versatz ist eine Komposition, keine Dauerfahrt.
+**Die Stelle wird einmal gesetzt.** Die App schickt `cmd 244 SET_PRESET_COMPOSITION` **je Änderung
+einmal** — nicht viermal in der Sekunde. Der Befehl trägt den **Punkt**, auf dem die Mitte der
+Person sitzen soll, plus die **Markergeometrie** der App (0,0591 × 0,1051). Von da an führt die
+eigene Regelschleife der Kamera nach; der Rechner gibt nur die Stelle vor. (Die frühere Notiz
+„`cmd 244` ist nicht umgesetzt" war falsch: der Befehl will den **Mittelpunkt** der Person, nicht
+ihren linken Rand, und nicht die Personengröße statt des Markers — mit den richtigen Werten tut er,
+was er soll.)
 
-**Vor der ersten Bewegung eine Grundstellung.** Ohne eine gelesene Kopfstellung wäre der erste
-Schritt eine absolute Vorgabe aus dem Nichts. Deshalb meldet die App einmal „zuerst die Kopfstellung
-lesen" — ein Klick auf **Winkel lesen** (oder **Zentrieren**, oder ein Preset) gibt dem Versatz den
-Ausgangspunkt. Ohne Tracking läuft der Versatz nicht: es gibt dann kein Rechteck und keine Person.
+**Gemessene Gitterpunkte der Kamera** (Firmware 1.1.15), in Bildanteilen:
+
+| | x 0,267 | x 0,470 | x 0,674 |
+|---|---|---|---|
+| **y 0,224** | Oben links | Oben | Oben rechts |
+| **y 0,447** | Links | Mitte | Rechts |
+| **y 0,671** | Unten links | Unten | Unten rechts |
+
+**Was die Kamera zurückschickt — und was nicht.** Auf hohen Personen wird die **obere Gitterreihe**
+(y ≈ 0,223) am **Bildrand geklemmt**: der Marker reicht nicht so hoch, die Kamera pinnt die Person
+an den oberen Rand. Das ist Verhalten der Kamera, kein Fehler der App — die Insta360-App zeigt
+dasselbe. Die Kamera **meldet die Komposition nie zurück** (es gibt keine 8318-Nachricht). Deshalb
+prüft die Oberfläche das **Tracking-Rechteck selbst** und vergleicht es mit der Vorgabe.
+
+Gemessen am Gerät (07.12.2026): bei Ziel `x 0,267 / y 0,447` sprang die Person-Box von
+`0,400 / 0,191` auf `0,149 / 0,111` und pendelte sich mit ihrer Mitte bei **0,295 / 0,454** ein — die
+angesagte Stelle, auf ein Hundertstel genau.
+
+**Die Zustandszeile** sagt, was gerade gilt:
+
+| Text | heißt |
+|---|---|
+| `Versatz aus.` | die Komposition ist nicht eingeschaltet |
+| `Kein Versatz — die Kamera zentriert selbst.` | eingeschaltet, X und Y auf 0 |
+| `Wartet auf das Deep Tracking (Rechteck muss stehen).` | noch kein Rechteck — erst Deep Tracking starten |
+| `Stelle wird gesetzt …` | der Befehl ist raus, die Kamera hat noch nicht reagiert |
+| `Hält {0} — die Kamera hat neu ausgerichtet ({1}× gesetzt).` | das Rechteck steht an der Stelle (`{0}` = Name, `{1}` = Zahl der Sendungen) |
+| `Gesetzt: {0} ({1}×) — die Kamera hat noch nicht merklich neu ausgerichtet.` | der Befehl ist angenommen, das Rechteck hat sich aber noch nicht bewegt |
+| `Die Kamera hat die Stelle nicht bestätigt — nächster Versuch in Kürze (nicht im Takt der Schleife, damit das Bild nicht ruckelt).` | ein Versuch ging daneben |
+
+**Wiederholung mit wachsender Pause.** Ein misslungener Versuch wird **nicht** im Schleifentakt
+wiederholt, sondern mit einer Pause, die von **0,6 s bis 4 s** wächst — sonst würde die Kamera bei
+jedem Tick ihre eigene Regelung von vorn starten, und genau das ließ das Bild früher ruckeln. Der
+Hinweis im Fenster sagt das: „Wirkt nur, während das Deep Tracking läuft. Die Stelle wird einmal
+gesetzt; das Nachführen macht die Kamera mit ihrer eigenen Regelschleife — ein zweiter Regler auf
+derselben Achse ließe das Bild wackeln." Ohne Tracking läuft nichts: es gibt dann kein Rechteck und
+keine Person.
 
 ### Über den lokalen Steuer-Endpoint
 
@@ -1006,15 +1103,15 @@ Versatz) — so kann eine Regie „aus" von „das Feld kennt der Dienst nicht" 
 
 Beides ist durch **Unit-Tests** abgesichert (`tests/LunaBridge.Core.Tests/PatrolRunnerTests.cs`,
 `TrackingOffsetTests.cs`): Geradlinigkeit und Zeitverlauf der Fahrt, Wenden und Verweilen, die
-Zwangspause, die Richtung und Drosselung des Versatzes, seine Begrenzung und das Totband.
+Richtung des Versatzes und die Wiederholung mit wachsender Pause.
 
-**An der echten Kamera ist beides noch nicht nachgemessen.** Bei der Fahrt ist die Frage, ob der
-Gimbal die 100-ms-Schritte so annimmt, dass das Bild weich läuft. Beim Versatz ist es die
-Reaktion der Kamera auf die Nachführung: die Kamera regelt gleichzeitig selbst gegen, der erreichte
-Versatz ist deshalb das Ergebnis **beider** Regelkreise und nicht vorhersagbar. Auch die
-Vorzeichenannahmen (in welche Richtung ein positiver Winkel die Person im Bild schiebt) folgen dem
-üblichen Luna-Protokoll und sind an einer echten Person noch nicht bestätigt — das ist der nächste
-Messschritt, kein fertig gemeldetes Ergebnis.
+**Beides ist am Gerät gemessen (07.12.2026).** Bei der Fahrt war die Frage, ob der Gimbal den
+Stick-Stoß so annimmt, dass das Bild weich läuft — der lineare Zusammenhang **0,0688 °/s je
+Stick-Einheit** ist gemessen. Beim Versatz war es die Reaktion der Kamera auf die Vorgabe: bei Ziel
+`x 0,267 / y 0,447` siedelte sich die Boxmitte bei **0,295 / 0,454** ein — die Stelle links der Mitte
+wird also auch links abgebildet, die Richtung ist damit belegt; und die obere Gitterreihe
+(y ≈ 0,223) wird bei hoher Person am Bildrand geklemmt. Offen bleibt, ob das für jede Brennweite und
+jede Personengröße gleich gilt — das sind Einzelmessungen, kein fertiges Ergebnis.
 
 ---
 
@@ -1065,6 +1162,61 @@ gekennzeichnet). Ein Test fährt den Remux **mit echtem ffmpeg** über die Testd
 Datei zurück (ffprobe erkennt HEVC 1280×720, ein vollständiger Decode-Lauf läuft durch).
 
 **Mit einer echten Kamera wurde noch kein Replay ausgelöst** — das ist der nächste Messschritt.
+
+---
+
+## 25. Oberfläche, Farbwelt und Zurücksetzen
+
+Kapitel 5 zeigt das Hauptfenster als Ganzes; dieses Kapitel erklärt die drei Anordnungen, die
+Farbwelt und das Zurücksetzen im Einzelnen. Alle drei Layouts zeigen **dieselben Funktionen** — nur
+anders geordnet —, und die Wahl wird gemerkt.
+
+### Die drei Layouts
+
+Umgeschaltet wird über die Auswahl **Oberfläche** (Tooltip „Anordnung der Oberfläche wechseln — alle
+drei zeigen dieselben Funktionen"). Zur Wahl stehen **Assistent**, **Cockpit** und **Studio**.
+
+**Assistent.** Die drei häufigsten Griffe stehen groß vorn:
+
+| Knopf | Untertitel | Wirkung |
+|---|---|---|
+| **Aufnahme starten** | auf die Karte der Kamera | startet die Aufnahme in der Kamera; während sie läuft, steht dort **Aufnahme beenden** mit dem Untertitel „läuft — hier beenden" |
+| **Letzte Sekunden sichern** | Instant-Replay vom laufenden Bild | schreibt die letzten Sekunden als Clip auf die Festplatte (§24) |
+| **Kopf ausrichten** | zentrieren, wecken oder Preset anfahren | führt zu den Kopf-Funktionen |
+
+Darüber meldet eine **Begrüßungszeile** den Kamerazustand: `Kamera wird geprüft …`, `Kamera {0} ist
+startklar — Bild läuft mit {1}.`, `Kamera {0} ist verbunden — das Bild steht noch aus.` oder
+`Kamera {0} ist nicht verbunden — „WLAN verbinden" liegt unter „Mehr".` Alles Weitere — Kopf,
+Presets, Bildweg, Verbindung, Diagnose, Protokoll — steckt im aufklappbaren Bereich
+**„Mehr — Kopf, Presets, Bildweg, Verbindung, Diagnose"**.
+
+**Cockpit.** Die volle Übersicht mit den Reitern **Kamera**, **Bild**, **Diagnose** und
+**Protokoll**.
+
+**Studio.** Regler links, große Vorschau rechts.
+
+Der Aufbau der einzelnen Bereiche steht in Kapitel 5; Pendelfahrt und Tracking-Versatz — beides im
+Reiter **Kamera** (im Assistenten unter „Mehr") — in Kapitel 23.
+
+### Farbwelt
+
+Ein Knopf mit dem Tooltip **„Farbwelt umschalten (aktuell: …)"** stellt die Farbwelt um; die drei
+Werte heißen **Wie Windows** (folgt der Windows-Einstellung), **Hell** und **Dunkel**. In der
+dunklen Farbwelt werden die **Windows-Titelleisten mitgefärbt** — sonst säße über einem dunklen
+Fenster ein heller Streifen. Die Farbwelt wird **vor dem ersten Fenster** angewandt, damit beim
+Start nichts weiß aufblitzt.
+
+### Zurücksetzen je Einstellungsfenster
+
+Jedes Einstellungsfenster hat einen Knopf **Zurücksetzen**. Er fragt zuerst zurück: „Alle Felder in
+diesem Fenster auf die Vorgabewerte zurücksetzen? Die Kopplung mit der Kamera bleibt erhalten." Nach
+dem Bestätigen steht im Protokoll „Felder auf die Vorgabewerte gestellt — noch nicht gespeichert."
+
+* Zurückgesetzt werden **nur die Felder des jeweiligen Fensters** — nicht die anderen.
+* **Die Kopplungsgeheimnisse bleiben erhalten**: der WLAN-Schlüssel, die gekoppelte Kamera und der
+  ausgewählte Adapter werden nicht angetastet.
+* Geschrieben wird **erst mit „Speichern"** — ein versehentliches Zurücksetzen lässt sich also noch
+  verwerfen.
 
 ---
 

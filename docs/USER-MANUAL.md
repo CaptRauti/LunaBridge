@@ -128,6 +128,35 @@ in the settings and is **not** written to the log.
 
 ## 5. The main window
 
+The window can be arranged in three ways under **Surface** in the header — **Assistant**, **Cockpit**
+and **Studio** (all three offer the same functions; §25 goes through them). Next to it the **colour
+world** switch cycles **Match Windows** / **Light** / **Dark** and repaints the Windows title bars
+along with the window.
+
+The rest of this chapter describes the **Cockpit** arrangement. Its content sits behind four tabs —
+the **Camera** tab holds the camera controls (status, video, recording, tracking and head), the
+**Image** tab the image settings (§18), the **Diagnostics** tab the state of the picture and the
+stream, and the **Log** tab the log. The service and connection fields sit in a collapsible group of
+their own **below the tabs** (in the **Assistant** arrangement everything except the three big
+buttons is under *More*).
+
+### The Assistant arrangement
+
+**Assistant** puts the three most common actions in front:
+
+| Button | Subtitle |
+|---|---|
+| **Start recording** (or **Stop recording**, while it runs) | *onto the camera's card* / *running — stop here* |
+| **Save the last seconds** | *instant replay from the live picture* |
+| **Align the head** | *centre, wake or recall a preset* |
+
+Above them a status line tracks the camera — `Checking the camera …`, `Camera <name> is ready — the
+picture is running at <n> fps.`, `Camera <name> is connected — the picture is still pending.` or
+`Camera <name> is not connected — "Connect Wi-Fi" is under "More".` Everything else — head, presets,
+image path, connection, diagnostics and the log — is folded under the expander **More — head,
+presets, image path, connection, diagnostics**. **Cockpit** is the arrangement the rest of this
+chapter describes; **Studio** puts the control on the left and a large preview on the right.
+
 ### Status
 
 | Row | Meaning |
@@ -166,7 +195,12 @@ in the settings and is **not** written to the log.
 
 Recording, deep tracking and preview in detail: §10.
 
-### Advanced (service, diagnostics)
+### Services & connection (service, connection, image quality, geometry)
+
+These buttons and fields sit in the **Cockpit** and **Studio** arrangements in the collapsible group
+**Services & connection — service, connection, image quality, geometry** below the tabs; in the
+**Assistant** they are under *More*. The **Diagnostics** tab next to them shows the state of the
+picture and the stream.
 
 | Button/field | Effect |
 |---|---|
@@ -595,7 +629,7 @@ service computes `hflip,vflip`. `--mirror on` mirrors horizontally (`hflip`), fo
 mirror rigs. Both sit **before** the shared ring, so they are computed once and are then right for
 the virtual camera, NDI and the preview at the same time — not three times.
 
-In the app the two switches are under **Advanced → Image geometry** ("Rotate 180° (overhead)" and
+In the app the two switches are under **Services & connection → Picture geometry** ("Rotate 180° (overhead)" and
 "Mirror horizontally"), with the **Apply geometry** button right below them. Like scaling and
 sharpening they belong to the service registration, but they have their own button: **Apply
 geometry** writes **only** `--flip`/`--mirror` and restarts the service (UAC) — size, upscaling and
@@ -615,7 +649,7 @@ VRAM into system RAM (`hwdownload`) before they reach the shared ring `LunaBridg
 weak iGPU, two cameras running `--hwdec` mean this readback runs twice over the same PCIe bus — for
 720p30, pure CPU decoding (`off`) can give lower bus load and steadier frame rates than `--hwdec`.
 
-**Changing it in the app:** *Advanced → Image quality of the service* → pick a profile → **Apply**.
+**Changing it in the app:** *Services & connection → Image quality of the service* → pick a profile → **Apply**.
 The list is set to the **actual** state (see §5): if pipeline *and* size match no profile, nothing is
 preselected and the line below says what the service really reports. **Apply** needs administrator
 rights (UAC) and restarts the service — the picture drops for a few seconds. **Afterwards preview,
@@ -917,7 +951,8 @@ omission.
 
 Two pieces for the picture that belong together: the camera should **move on its own** (pan back and
 forth between two positions) — and while it follows a person, that person should sit **not dead
-centre** but composed properly in frame. Both live in the **Advanced** area of the main window.
+centre** but composed properly in frame. Both live in the **Camera** tab of the main window (under
+*More* in the Assistant arrangement).
 
 ### Patrol ("smooth patrol")
 
@@ -930,11 +965,14 @@ in seconds. **Start patrol** begins, **Stop patrol** ends it.
 | Speed | 0.5 … 60 °/s (below that it stands still, above it is a jump) | 6 |
 | Dwell per end | 0 … 3600 s | 3 |
 
-**Why it does not stutter.** The app sends a new target position every **100 ms**, computed from the
-time that *actually* elapsed — not from a fixed grid. If Windows drops a tick, the camera gets one
-larger step and the patrol keeps the same speed; it does not get slower. After a forced pause
-(closing the lid), a step of more than half a second is **discarded** instead of caught up — otherwise
-the patrol would have jumped a long way in one go.
+**Why it does not stutter.** The patrol drives the camera's **virtual stick** (`cmd 226 MOVE` with a
+`VirtualRC` payload, released with an empty `VirtualRC`) instead of chaining target angles. A chain of
+targets starts a fresh ramp-in/ramp-out for every single step and looks like a stepper motor; a stick
+push is a **rate** command, and the head travels smoothly until it is released. The exchange rate was
+measured at the device (2026-12-07): stick 10 → **0.68 °/s**, stick 30 → **2.05 °/s**, stick 60 →
+**4.13 °/s**, i.e. linear at **0.0688 °/s per stick unit**. If the camera rejects the drive command,
+the log says so (`Patrol: the camera refused the drive command (<reason>) — the patrol runs, but not
+smoothly.`) instead of pretending the patrol is smooth.
 
 **Hold instead of fight.** Any manual move of the head — **centre**, recalling a preset, a pull on an
 axis slider — **holds** the patrol instead of two places regulating against each other. The same
@@ -951,30 +989,61 @@ switch picks it up (and holds a running patrol).
 ### Tracking offset (composition during deep tracking)
 
 Deep tracking centres the tracked person by itself. For the rule of thirds, though, the person should
-stand **beside** the centre. The **Hold an offset while tracking** check box switches this on, the
-`X` (right/left) and `Y` (up/down) sliders set the direction.
+stand **beside** the centre. The **Hold the person at this spot** check box switches this on, the
+`X` (right/left) and `Y` (up/down) sliders set the spot, and **Fixed positions** offers the same nine
+spots as the Insta360 app.
 
-**The offset is in fractions of the frame, not in degrees.** `X = 0.15` means "one seventh of the
-frame width to the right" — and that stays the same composition whether you are wide or long. In
-degrees the same value would be a completely different picture when zoomed in. The slider range is
-±0.45 (at 0.45 the person already sits almost at the edge).
+**The spot is set once; the camera holds it itself.** A change sends `cmd 244 SET_PRESET_COMPOSITION`
+**once** — the command carries the **point** the person's centre should sit on (a frame fraction, see
+below) together with the app's **marker** geometry (`0.0591 × 0.1051`); from then on the camera's own
+control loop does the following. There is no closed loop in the PC any more: an earlier build sent
+small angle steps on a 250 ms tick, and those ticks read to the camera as a fresh start of its own
+controller and made the picture judder. The camera never reports the composition back (there is no
+`8318` message), so the interface watches the `0x85` tracking box itself to see whether the spot
+actually landed.
 
-| Knob | Default | Meaning |
+**The offset is in fractions of the frame, not in degrees.** `X = 0.15` means "to the right by 0.15 of
+the frame width" — and that stays the same composition whether you are on the wide lens or at 22×
+tele; in degrees the same value would be a completely different picture when zoomed in. The sliders
+run ±0.45 (at 0.45 the person sits almost at the edge) and default to 0. **Fixed positions** sets the
+sliders to one of nine spots; it is then sent through exactly the same computation as free
+fine-tuning.
+
+| Fixed position | x | y |
 |---|---|---|
-| Degrees per frame width | 40 | how much pan one full frame width is (lens-dependent — an estimate until it is measured) |
-| Maximum speed | 4 °/s | so a large error does not arrive as a jump |
-| Dead band | 0.02 | below that nothing is corrected (otherwise it would jitter around the target) |
+| Left | 0.267 | 0.447 |
+| Centre | 0.470 | 0.447 |
+| Right | 0.674 | 0.447 |
+| Top left | 0.267 | 0.224 |
+| Top | 0.470 | 0.224 |
+| Top right | 0.674 | 0.224 |
+| Bottom left | 0.267 | 0.671 |
+| Bottom | 0.470 | 0.671 |
+| Bottom right | 0.674 | 0.671 |
 
-**It drives small steps towards the last commanded position**, not an absolute target: the camera is
-regulating against it at the same time, and the service's once-a-second tick does not report an
-angle. A step goes out every **250 ms**. The offset is **limited** to ±20 degrees per axis — a camera
-whose own loop does not remove the error would otherwise drive the head towards its stop step by
-step. The offset is a composition, not a continuous move.
+(x to the right, y downwards; these are the app's nine grid points as frame fractions.)
 
-**A base position before the first movement.** Without an angle read, the first step would be an
-absolute command out of nowhere. That is why the app says once "read the head angle first" — a click
-on **Read angle** (or **Centre**, or a preset) gives the offset its starting point. Without tracking
-the offset does not run at all: there is no rectangle and no person then.
+**The state line** below the block says where the spot stands:
+
+| Line | Meaning |
+|---|---|
+| `Offset off.` | the check box is clear. |
+| `No offset — the camera centres on its own.` | on, but X and Y are 0. |
+| `Waiting for deep tracking (the box must be up).` | on, but no tracking box yet. |
+| `Setting the spot …` | the command is on its way. |
+| `Holding <spot> — the camera has re-framed (<n>× set).` | the tracking box moved onto the spot. |
+| `Set: <spot> (<n>×) — the camera has not visibly re-framed yet.` | sent, but the box has not moved (yet). |
+| `The camera did not confirm the spot — retrying shortly (not at the loop's rate, so the picture stays steady).` | a failed set is retried with growing pauses (0.6 s, then up to 4 s), not on the loop's tick. |
+
+**Measured at the device (2026-12-07).** With the target at `x 0.267 / y 0.447` the subject box moved
+from `0.400 / 0.191` to `0.149 / 0.111` and settled with its centre at `0.295 / 0.454` — the requested
+spot, within a hundredth of the frame. The top row (`y 0.223`) is clamped at the frame edge when the
+person box is tall: the marker cannot reach it and the camera pins it to the top — that is the
+camera's own behaviour, not a fault in the client, and it is what the app shows too. Because the
+camera never reports the composition back (no `8318`), "accepted" is not "held", which is why the
+interface watches the tracking box itself and writes "has re-framed" or "not visibly re-framed yet".
+And the left-hand edge is not the spot: the command wants the **centre** point — sending the person's
+size instead of the marker makes the command look like it does nothing.
 
 ### Over the local control endpoint
 
@@ -987,14 +1056,13 @@ so a control room can tell "off" from "the service does not know that field".
 
 Both are covered by **unit tests** (`tests/LunaBridge.Core.Tests/PatrolRunnerTests.cs`,
 `TrackingOffsetTests.cs`): straightness and timing of the patrol, turning and dwelling, the forced
-pause, the direction and throttling of the offset, its limit and the dead band.
+pause, and the offset's spot computation and state transitions.
 
-**Neither has been measured against the real camera yet.** For the patrol the question is whether the
-gimbal accepts the 100 ms steps so that the picture runs smoothly. For the offset it is the camera's
-reaction to the correction: the camera is regulating against it at the same time, so the offset
-actually reached is the result of **both** loops and cannot be predicted. The sign assumptions (which
-way a positive angle pushes the person in frame) also follow the usual Luna protocol and have not
-been confirmed with a real person — that is the next measuring step, not a finished result.
+**Measured at the device (2026-12-07).** The patrol's stick exchange is linear at **0.0688 °/s per
+stick unit** (stick 10 → 0.68 °/s, 30 → 2.05, 60 → 4.13), and the offset was measured against a real
+person: with the target at `x 0.267 / y 0.447` the box settled with its centre at `0.295 / 0.454`.
+What stays open is that these are single measurements — whether the same holds for every framing and
+every person is the next measuring step, not a finished result.
 
 ---
 
@@ -1043,6 +1111,40 @@ is then marked as such). One test drives the remux **with real ffmpeg** over the
 the file back (ffprobe reports HEVC 1280×720, a full decode run completes).
 
 **No replay has been triggered against a real camera yet** — that is the next measuring step.
+
+---
+
+## 25. Interface, colour world and reset
+
+### The three arrangements
+
+The client can be re-arranged under **Surface** in the header — **Assistant**, **Cockpit** and
+**Studio**. All three call the **same functions**; only the arrangement differs, and the choice is
+remembered.
+
+| Arrangement | What it shows |
+|---|---|
+| **Assistant** | the three common actions up front — **Start recording** (subtitle *onto the camera's card*, or **Stop recording**, *running — stop here*), **Save the last seconds** (*instant replay from the live picture*) and **Align the head** (*centre, wake or recall a preset*). A status line tracks the camera (`Checking the camera …`, `Camera <name> is ready — the picture is running at <n> fps.`, `Camera <name> is connected — the picture is still pending.`, `Camera <name> is not connected — "Connect Wi-Fi" is under "More".`). Everything else sits under the expander **More — head, presets, image path, connection, diagnostics**. |
+| **Cockpit** | the full board — the content behind the tabs **Camera**, **Image**, **Diagnostics** and **Log**. This is the arrangement §5 describes. |
+| **Studio** | control on the left, a large live preview on the right. |
+
+### The colour world
+
+The **colour world** switch sits in the header (tooltip `Switch colour scheme (current: …)`) and
+cycles **Match Windows**, **Light** and **Dark**. In the dark world the Windows **title bars** are
+painted along with the window — otherwise a bright strip would sit above a dark window. The theme is
+applied before the first window is drawn, so nothing flashes white on start.
+
+### Per-window reset
+
+Every settings window has a **Reset** button. It puts **the fields of that window** back to their
+defaults — nothing else. It asks first: *"Restore every field in this window to its default? Pairing
+with the camera is kept."* The camera coupling is **kept** (the Wi-Fi key, the paired camera, the
+chosen adapter), and **nothing is written until you press Save** — the log then reads *"Fields set
+back to their defaults — not saved yet."* A reset you did not mean can still be thrown away by
+closing the window without saving.
+
+For the main window see §5; for the patrol and the tracking composition see §23.
 
 ---
 

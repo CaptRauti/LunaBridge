@@ -92,13 +92,26 @@ App zeichnet das Tracking-Rechteck als roten Kasten ein.
 *Warum man das braucht:* Sie sehen, ob der Tracker wirklich auf Ihrem Motiv sitzt — vor der
 Aufnahme, nicht danach.
 
-**Pendelfahrt und ein Versatz fürs Bild.**
+**Pendelfahrt und eine Stelle, die die Kamera selbst hält.**
 Die Kamera pendelt weich zwischen zwei gespeicherten Positionen (Tempo und Halt je Ende einstellbar);
 jeder Eingriff am Kopf und das Einschalten des Trackings halten die Fahrt an, derselbe Knopf setzt
-fort. Beim Deep Tracking lässt ein **Versatz in Bildanteilen** die verfolgte Person neben der Mitte
-stehen — dieselbe Komposition, ob weit oder tele.
-*Warum man das braucht:* Ein festes Stativbild wird nach zwei Minuten langweilig, und eine mittig
-gefolgte Person ist die langweiligste Bildmitte der Welt. Beides läuft ohne zweite Person am Kopf.
+fort. Beim Deep Tracking wird die verfolgte Person auf eine der **neun festen Positionen** der
+Insta360-App gesetzt — oder auf jede Stelle, die Sie **in Bildanteilen** einstellen (`±0,45`, dieselbe
+Komposition, ob weit oder tele) — und die **Kamera hält sie dort mit ihrer eigenen Regelschleife**.
+Der PC gibt die Stelle einmal je Änderung vor; ein zweiter Regler auf derselben Achse war das, was das
+Bild wackeln ließ.
+*Warum man das braucht:* Ein festes Stativbild wird nach zwei Minuten langweilig, eine mittig gefolgte
+Person ist die langweiligste Bildmitte der Welt, und eine Bauchbinde braucht eine freie Ecke. Alles
+läuft ohne zweite Person am Kopf.
+
+**Drei Layouts — eines für jede Aufgabe.**
+*Assistent* stellt die drei Dinge nach vorn, die man in einer Sitzung wirklich tut (aufnehmen, letzte
+Sekunden sichern, Kopf ausrichten) und klappt alles andere unter *Mehr*; *Cockpit* ist das volle
+Brett mit Reitern für Kamera, Bild, Diagnose und Protokoll; *Studio* lässt die Steuerung links und ein
+großes Vorschaubild rechts. Alle drei zeigen dieselben Funktionen, die Wahl wird gemerkt — ebenso die
+**Farbwelt** (Wie Windows, Hell, Dunkel) samt dunkler Titelleiste.
+*Warum man das braucht:* Wer am Rednerpult steht, will drei Knöpfe; wer im Regieraum sitzt, will alles
+gleichzeitig auf dem Schirm; und ein dunkles Studio will ein dunkles Fenster.
 
 **NDI-Ausgabe — jede Kamera ihre eigene NDI-Quelle.**
 Jeder Dienst meldet sein Bild zusätzlich als NDI-Quelle im Netz an (`RECHNERNAME (LunaBridge)`);
@@ -217,7 +230,7 @@ beide liegen auch im Release-Archiv und neben dem Client in `help\`.
 Das Release-Archiv selbst bauen:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.2.6
+powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.2.8
 ```
 
 ## Zwei Kameras, zwei Adapter
@@ -407,8 +420,10 @@ LAN behält.
 | 26 | Wi-Fi-Direct-Virtualadapter stehen nicht mehr in der Adapterauswahl (sie melden sich als WLAN, können aber kein Profil tragen), und die Profilbindung räumt relativ zum **gewählten** Adapter auf statt zur gespeicherten GUID — sonst behielt der zuletzt gebundene Adapter das Kamera-Profil | ✅ fertig (1.2.4) |
 | 27 | Die Geometrieschalter wirken mit eigenem Knopf **Geometrie anwenden** (vorher schrieben sie nichts, bis der Anwenden-Knopf des Qualitätsblocks gedrückt wurde — das las sich wie „keine Funktion"), und ein benannter Preset-Slot schließt die App nicht mehr (ein `{}` im Formatmuster warf beim Zeichnen) | ✅ fertig (1.2.5) |
 | 28 | Clip-Browser: der Knopf **Aufnahmen…** listet die Videos auf der Kamera-Speicherkarte (`GET_FILE_LIST` cmd 13 über die **laufende** Dienst-Sitzung, `.mp4` + `.lrv` zu einer Aufnahme zusammengefasst), holt die Größe per Range-Kopf (`HEAD` antwortet `405`), lädt nacheinander über den Dateidienst der Kamera und lässt eine abgebrochene Datei als `.part` stehen, statt eine halbe MP4 als fertig auszugeben (gemessen 06.12.2026: 53,4 MB byte-genau, `cmd 38` schwieg → Datum aus dem Dateinamen) | ✅ fertig (1.2.6) |
-| 29 | Pendelfahrt und Tracking-Versatz: weiche Fahrt zwischen zwei Preset-Slots (100-ms-Schritte aus der tatsächlichen Zeit, Zwangspause verworfen, Fahrt hält bei Eingriff und beim Einschalten des Trackings an) und ein Kompositions-Versatz in **Bildanteilen** (±0,45) beim Deep Tracking (`/api/patrol/*`, `Patrol`/`TrackingOffset` in `/api/status`) | 🟡 Pendelfahrt am Gerät gemessen (06.12.2026: Kopf fährt stetig 0 ↔ 47° in ~9 s = 6°/s, 3 s Halt an beiden Enden, Zyklus 22 s, `/api/patrol/start` und `/stop` je `200`) — Tracking-Versatz weiterhin nur durch Tests belegt (1.2.7) |
+| 29 | Pendelfahrt und Tracking-Versatz: weiche Fahrt zwischen zwei Preset-Slots (100-ms-Schritte aus der tatsächlichen Zeit, Zwangspause verworfen, Fahrt hält bei Eingriff und beim Einschalten des Trackings an) und ein Kompositions-Versatz in **Bildanteilen** (±0,45) beim Deep Tracking (`/api/patrol/*`, `Patrol`/`TrackingOffset` in `/api/status`) | 🟡 Pendelfahrt am Gerät gemessen (06.12.2026: Kopf fährt stetig 0 ↔ 47° in ~9 s = 6°/s, 3 s Halt an beiden Enden, Zyklus 22 s, `/api/patrol/start` und `/stop` je `200`) — Tracking-Versatz in 1.2.8 **neu gebaut**: die Stelle wird nicht mehr von einer Winkel-Schleife im Client nachgeführt (das ruckelte), sondern der Kamera selbst vorgegeben (`cmd 244 SET_PRESET_COMPOSITION`, ein Punkt für die **Mitte** der Person plus der Marker der App `0,0591 × 0,1051`), die sie mit ihrer eigenen Regelschleife hält; neun feste Positionen wie in der App, freie Regler in Bildanteilen; am 07.12.2026 am Gerät gemessen (Ziel `0,267/0,447` → Boxmitte `0,295/0,454`, obere Reihe bei hoher Person am Bildrand geklemmt) (1.2.8) |
 | 30 | Instant-Replay am PC: die letzten Sekunden liegen im Speicher des Dienstes und werden auf Knopfdruck als Clip geschrieben (`--replay-seconds`, Knopf **Replay speichern** oder `Strg+Umschalt+R`, `POST /api/replay/save`, `Replay` in `/api/status`); Remux nach MP4/hvc1 ohne Neukodieren | ✅ am Gerät ausgelöst (06.12.2026, `--replay-seconds 15`): der Clip hat 14,95 s / 448 Frames und dekodiert fehlerfrei (hvc1, 1280×720, 29,97 fps); dabei ein Fehler in der Pufferlogik gefunden und behoben — `Take()` begann am neuesten Keyframe statt am ältesten im Fenster, der Clip enthielt dadurch nur 0,0 s bzw. 1,3 s (1.2.8) |
+
+| 31 | Oberfläche: drei Layouts (**Assistent** — drei große Knöpfe vorn, der Rest unter *Mehr* —, **Cockpit** — das volle Brett mit Reitern Kamera/Bild/Diagnose/Protokoll —, **Studio** — Steuerung links, großes Vorschaubild rechts), eine **Farbwelt** (Wie Windows/Hell/Dunkel, dunkle Titelleiste, vor dem ersten Fenster angewandt) und **Zurücksetzen** in jedem Einstellungsfenster (nur die Felder dieses Fensters, die Kopplung mit der Kamera bleibt, geschrieben wird erst mit *Speichern*) | ✅ fertig (1.2.8) |
 
 Die Phasen 0–5 sind gegen eine echte Luna Ultra verifiziert: BLE-Bootstrap und
 WLAN-Beitritt an der echten Hardware, danach Live-HEVC-Demux, Decode
