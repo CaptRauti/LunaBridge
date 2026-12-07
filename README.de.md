@@ -2,170 +2,95 @@
 
 [English](README.md) | **Deutsch**
 
-Verwandelt eine **Insta360 Luna Ultra** in eine **Windows-Webcam** — über WLAN, ohne
-Handy dazwischen. Bild **und** Kamerasteuerung vom PC: Gimbal, Zoom und Objektiv,
-Belichtung und Weissabgleich, **Aufnahme**, **Deep Tracking**, Live-Vorschau.
+**Ihre Insta360 Luna Ultra als ganz normale Windows-Kamera — über WLAN, ohne Capture-Karte, ohne
+HDMI, ohne Handy dazwischen.** Bild *und* Steuerung gleichzeitig am PC, in der Software, die Sie
+ohnehin benutzen: Gimbal, Zoom mit Objektivwahl, Belichtung, Weißabgleich, Aufnahme, Deep Tracking,
+Live-Vorschau.
 
-Der Live-Stream der Kamera ist ein reverse-engineerter HEVC-Stream auf dem eigenen
-WLAN-Access-Point der Kamera (`192.168.42.1`, TCP `6666`, UCD2-Framing). LunaBridge
-verbindet sich mit diesem Stream und veröffentlicht ihn als **virtuelle Kamera** und als
-**NDI-Quelle**. DirectShow-Konsumenten (OBS, das mitgelieferte ffmpeg, die meisten Win32-Capture-
-Programme) und NDI-Empfänger (OBS über DistroAV, vMix, NDI Studio Monitor) sehen sie als normales
-Aufnahmegerät. Programme, die **ausschließlich über
-Media Foundation** aufnehmen (Chrome, die Windows-11-Kamera-App), brauchen den
-Media-Foundation-Weg; siehe [Status](#status).
+## Was Sie davon haben
 
-> Unabhängiges Projekt. Nicht mit Insta360 (Arashi Vision Inc.) verbunden, von dort
-> weder unterstützt noch empfohlen. „Insta360" und „Luna" sind Marken der Arashi
-> Vision Inc. und werden hier nur zur Identifikation genannt. Es wird kein
-> Insta360-SDK verwendet.
+**Ihre Kamera in jeder App, die Sie schon nutzen.** Das Live-Bild geht als virtuelle Kamera
+(Media Foundation und DirectShow) und als NDI-Quelle raus — Teams, Zoom, OBS, die Windows-Kamera-App,
+Chrome/Edge, vMix. Keine Capture-Karte, kein HDMI, kein Handy.
 
-<p align="center">
-  <img src="docs/images/lunabridge-client.png" alt="LunaBridge unter Windows" width="640">
-</p>
+**Komplette Steuerung vom Schreibtisch.** Gimbal (Pan/Tilt), Zoom-Leiste mit Objektivwahl
+(Weitwinkel 1–15×, Tele 4,5–22,5×), Tele-Fenster, Belichtung und Weißabgleich, Aufnahme Start/Stop
+und Deep Tracking — aus dem Client, nicht aus der Handy-App der Kamera.
 
-## Highlights
+**Feste Positionen auf einen Druck.** Sechs Presets je Kamera (Pan, Tilt, Zoomstufe und Objektiv in
+einem) auf `Strg+1` … `Strg+6`, dazu ein lokaler HTTP-Endpoint, den Stream Deck oder Bitfocus
+Companion direkt ansprechen.
 
-**Die Luna Ultra als normale Windows-Webcam — über WLAN, ohne Handy dazwischen.**
-Das Live-Bild der Kamera wird als virtuelle Kamera neu veröffentlicht; OBS, Teams, Zoom, die
-Windows-Kamera-App und Chrome/Edge sehen sie als ganz normales Aufnahmegerät.
-*Warum man das braucht:* Die Luna Ultra ist eine hervorragende Kamera — aber sie spricht sonst nur
-mit der Insta360-Handy-App. LunaBridge macht daraus eine Kamera, die die Software erkennt, die Sie
-ohnehin benutzen: keine Capture-Karte, kein HDMI, kein Handy.
+**Die Aufnahme läuft auf der Kamera, nicht auf dem PC.** Start/Stop aus dem Client; die Datei landet
+auf der Speicherkarte der Kamera, mit den dort eingestellten Werten, und das Live-Bild läuft weiter
+(gemessen: unverändert ~30 fps).
 
-**Feste Positionen, Tasten und Stream-Deck-Knöpfe.**
-Sechs Presets je Kamera — Pan, Tilt, Zoomstufe und Objektiv in einem — mit `Strg+1` … `Strg+6` und
-einem lokalen HTTP-Endpoint (`127.0.0.1`), den Stream Deck oder Bitfocus Companion direkt ansprechen.
-*Warum man das braucht:* Die immer gleichen Einstellungen (Rednerpult, Totale, Kanzel) sollen auf
-einen Druck sitzen, nicht auf ein Nachführen von Hand — und ein Regiepult neben dem Rechner soll den
-Kopf bewegen können, ohne die Maus zu übernehmen.
+**Die letzten Sekunden sind nicht weg.** **Replay speichern** (`Strg+Umschalt+R`) schreibt die letzten
+Sekunden aus dem Speicher auf die Festplatte — ohne die Kamera anzufassen und ohne die Aufnahme zu
+unterbrechen.
 
-**Aufnahme und NDI-Tally auf einen Blick.**
-Roter Rahmen und `REC` am Vorschaubild, sobald die Kamera aufnimmt; grüner oder oranger Rahmen mit
-`PROGRAM`/`PREVIEW`, sobald ein NDI-Empfänger (OBS DistroAV, vMix, TriCaster) das Bild abgreift.
-*Warum man das braucht:* „Läuft die Aufnahme?" und „bin ich auf Sendung?" sind die zwei Fragen, bei
-denen ein Blick reichen muss — nachgefragt wird zu spät.
+**Tracking, das Sie prüfen können — und eine Stelle, die die Kamera selbst hält.** Start/Stop wirkt
+wie der Druck auf den Joystick-Knopf, und die Vorschau in der App zeichnet das Tracking-Rechteck als
+roten Kasten ein. Beim Deep Tracking wird die verfolgte Person auf eine der **neun festen
+Positionen** der Insta360-App gesetzt — oder auf jede Stelle, die Sie **in Bildanteilen**
+einstellen (`±0,45`) — und die **Kamera hält sie dort mit ihrer eigenen Regelschleife**. Die
+**Pendelfahrt** fährt weich zwischen zwei gespeicherten Positionen; ein Eingriff am Kopf oder das
+Einschalten des Trackings hält sie an, derselbe Knopf setzt fort.
 
-**Akku, Karte und Temperatur in der Statuszeile.**
-Die Kamera meldet ihre eigene Hardware: Ladestand, Netzbetrieb, freien Platz auf der Speicherkarte,
-verbleibende Aufnahmezeit und Sensortemperatur. Gezeigt wird nur, was sie wirklich gemeldet hat —
-„noch keine Meldung der Kamera" statt erfundener 0 % — und die Zeile wird orange, wenn der Akku
-unter 15 % fällt, die Karte fast voll ist oder der Sensor heiß läuft.
-*Warum man das braucht:* Der Akku stirbt mitten in der Sitzung, die Karte läuft voll — beides ist
-vorhersehbar, die Kamera weiß es längst, sie sagt es am PC nur nie.
+**Akku, Karte und Temperatur im Blick.** Die Statuszeile zeigt, was die Kamera wirklich gemeldet hat
+— Ladestand, Netzbetrieb, freien Platz, verbleibende Aufnahmezeit, Sensortemperatur — oder „noch
+keine Meldung der Kamera" statt erfundener 0 %, und wird orange, wenn der Akku unter 15 % fällt, die
+Karte fast voll ist oder der Sensor heiß läuft.
 
-**Aufnahmen von der Karte holen, ohne sie herauszunehmen.**
-Der Clip-Browser (**Aufnahmen…**) listet die Videos auf der Kamera-Speicherkarte — Datum, Länge und
-Größe — und lädt sie direkt auf den Rechner, über den Dateidienst der Kamera im eigenen WLAN. Auf der
-Karte wird dabei nichts verändert: kein Löschen, kein Überschreiben.
-*Warum man das braucht:* Die Speicherkarte sitzt in der Kamera, und die Kamera hängt am Galgen — sie
-herauszunehmen hieße: Aufnahme unterbrechen, Kamera abbauen, Karte suchen.
+**Aufnahmen von der Karte holen, ohne sie herauszunehmen.** Der Clip-Browser (**Aufnahmen…**) listet
+die Videos auf der Speicherkarte — Datum, Länge, Größe — und lädt sie über den Dateidienst der
+Kamera im eigenen WLAN auf den Rechner. Auf der Karte wird dabei nichts verändert: kein Löschen,
+kein Überschreiben.
 
-**Die letzten Sekunden sind nicht weg.**
-Der Dienst hält die letzten Sekunden der Kamera im Speicher; ein Knopfdruck (**Replay speichern**,
-`Strg+Umschalt+R`) schreibt sie als Clip auf die Festplatte — ohne die Kamera anzufassen und ohne die
-Aufnahme zu unterbrechen. Geschnitten wird am Schlüsselbild, neu verpackt statt neu kodiert.
-*Warum man das braucht:* Der beste Moment der Sitzung ist der, für den man nicht auf Aufnahme
-gedrückt hat.
+**Schärferes Bild, wo Sie es entscheiden.** Lanczos-Skalierung, GPU-Dekodierung, Schärfe und
+Rauschminderung lassen sich pro Kamera als Profil einschalten (Dienste & Verbindung →
+Bildqualität des Dienstes). Die Kamera liefert 720p über WLAN; einmal richtig skaliert, bevor das
+Bild in der Anwendung ankommt, sieht besser aus und kostet weniger CPU.
 
-**Überkopf und Spiegel.**
-`--flip` dreht das Bild um 180° für Galgen- und Überkopfmontage, `--mirror` spiegelt waagerecht;
-die App kehrt die Pan/Tilt-Richtung passend um, damit „links" auch links bleibt.
-*Warum man das braucht:* Eine hängende Kamera liefert sonst ein kopfstehendes Bild, und die
-Steuerung läuft in die falsche Richtung.
+**Drei Oberflächen — eine für jede Aufgabe.** *Assistent* stellt die drei Dinge nach vorn, die man
+in einer Sitzung wirklich tut (aufnehmen, letzte Sekunden sichern, Kopf ausrichten) und klappt alles
+andere unter *Mehr*; *Cockpit* ist das volle Brett mit Reitern für Kamera, Bild, Diagnose und
+Protokoll; *Studio* lässt die Steuerung links und ein großes Vorschaubild rechts. Die **Farbwelt**
+(Wie Windows, Hell, Dunkel) wird gemerkt, samt dunkler Titelleiste.
 
-**Komplette Kamerasteuerung vom PC.**
-Gimbal (Pan/Tilt), Zoom-Leiste mit Objektivwahl (Weitwinkel 1–15×, Tele 4,5–22,5×), Tele-Fenster,
-Belichtung und Weißabgleich, Aufnahme Start/Stop und Deep Tracking — alles aus dem Client.
-*Warum man das braucht:* Der Kopf steht auf dem Schreibtisch oder Stativ, meist außer Reichweite.
-Für jede Bildänderung hinlaufen — oder zum Handy greifen — ruiniert die Aufnahme.
+**Es läuft unbeaufsichtigt.** Der Dienst verbindet sich beim Start selbst mit dem gespeicherten WLAN
+der Kamera und wiederholt den Versuch einmal pro Minute, solange kein Bild ankommt; kommen
+minutenlang keine Bilder, baut er die Sitzung von selbst neu auf, und ein geparkter Kopf wird
+automatisch geweckt.
 
-**Die Aufnahme läuft auf der Kamera, nicht auf dem PC.**
-Start/Stop aus dem Client; die Datei landet auf der Speicherkarte der Kamera, mit den dort
-eingestellten Werten, und das Live-Bild läuft weiter (gemessen: unverändert ~30 fps).
-*Warum man das braucht:* Sie behalten die kameraeigene Qualität und Stabilisierung, der PC hat keine
-zusätzliche Aufnahmelast, und die Datei liegt dort, wo Sie sie erwarten.
+**Zwei Kameras, zwei Adapter, zwei Quellen.** Jede Luna Ultra bekommt ihren eigenen WLAN-Adapter und
+ihren eigenen Dienst — zwei virtuelle Kameras und zwei NDI-Quellen, getrennt abgreifbar. Zwei
+Perspektiven ohne Switcher und ohne zweiten PC.
 
-**Deep Tracking, das man prüfen kann.**
-Start/Stop wirkt wie der Druck auf den Joystick-Knopf an der Kamera, und die Live-Vorschau in der
-App zeichnet das Tracking-Rechteck als roten Kasten ein.
-*Warum man das braucht:* Sie sehen, ob der Tracker wirklich auf Ihrem Motiv sitzt — vor der
-Aufnahme, nicht danach.
+**Frei und offen.** Apache-2.0, kein Insta360-SDK, kein Konto, keine Telemetrie. Windows 10 2004+
+oder Windows 11, 64 Bit, **kein .NET nötig** — das Paket bringt seine Laufzeit mit. Die
+**Hilfe** in der App funktioniert ohne Internet (Sie sind ja im WLAN der Kamera), und
+**Logs exportieren (ZIP)** sammelt alles, was eine Support-Anfrage braucht, in einer Datei.
 
-**Pendelfahrt und eine Stelle, die die Kamera selbst hält.**
-Die Kamera pendelt weich zwischen zwei gespeicherten Positionen (Tempo und Halt je Ende einstellbar);
-jeder Eingriff am Kopf und das Einschalten des Trackings halten die Fahrt an, derselbe Knopf setzt
-fort. Beim Deep Tracking wird die verfolgte Person auf eine der **neun festen Positionen** der
-Insta360-App gesetzt — oder auf jede Stelle, die Sie **in Bildanteilen** einstellen (`±0,45`, dieselbe
-Komposition, ob weit oder tele) — und die **Kamera hält sie dort mit ihrer eigenen Regelschleife**.
-Der PC gibt die Stelle einmal je Änderung vor; ein zweiter Regler auf derselben Achse war das, was das
-Bild wackeln ließ.
-*Warum man das braucht:* Ein festes Stativbild wird nach zwei Minuten langweilig, eine mittig gefolgte
-Person ist die langweiligste Bildmitte der Welt, und eine Bauchbinde braucht eine freie Ecke. Alles
-läuft ohne zweite Person am Kopf.
+## Warum sich das Unterstützen lohnt
 
-**Drei Layouts — eines für jede Aufgabe.**
-*Assistent* stellt die drei Dinge nach vorn, die man in einer Sitzung wirklich tut (aufnehmen, letzte
-Sekunden sichern, Kopf ausrichten) und klappt alles andere unter *Mehr*; *Cockpit* ist das volle
-Brett mit Reitern für Kamera, Bild, Diagnose und Protokoll; *Studio* lässt die Steuerung links und ein
-großes Vorschaubild rechts. Alle drei zeigen dieselben Funktionen, die Wahl wird gemerkt — ebenso die
-**Farbwelt** (Wie Windows, Hell, Dunkel) samt dunkler Titelleiste.
-*Warum man das braucht:* Wer am Rednerpult steht, will drei Knöpfe; wer im Regieraum sitzt, will alles
-gleichzeitig auf dem Schirm; und ein dunkles Studio will ein dunkles Fenster.
+Die Luna Ultra ist eine feine Kamera, die sonst nur mit der Insta360-Handy-App spricht — dieses
+Projekt bringt sie an den PC. Alles hier ist an echter Hardware gemessen statt geraten: der Stream
+wurde zerlegt, die Befehle wurden an der Kamera geprüft, und die Zahlen in dieser README sind das,
+was zurückkam (siehe [Status](#status)). Es ist ein Ein-Personen-Projekt, es steht kein Hersteller
+dahinter, und die Unabhängigkeit ist Absicht.
 
-**NDI-Ausgabe — jede Kamera ihre eigene NDI-Quelle.**
-Jeder Dienst meldet sein Bild zusätzlich als NDI-Quelle im Netz an (`RECHNERNAME (LunaBridge)`);
-OBS (DistroAV), vMix und jeder andere NDI-Empfänger greifen es direkt ab — ohne virtuelle Kamera,
-ohne zweiten Stream von der Kamera, ohne Zusatzsoftware.
-*Warum man das braucht:* NDI ist der Standard in der Live-Produktion, es ist ein zweiter,
-unabhängiger Weg zum Bild auf derselben Maschine — und es kostet nichts, solange niemand zusieht:
-ohne Empfänger kopiert der Dienst kein einziges Bild.
+Wenn Ihnen das eine Capture-Karte, eine zweite Person am Kopf oder eine verdorbene Aufnahme erspart,
+können Sie etwas zurückgeben:
 
-**Zwei Kameras, zwei Adapter, zwei Quellen.**
-Jede Luna Ultra bekommt ihren eigenen WLAN-Adapter und ihren eigenen Dienst — zwei virtuelle Kameras
-und zwei NDI-Geräte, die sich getrennt abgreifen lassen.
-*Warum man das braucht:* zwei Perspektiven ohne Switcher und ohne zweiten PC.
+- **[Buy me a coffee](https://buymeacoffee.com/captrauti)** — der Homepage-Link dieses Repos.
+- **Stern geben und weitererzählen.** Für so ein Werkzeug ist ein Stern die Werbung.
+- **Melden, was bricht, und wie Ihr Aufbau läuft.** Ein Log-ZIP und eine Beschreibung sind mehr wert
+  als eine Vermutung — Meldungen aus anderer Hardware sind der einzige Weg, wie die Zahlen hier
+  ehrlich bleiben.
 
-**Schärferes Bild — am Dienst entschieden, im Betrieb umschaltbar.**
-Dekodieren und Skalieren sind nicht mehr fest verdrahtet: `--upscale`, `--hwdec`, `--sharpen` und
-`--denoise` schalten Lanczos-Skalierung, GPU-Dekodierung und kontrastadaptive Schärfe ein — und die
-App stellt es pro Kamera um (**Erweitert → Bildqualität des Dienstes**) über eine Profilliste, die
-zeigt, was *wirklich* läuft.
-*Warum man das braucht:* Die Kamera liefert 720p über WLAN, und Teams/OBS skalieren das selbst —
-billig. Einmal richtig skalieren, bevor das Bild überhaupt in der Anwendung ankommt, sieht besser
-aus und kostet weniger CPU; die Dekodierung auf der GPU macht die CPU für den Rest der Maschine
-frei.
+Alles Technische — Installation, Protokoll, Aufbau, Messwerte — steht unten.
 
-**WLAN, das sich selbst heilt.**
-Der Dienst verbindet sich beim Start selbst mit dem gespeicherten WLAN-Profil der Kamera und
-wiederholt den Verbindungsversuch einmal pro Minute, solange kein Bild ankommt.
-*Warum man das braucht:* Die Kamera darf lange nach dem PC eingeschaltet werden — Sie müssen die
-Verbindung nicht beaufsichtigen und bekommen einen klaren Hinweis im Log statt eines stillen
-schwarzen Bildes.
-
-**Eine Sitzung, die sich selbst heilt.**
-Kommen minutenlang keine Bilder, baut der Dienst die Sitzung von selbst neu auf; parkt der Kopf
-(flaches, graues Bild), weckt er ihn wieder und startet Live neu.
-*Warum man das braucht:* unbeaufsichtigter Betrieb — ein Stream, der sich erholt, statt eines
-schwarzen Fensters, das man erst bemerken muss.
-
-**Hilfe, die ohne Internet funktioniert.**
-Der Knopf **Hilfe** in der App öffnet eine Kurzanleitung in sechs Schritten mit WLAN-Hilfe und
-Fehlersuche.
-*Warum man das braucht:* Solange Sie im WLAN der Kamera sind, haben Sie kein Internet — die Hilfe
-muss lokal sein.
-
-**Eine Datei für den Support.**
-**Logs exportieren (ZIP)** sammelt GUI-Log, Einstellungen, den Status beider Kameras,
-Adapter- und Netzwerkdaten und die Dienst-Logs in einer einzigen Datei.
-*Warum man das braucht:* ein Anhang statt zehn Rückfragen.
-
-**Kein .NET nötig, eine UAC-Abfrage.**
-Das Paket bringt seine Laufzeit mit; `Install.cmd` braucht eine einzige UAC-Abfrage.
-*Warum man das braucht:* Es läuft auf einem frischen Windows.
-
-**Frei und offen.**
-Apache-2.0, kein Insta360-SDK, kein Konto, keine Telemetrie.
 
 ## Herunterladen und installieren
 
@@ -182,8 +107,8 @@ seine Laufzeit mit.
 
 > **Wichtig: eine eigene WLAN-Verbindung pro Kamera.** LunaBridge bindet sich an **einen**
 > WLAN-Adapter (`--if-index`) und hält dessen Verbindung zum Kamera-Access-Point dauerhaft.
-> Nimm dafür einen **zweiten** Adapter (USB-WLAN-Stick) und lass ihn ausschließlich für die
-> Kamera arbeiten. Wer den einzigen WLAN-Adapter des PCs zum Koppeln benutzt, verliert dessen
+> Nutzen Sie dafür einen **zweiten** Adapter (USB-WLAN-Stick) und lassen Sie ihn ausschließlich
+> für die Kamera arbeiten. Wer den einzigen WLAN-Adapter des PCs zum Koppeln benutzt, verliert dessen
 > Internetverbindung: Windows kann auf einem Adapter nicht gleichzeitig im Heim-/Büro-Netz und
 > im Kamera-Netz sein. Siehe [Zwei Kameras, zwei Adapter](#zwei-kameras-zwei-adapter).
 
@@ -202,23 +127,11 @@ Kameras, Adapter-/Netzangaben und die Dienst-Protokolle in eine Datei für Suppo
 **Kopf live bewegen, während der Regler gehalten wird** lässt den Gimbal direkt mit dem Regler
 mitfahren — ohne sie fährt er erst beim Loslassen auf die Position.
 
-**WLAN ohne Handarbeit (1.1.5/1.1.6):** Der Dienst **verbindet sich beim Start selbst mit dem
-gespeicherten WLAN-Profil der Kamera** und protokolliert das Ergebnis — schlägt es fehl, steht
-ein klarer Hinweis im Protokoll statt eines stillen schwarzen Bildes. **Solange kein Bild ankommt,
-wiederholt er den Join jede Minute** (1.1.6): die Kamera darf also später eingeschaltet werden,
-der Dienst holt sie sich selbst. **WLAN verbinden** im
-Client macht dasselbe auf Knopfdruck (z. B. nachdem die Kamera aus war), und **Hilfe** öffnet
-eine Kurzanleitung direkt in der App — sechs Schritte zum Bild, WLAN-Hilfe, Fehlersuche — mit
-Knopf zur vollständigen PDF. Das funktioniert auch im Kamera-WLAN, wo es kein Internet gibt.
-
-**Kamera vom PC steuern (1.1.13/1.1.14):** Der Client bedient die **Kamera** über den Dienst, nicht
-über die App der Kamera. **Gimbal** (Schwenk/Neige, mit der Option oben), **Zoom-Leiste mit
-Objektivwahl** (Weitwinkel 1–15×, Tele 4,5–22,5×) und ein **Tele-Fenster**, das die Telelinse aus dem
-Stream herausschneidet (1.1.13). **Aufnahme starten/stoppen** läuft **in der Kamera mit den dort
-eingestellten Werten**, und **das Live-Bild läuft während der Aufnahme weiter** (gemessen: unverändert
-~30 fps); die Datei bleibt auf der Karte der Kamera, die App zeigt ihren Namen (1.1.14). **Deep
-Tracking starten/stoppen** wirkt wie ein Tastendruck am Joystick der Kamera, und die **Live-Vorschau
-in der App** zeigt das Bild mit dem Tracking-Rechteck als roten Rahmen darüber (1.1.14).
+**Gut zu wissen:** Der Dienst verbindet sich beim Start selbst mit dem gespeicherten WLAN-Profil der
+Kamera und wiederholt den Join jede Minute, solange kein Bild ankommt — die Kamera darf also später
+eingeschaltet werden. **WLAN verbinden** im Client macht dasselbe auf Knopfdruck, und **Hilfe**
+öffnet eine Kurzanleitung in sechs Schritten direkt in der App; sie funktioniert auch im Kamera-WLAN,
+wo es kein Internet gibt.
 
 Die Dateien sind nicht signiert, SmartScreen warnt deshalb einmal — das ist erwartet.
 Schritt-für-Schritt-Anleitung, Diagnose und Deinstallation:
@@ -318,7 +231,7 @@ machen das Bild größer, nicht besser.
 
 ### Umstellen
 
-* **In der App:** **Erweitert → Bildqualität des Dienstes**, Profil wählen, **Anwenden**. Der Knopf
+* **In der App:** **Dienste & Verbindung → Bildqualität des Dienstes**, Profil wählen, **Anwenden**. Der Knopf
   ruft `Set-LunaBridgeQuality.ps1` auf; das Skript schreibt nur die Qualitätsflags in die
   Dienst-Registrierung (`sc.exe config`) und startet den Dienst neu. Die Registrierung der
   virtuellen Kamera bleibt unangetastet — ein Neuanlegen hinterließe Doppel-Einträge in Teams und
@@ -378,7 +291,7 @@ Gerät für die virtuelle Kamera, das sie konsumiert.
   `VideoPipelineOptions` (`src/LunaBridge.Core/Video/`). Seine Schalter sind Einstellungen des
   Dienstes (`--upscale`, `--hwdec`, `--sharpen`, `--denoise`, `--width/--height`); die Vorgaben
   ergeben genau den früheren, fest verdrahteten Pfad — ein Unit-Test prüft das. Die App stellt sie
-  in *Erweitert → Bildqualität des Dienstes* über `Set-LunaBridgeQuality.ps1` um.
+  in *Dienste & Verbindung → Bildqualität des Dienstes* über `Set-LunaBridgeQuality.ps1` um.
 * **Steuerkanal** — eine Named Pipe (`lunabridge-control`) mit einem kleinen
   JSON-Befehlssatz (Live starten/stoppen, Status, Gimbal-Winkel). Die WPF-Oberfläche
   ist nur ein schmales Frontend über dieser Pipe; alles funktioniert auch ohne GUI.
@@ -553,8 +466,8 @@ Protokollwissen und öffentliche Quellen:
 
 ## Unterstützen
 
-LunaBridge ist kostenlos und bleibt kostenlos. Wenn es dir ein Handy aus der Kette
-gespart hat, kannst du mir einen Kaffee spendieren — das hält die Protokollarbeit am Laufen:
+LunaBridge ist kostenlos und bleibt kostenlos. Wenn es Ihnen ein Handy aus der Kette
+gespart hat, können Sie mir einen Kaffee spendieren — das hält die Protokollarbeit am Laufen:
 
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-captrauti-FFDD00?logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/captrauti)
 

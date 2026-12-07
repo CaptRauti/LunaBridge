@@ -2,162 +2,87 @@
 
 **English** | [Deutsch](README.de.md)
 
-Turn an **Insta360 Luna Ultra** into a **Windows webcam** — over Wi-Fi, no phone in the loop.
-Picture **and** camera control from the PC: gimbal, zoom and lens, exposure and white balance,
-**recording**, **deep tracking**, live preview.
+**Your Insta360 Luna Ultra as an ordinary Windows camera — over Wi-Fi, no capture card, no HDMI, no
+phone in the loop.** Picture *and* control on the PC at the same time, in the software you already
+use: gimbal, zoom with lens choice, exposure, white balance, recording, deep tracking, live preview.
 
-The camera's live preview is a reverse-engineered HEVC stream on the camera's own
-Wi-Fi AP (`192.168.42.1`, TCP `6666`, UCD2 framing). LunaBridge connects to that
-stream and republishes it as a **virtual camera** and an **NDI source**. DirectShow consumers (OBS, the
-bundled ffmpeg, most Win32 capture apps) and NDI receivers (OBS via DistroAV, vMix, NDI Studio Monitor)
-see it as a normal capture device. Apps
-that capture through **Media Foundation only** (Chrome, the Windows 11 Camera app)
-need the Media Foundation virtual-camera path instead; see [Status](#status).
+## What it gives you
 
-> Independent project. Not affiliated with, endorsed by, or supported by Insta360
-> (Arashi Vision Inc.). "Insta360" and "Luna" are trademarks of Arashi Vision Inc.,
-> used here for identification only. No Insta360 SDK is used.
+**Your camera in every app you already use.** The live picture goes out as a virtual camera
+(Media Foundation and DirectShow) and as an NDI source — Teams, Zoom, OBS, the Windows Camera app,
+Chrome/Edge, vMix. No capture card, no HDMI, no phone.
 
-<p align="center">
-  <img src="docs/images/lunabridge-client.png" alt="LunaBridge on Windows" width="640">
-</p>
+**Full control from the desk.** Gimbal (pan/tilt), a zoom bar with lens choice (wide 1–15×, tele
+4.5–22.5×), a tele window, exposure and white balance, recording start/stop and deep tracking — from
+the client, not from the camera's phone app.
 
-## Highlights
+**Fixed positions on one press.** Six presets per camera (pan, tilt, zoom step and lens in one) on
+`Ctrl+1` … `Ctrl+6`, plus a local HTTP endpoint that Stream Deck or Bitfocus Companion can drive.
 
-**The Luna Ultra as a normal Windows webcam — over Wi-Fi, no phone in the loop.**
-The camera's live picture is republished as a virtual camera, so OBS, Teams, Zoom, the Windows
-Camera app and Chrome/Edge see it as an ordinary capture device.
-*Why you need it:* the Luna Ultra is a superb camera that otherwise only talks to Insta360's phone
-app. LunaBridge turns it into a camera the software you already use can pick up — no capture card,
-no HDMI, no phone.
+**Recording runs on the camera, not on the PC.** Start and stop from the client; the file lands on
+the camera's own card with the settings configured there, and the live picture keeps running
+(measured: unchanged ~30 fps).
 
-**Fixed positions, hotkeys and Stream Deck buttons.**
-Six presets per camera — pan, tilt, zoom step and lens in one — with `Ctrl+1` … `Ctrl+6` and a local
-HTTP endpoint (`127.0.0.1`) that Stream Deck or Bitfocus Companion can drive directly.
-*Why you want this:* the positions you use again and again (lectern, wide, pulpit) should sit on one
-press instead of being steered by hand — and a control surface next to the machine should be able to
-move the head without taking over the mouse.
+**The last seconds are not gone.** **Save replay** (`Ctrl+Shift+R`) writes the last seconds from
+memory to disk — without touching the camera and without interrupting the recording.
 
-**Recording and NDI tally at a glance.**
-A red frame and `REC` on the preview as soon as the camera records; a green or orange frame with
-`PROGRAM`/`PREVIEW` as soon as an NDI receiver (OBS DistroAV, vMix, TriCaster) takes the picture.
-*Why you want this:* "is it recording?" and "am I on air?" are the two questions that must be
-answered by a glance — asking comes too late.
+**Tracking you can verify — and a spot the camera holds itself.** Start/stop behaves like pressing
+the joystick button, and the in-app preview draws the tracking box in red. During deep tracking the
+followed person is put on one of the **nine fixed positions** of the Insta360 app — or on any spot
+you dial in **in frame fractions** (`±0.45`) — and the **camera holds them there with its own control
+loop**. **Patrol** pans smoothly between two saved positions; a manual move or switching tracking on
+pauses it, the same button resumes.
 
-**Battery, card and temperature in the status line.**
-The camera reports its own hardware: charge level, mains operation, free space on the card,
-remaining recording time and sensor temperature. The line only shows what the camera actually
-reported — "no report from the camera yet" instead of a made-up 0 % — and turns orange when the
-battery drops below 15 %, the card is nearly full or the sensor runs hot.
-*Why you want this:* the battery dies in the middle of a session, and the card fills up; both are
-knowable beforehand — the camera already knows, it just never says so on the PC.
+**Battery, card and temperature at a glance.** The status line shows what the camera really
+reported — charge, mains, free space, remaining recording time, sensor temperature — or "no report
+from the camera yet" instead of a made-up 0 %, and turns orange below 15 % battery, on a nearly full
+card or a hot sensor.
 
-**Pull recordings off the card without removing it.**
-The clip browser (**Recordings…**) lists the videos on the camera's memory card — date, length and
-size — and downloads them straight to the PC over the camera's own Wi-Fi file service. Nothing on the
-card is touched: no delete, no overwrite.
-*Why you need it:* the card sits inside the camera, and the camera is up on the rig — pulling it means
-stopping the recording, dismantling the rig and hunting for a card reader.
+**Clips off the card without pulling it.** The clip browser (**Recordings…**) lists the videos on the
+camera's memory card — date, length, size — and downloads them over the camera's own Wi-Fi file
+service. Nothing on the card is touched: no delete, no overwrite.
 
-**The last seconds are not gone.**
-The service keeps the camera's last seconds in memory; a button press (**Save replay**,
-`Ctrl+Shift+R`) writes them to disk as a clip — without touching the camera and without interrupting
-the recording. The cut is at the keyframe, repackaged instead of re-encoded.
-*Why you want this:* the best moment of the session is the one you did not press record for.
+**A sharper picture where you decide it.** Lanczos upscaling, GPU decoding, sharpening and denoise
+switch on as a profile per camera (Services & connection → Image quality). The camera sends 720p over
+Wi-Fi; scaling it once, properly, before the app sees it looks better and costs less CPU.
 
-**Overhead and mirror.**
-`--flip` rotates the picture 180° for boom and overhead rigs, `--mirror` mirrors horizontally; the app
-reverses the pan/tilt direction to match, so "left" stays left.
-*Why you want this:* a hanging camera otherwise delivers an upside-down picture, and the controls run
-the wrong way.
+**Three layouts — one for each job.** *Assistant* puts the three things you actually do in front
+(record, save the last seconds, aim the head) and folds everything else under *More*; *Cockpit* is
+the full board with tabs for camera, image, diagnostics and log; *Studio* keeps control on the left
+and a big preview on the right. The **colour world** (Match Windows, Light, Dark) is remembered, dark
+title bars included.
 
-**Full camera control from the PC.**
-Gimbal (pan/tilt), a zoom bar with lens choice (wide 1–15×, tele 4.5–22.5×), a tele window,
-exposure and white balance, recording start/stop and deep tracking — all from the client.
-*Why you need it:* the head stands on a desk or a tripod, usually out of reach. Walking over to it —
-or grabbing the phone — for every framing change ruins the take.
+**It runs unattended.** The service joins the camera's saved Wi-Fi on start and repeats the join once
+a minute while no picture arrives; if frames stall for minutes it rebuilds the session, and a parked
+head is woken automatically.
 
-**Three layouts — one for each job.**
-*Assistant* puts the three things you actually do in a session in front (record, save the last
-seconds, aim the head) and folds everything else under *More*; *Cockpit* is the full board with tabs
-for camera, image, diagnostics and log; *Studio* keeps control on the left and a big preview on the
-right. All three expose the same functions, and the choice is remembered — as is the **colour world**
-(system, light, dark), dark title bars included.
-*Why you want this:* the person at the lectern wants three buttons, the operator in the control room
-wants everything on screen at once, and a dark studio wants a dark window.
+**Two cameras, two adapters, two sources.** Every Luna Ultra gets its own Wi-Fi adapter and its own
+service — two virtual cameras and two NDI sources, captured independently. Two angles without a
+switcher and without a second PC.
 
-**Recording runs on the camera, not on the PC.**
-Start/stop from the client; the file lands on the camera's own card with the settings configured
-there, and the live picture keeps running (measured: unchanged ~30 fps).
-*Why you need it:* you keep the camera's own quality and stabilisation, the PC carries no extra
-capture load, and the file is where you expect it.
+**Free and open.** Apache-2.0, no Insta360 SDK, no account, no telemetry. Windows 10 2004+ or
+Windows 11, 64-bit, **no .NET install** — the package carries its own runtime. The in-app **Help**
+works without internet (you are on the camera's Wi-Fi, after all), and **Export logs (ZIP)** collects
+everything a support request needs into one file.
 
-**Deep tracking you can verify.**
-Start/stop works like pressing the joystick button on the camera, and the in-app live preview draws
-the tracking rectangle as a red box.
-*Why you need it:* you see whether the tracker has really locked onto your subject — before you
-record, not after.
+## Why it's worth supporting
 
-**Patrol, and a spot the camera holds itself.**
-The camera pans smoothly between two saved positions (speed and dwell per end adjustable); any manual
-move of the head and switching tracking on hold the patrol, the same button resumes it. During deep
-tracking the followed person is put on one of the **nine fixed positions** of the Insta360 app — or on
-any spot you dial in **in frame fractions** (`±0.45`, so the composition is the same whether wide or
-long) — and the **camera keeps them there with its own control loop**. The PC sends the spot once per
-change; a second controller on the same axis is what made the picture judder.
-*Why you need it:* a locked-off tripod shot gets boring after two minutes, a centred followed person
-is the most boring centre of frame there is, and a sponsor banner needs a free corner. All of it runs
-without a second person at the head.
+The Luna Ultra is a fine camera that otherwise only talks to Insta360's phone app — this project
+gives it to the PC. Everything here was measured on real hardware instead of guessed: the stream was
+taken apart, the commands were probed on the camera, and the numbers in this README are what came
+back (see [Status](#status)). It is a one-person project, there is no vendor behind it, and it stays
+independent on purpose.
 
-**NDI output — every camera its own NDI source.**
-Each service announces its picture on the network as an NDI source (`MACHINENAME (LunaBridge)`), so
-OBS (DistroAV), vMix and any other NDI receiver grab it directly — no virtual camera, no second
-stream from the camera, no extra software.
-*Why you need it:* NDI is the standard in live production, it gives you a second independent path to
-the picture on the same machine, and it costs nothing while nobody is watching — with no receiver
-attached the service copies no frame at all.
+If it saves you a capture card, a second person at the head or a ruined take, you can give something
+back:
 
-**Two cameras, two adapters, two sources.**
-Every Luna Ultra gets its own Wi-Fi adapter and its own service — two virtual cameras and two NDI
-devices that can be captured independently.
-*Why you need it:* two angles without a switcher and without a second PC.
+- **[Buy me a coffee](https://buymeacoffee.com/captrauti)** — the homepage link of this repo.
+- **Star it and tell others.** For a tool like this, a star is the advertisement.
+- **Report what breaks, and how your rig runs.** A log ZIP and a description beat a guess — reports
+  from other hardware are the only way the numbers here stay honest.
 
-**Sharper picture, decided at the service, switchable at runtime.**
-Decoding and scaling are no longer hard-wired: `--upscale`, `--hwdec`, `--sharpen` and `--denoise`
-turn on Lanczos scaling, GPU decoding and contrast-adaptive sharpening, and the client switches it
-per camera (Advanced → Image quality) from a profile list that shows what is *really* running.
-*Why you need it:* the camera sends 720p over Wi-Fi and Teams/OBS scale that themselves — cheaply.
-Scaling once, properly, before the picture reaches the app looks better and costs less CPU, and
-decoding on the GPU frees the CPU for the rest of the machine.
+Anything technical — install, protocol, architecture, measurements — is below.
 
-**Wi-Fi that heals itself.**
-The service joins the camera's saved Wi-Fi profile by itself when it starts and repeats the join
-once a minute while no picture arrives.
-*Why you need it:* the camera may be switched on long after the PC — you don't have to babysit the
-link, and you get a clear note in the log instead of a silent black picture.
-
-**A session that heals itself.**
-If frames stop for minutes the service rebuilds the session on its own; if the head parks (flat,
-grey picture) it re-wakes it and restarts live.
-*Why you need it:* unattended operation — a stream that recovers instead of a black window you have
-to notice.
-
-**Help that works without internet.**
-The in-app **Help** button opens a six-step quick guide with Wi-Fi help and troubleshooting.
-*Why you need it:* while you are joined to the camera's Wi-Fi you have no internet — the help has to
-be local.
-
-**One file for support.**
-**Export logs (ZIP)** collects the GUI log, the settings, the status of both cameras, adapter and
-network facts and the service logs into a single file.
-*Why you need it:* one attachment instead of ten questions.
-
-**No .NET install, one UAC prompt.**
-The package carries its own runtime; `Install.cmd` needs a single UAC prompt.
-*Why you need it:* it runs on a clean Windows box.
-
-**Free and open.**
-Apache-2.0, no Insta360 SDK, no account, no telemetry.
 
 ## Download & install
 
@@ -193,23 +118,10 @@ cameras, adapter/network facts and the service logs into one file for support re
 **Move the head live while the slider is held** makes the gimbal follow the slider directly —
 without it the head moves only when you let go.
 
-**Wi-Fi without hand work (1.1.5/1.1.6):** the service **joins the camera's saved Wi-Fi profile by
-itself when it starts** and logs the result — if that fails you get a clear note in the log
-instead of a silent no-picture. **As long as no picture arrives, it repeats the join once a
-minute** (1.1.6), so the camera may be switched on later — the service fetches it by itself.
-**Connect Wi-Fi** in the client does the same on demand (for
-example after the camera was off), and the **Help** button opens a quick guide inside the app —
-six steps to a picture, Wi-Fi help, troubleshooting — with a shortcut to the full manual, so it
-works in the camera WLAN where there is no internet.
-
-**Camera control from the PC (1.1.13/1.1.14):** the client drives the **camera** over the service, not
-over the camera's phone app. **Gimbal** (pan/tilt, with the live option above), a **zoom bar with lens
-choice** (wide 1–15×, tele 4.5–22.5×) and a **tele window** that crops the tele lens out of the stream
-(1.1.13). **Recording start/stop** runs **on the camera with the settings configured there** and the
-live picture keeps running while it records (measured: unchanged ~30 fps); the file stays on the
-camera's card and the app shows its name (1.1.14). **Deep tracking start/stop** works like pressing the
-joystick button on the camera, and the **live preview inside the app** shows the picture with the
-tracking rectangle drawn on top as a red box (1.1.14).
+**Good to know:** the service joins the camera's saved Wi-Fi profile by itself on start and repeats
+the join once a minute while no picture arrives — so the camera may be switched on long after the PC.
+**Connect Wi-Fi** in the client does the same on demand, and **Help** opens a six-step guide inside
+the app; it works on the camera's Wi-Fi, where there is no internet.
 
 The binaries are unsigned, so SmartScreen will warn once — expected.
 Step-by-step instructions, diagnostics and uninstall: [install guide (English)](packaging/install/README-INSTALL.en.md) · [Deutsch](packaging/install/README-INSTALL.md).
@@ -305,7 +217,7 @@ bigger, not better.
 
 ### Switching it
 
-* **In the client:** *Advanced → Image quality of the service*, pick a profile, **Apply**. The button
+* **In the client:** *Services & connection → Image quality of the service*, pick a profile, **Apply**. The button
   calls `Set-LunaBridgeQuality.ps1`, which rewrites only the quality flags in the service
   registration (`sc.exe config`) and restarts the service. The virtual camera's registration is
   never touched — recreating it would leave duplicate entries in Teams and Zoom. The status card
@@ -363,7 +275,7 @@ device that consumes it.
   `VideoPipelineOptions` (`src/LunaBridge.Core/Video/`). Its flags are service settings
   (`--upscale`, `--hwdec`, `--sharpen`, `--denoise`, `--width/--height`); the defaults are the
   previous hard-wired pipeline, verified by a unit test. The client switches them in
-  *Advanced → Image quality of the service* via `Set-LunaBridgeQuality.ps1`.
+  *Services & connection → Image quality of the service* via `Set-LunaBridgeQuality.ps1`.
 
 **Networking:** a **dedicated second Wi-Fi adapter** joins the camera AP and
 carries a `192.168.42.0/24` route, so the main adapter keeps internet/LAN.
