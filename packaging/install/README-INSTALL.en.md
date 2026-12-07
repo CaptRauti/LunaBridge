@@ -72,7 +72,7 @@ powershell -ExecutionPolicy Bypass -File Install-LunaBridge.ps1 -Upscale cuda -H
 Switches: `-Upscale off|cpu|cuda|vulkan`, `-UpscaleAlgo lanczos|ewa_lanczos|bicubic|bilinear|spline|nearest`,
 `-Hwdec off|cuda`, `-Sharpen off|cas|unsharp`, `-SharpenStrength 0.1…2.0`, `-Denoise off|hqdn3d`,
 `-Width` / `-Height`. An **update without these switches keeps the existing setting.** Changing it
-later works any time in the client via **Advanced → Image quality of the service** (the same
+later works any time in the client via **Services & connection → Image quality of the service** (the same
 `Set-LunaBridgeQuality.ps1` script, one UAC prompt, the service restarts). Details: manual §18.
 
 ### Second camera (optional)
