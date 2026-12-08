@@ -2,20 +2,33 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="{DynamicResource Set_Title}" Height="640" Width="620"
+        MinHeight="440" MinWidth="560"
         Background="{DynamicResource Brush_Window}"
         WindowStartupLocation="CenterOwner">
+    <!-- Aufbau: Karten (*), Log (Auto, feste Hoehe), Knopfzeile (Auto).
+         Die Karten liegen in einem Rollfeld, weil ihr Inhalt hoeher ist als das Fenster in
+         Standardgroesse: vorher bekam das Log als einzige *-Zeile den Rest - der war negativ,
+         das Log hatte 0 px Hoehe und lag unter der Fensterkante (gemessen: y=862 bei 640 px
+         Fensterhoehe), war also erst nach dem Vergroessern zu sehen.
+         Jetzt rollen die Karten und Log und Knopfzeile behalten ihren Platz.
+         Die feste Log-Hoehe ist Absicht: eine Sternzeile mit MinHeight ueberschreitet bei knappem
+         Platz ihr Budget (gemessen: bei 369 px Arbeitsflaeche lag die Log-Unterkante 38 px unter
+         der Kante, weil die Kartenzeile ihre Sternquote behielt) - mit Auto + Height am Feld ist
+         der Aufbau in jeder Groesse eindeutig, und die Kartenzeile bekommt den Rest.
+         MinHeight/MinWidth halten das Fenster ausserdem gross genug, dass die zweispaltige
+         Kamerakarte nicht zerdrueckt wird. -->
     <Grid Margin="16">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
+        <ScrollViewer x:Name="CardsScroll" Grid.Row="0" VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+        <StackPanel>
         <!-- WLAN-Karte -->
-        <GroupBox Grid.Row="0" Header="{DynamicResource Set_AdapterGroup}">
+        <GroupBox Header="{DynamicResource Set_AdapterGroup}">
             <StackPanel Margin="8">
                 <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Brush_TextMuted}" Margin="0,0,0,8"
                            Text="{DynamicResource Set_AdapterInfo}"/>
@@ -36,7 +49,7 @@
         </GroupBox>
 
         <!-- Kamera / Pairing -->
-        <GroupBox Grid.Row="1" Header="{DynamicResource Set_CamGroup}" Margin="0,12,0,0">
+        <GroupBox Header="{DynamicResource Set_CamGroup}" Margin="0,12,0,0">
             <Grid Margin="8">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="120"/>
@@ -71,7 +84,7 @@
         </GroupBox>
 
         <!-- Sprache -->
-        <GroupBox Grid.Row="2" Header="{DynamicResource Set_LanguageGroup}" Margin="0,12,0,0">
+        <GroupBox Header="{DynamicResource Set_LanguageGroup}" Margin="0,12,0,0">
             <Grid Margin="8">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="120"/>
@@ -88,7 +101,7 @@
 
         <!-- Lokaler Steuer-Endpoint: aus per Vorgabe, weil ein lauschender Port eine Entscheidung
              des Anwenders ist und nicht die Folge eines Programmstarts. -->
-        <GroupBox Grid.Row="3" Header="{DynamicResource Set_LocalControlGroup}" Margin="0,12,0,0">
+        <GroupBox Header="{DynamicResource Set_LocalControlGroup}" Margin="0,12,0,0">
             <StackPanel Margin="8">
                 <StackPanel Orientation="Horizontal">
                     <CheckBox x:Name="LocalControlCheck" Content="{DynamicResource Set_LocalControlEnable}"
@@ -101,15 +114,18 @@
                            Text="{DynamicResource Set_LocalControlInfo}"/>
             </StackPanel>
         </GroupBox>
+        </StackPanel>
+        </ScrollViewer>
 
-        <!-- Log -->
-        <GroupBox Grid.Row="4" Header="{DynamicResource Set_PairLogGroup}" Margin="0,12,0,0">
-            <TextBox x:Name="LogBox" Margin="8" IsReadOnly="True" AcceptsReturn="True"
+        <!-- Log: eigene Zeile mit fester Hoehe, damit es unabhaengig von der Fenstergroesse
+             sichtbar bleibt (lange Ausgaben rollen im Feld selbst). -->
+        <GroupBox Grid.Row="1" Header="{DynamicResource Set_PairLogGroup}" Margin="0,12,0,12">
+            <TextBox x:Name="LogBox" Margin="8" Height="120" IsReadOnly="True" AcceptsReturn="True"
                      VerticalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="12"
                      TextWrapping="Wrap"/>
         </GroupBox>
 
-        <Grid Grid.Row="5" Margin="0,12,0,0">
+        <Grid Grid.Row="2">
             <Button Content="{DynamicResource Set_Reset}" Padding="16,6" HorizontalAlignment="Left"
                     ToolTip="{DynamicResource Tip_Reset}" Click="Reset_Click"/>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">

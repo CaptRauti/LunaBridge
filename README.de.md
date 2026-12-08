@@ -152,7 +152,7 @@ beide liegen auch im Release-Archiv und neben dem Client in `help\`.
 Das Release-Archiv selbst bauen:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.2.9
+powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.2.10
 ```
 
 ## Zwei Kameras, zwei Adapter
@@ -347,6 +347,7 @@ LAN behält.
 
 | 31 | Oberfläche: drei Layouts (**Assistent** — drei große Knöpfe vorn, der Rest unter *Mehr* —, **Cockpit** — das volle Brett mit Reitern Kamera/Bild/Diagnose/Protokoll —, **Studio** — Steuerung links, großes Vorschaubild rechts), eine **Farbwelt** (Wie Windows/Hell/Dunkel, dunkle Titelleiste, vor dem ersten Fenster angewandt) und **Zurücksetzen** in jedem Einstellungsfenster (nur die Felder dieses Fensters, die Kopplung mit der Kamera bleibt, geschrieben wird erst mit *Speichern*) | ✅ fertig (1.2.8) |
 | 32 | Kopplung und WLAN-Bindung: nach dem Pairing wird das Windows-WLAN-Profil der Kamera auf **genau einen** Adapter gebunden und von allen anderen entfernt; ein fremdes Kamera-Profil auf dem Zieladapter wird gemeldet statt still benutzt (beide Kameras sind `192.168.42.1`, unterschieden wird nur ueber den Adapter); Erfolg wird im Profilspeicher **nachgelesen**, weil netsh auch dann „erfolgreich" meldet, wenn nichts gespeichert wurde. Dazu zwei Oberflaechen-Fehler behoben: der Kamerawechsel bindet die Vorschau neu (vorher malte die vorige Kamera weiter ins gemeinsame Bild, solange die neue keinen Status hatte — Bild von Kamera 2 im Profil von Kamera 1, waehrend deren Dienst stand), und **Logs exportieren** liegt jetzt auch in der Unterleiste neben *Jetzt pruefen* und *Deinstallieren* (in jeder der drei Oberflaechen erreichbar) | ✅ fertig (1.2.9) |
+| 33 | Einstellungsfenster: die Karten rollen, statt das Log aus dem Fenster zu schieben — Log-Feld und Knopfzeile behalten ihren Platz in jeder Fenstergroesse (gemessen vorher: das Log hatte 0 px Hoehe bei `y=862` in einem 640-px-Fenster, und die Karte fuer den lokalen Steuer-Endpoint war bei `y=696` abgeschnitten; jetzt 120 px vollstaendig sichtbar bei 588x569, 512x369 und 588x829 Arbeitsflaeche), und das Fenster hat eine Mindestgroesse (`MinHeight 440`, `MinWidth 560`), damit die zweispaltige Kamerakarte nicht zerdrueckt wird | ✅ fertig (1.2.10) |
 
 Die Phasen 0–5 sind gegen eine echte Luna Ultra verifiziert: BLE-Bootstrap und
 WLAN-Beitritt an der echten Hardware, danach Live-HEVC-Demux, Decode
@@ -393,7 +394,7 @@ kein Geometrie-Problem, sondern Doppelbetrieb.
 
 ```bash
 dotnet build
-dotnet test          # 574 Tests, inkl. echter HEVC-Roundtrip, mit ffprobe verifiziert
+dotnet test          # 575 Tests, inkl. echter HEVC-Roundtrip, mit ffprobe verifiziert
 ```
 
 ## Session-Hygiene (warum der Gimbal wach bleibt)
