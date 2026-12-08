@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
   Installiert LunaBridge vollstaendig: beide virtuellen Kamera-Endpunkte und den Dienst.

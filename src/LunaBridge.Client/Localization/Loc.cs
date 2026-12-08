@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Windows;
 
 namespace LunaBridge.Client.Localization;
@@ -21,14 +22,42 @@ public static class Loc
     /// <summary>Sprache einer frischen Installation (ohne settings.json).</summary>
     public const string Default = "en";
 
-    private static readonly string[] Supported = { "en", "de" };
-
-    /// <summary>Anzeigename je Sprache fuer die Auswahl in den Einstellungen.</summary>
-    public static IReadOnlyList<LanguageOption> Languages { get; } = new[]
+    private static readonly (string Code, string Display)[] AllLanguages =
     {
-        new LanguageOption("en", "English"),
-        new LanguageOption("de", "Deutsch"),
+        ("bg", "Български"),
+        ("hr", "Hrvatski"),
+        ("cs", "Čeština"),
+        ("da", "Dansk"),
+        ("nl", "Nederlands"),
+        ("en", "English"),
+        ("et", "Eesti"),
+        ("fi", "Suomi"),
+        ("fr", "Français"),
+        ("de", "Deutsch"),
+        ("el", "Ελληνικά"),
+        ("hu", "Magyar"),
+        ("ga", "Gaeilge"),
+        ("it", "Italiano"),
+        ("lv", "Latviešu"),
+        ("lt", "Lietuvių"),
+        ("mt", "Malti"),
+        ("pl", "Polski"),
+        ("pt", "Português"),
+        ("ro", "Română"),
+        ("sk", "Slovenčina"),
+        ("sl", "Slovenščina"),
+        ("es", "Español"),
+        ("sv", "Svenska"),
     };
+
+    private static readonly string[] Supported = AllLanguages.Select(l => l.Code).ToArray();
+
+    /// <summary>
+    /// Anzeigename je Sprache fuer die Auswahl in den Einstellungen — die Eigenbezeichnung,
+    /// sortiert nach dem englischen Sprachnamen (Amtssprachen der EU, 24 Stueck).
+    /// </summary>
+    public static IReadOnlyList<LanguageOption> Languages { get; } =
+        AllLanguages.Select(l => new LanguageOption(l.Code, l.Display)).ToArray();
 
     /// <summary>Aktuell aktive Sprache (nach <see cref="Apply"/>).</summary>
     public static string Current { get; private set; } = Default;

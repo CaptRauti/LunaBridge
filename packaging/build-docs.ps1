@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Bedienungsanleitung als PDF bauen (Markdown-Quelle -> HTML -> Chromium-Druck).
 
@@ -68,10 +68,21 @@ Write-Host "printer: $browser" -ForegroundColor DarkGray
 
 # --- Dokumente -----------------------------------------------------------------
 # Name der PDF = so, wie sie im ZIP beim Nutzer liegen soll.
+# Deutsch und Englisch behalten ihre gewachsenen Namen (die Hilfe im Client und die Links in den
+# READMEs zeigen darauf); jede weitere Sprache liegt als docs\USER-MANUAL.<code>.md daneben und
+# wird als User-Manual.<code>.pdf gedruckt. Der Titel ist die erste Ueberschrift der Quelle,
+# damit er nicht zweimal gepflegt wird.
 $docs = @(
     @{ Md = 'docs\BEDIENUNGSANLEITUNG.md'; Pdf = 'Bedienungsanleitung.pdf'; Title = 'LunaBridge — Bedienungsanleitung' },
     @{ Md = 'docs\USER-MANUAL.md';         Pdf = 'User-Manual.pdf';         Title = 'LunaBridge — User Manual' }
 )
+
+foreach ($extra in (Get-ChildItem (Join-Path $RepoRoot 'docs') -Filter 'USER-MANUAL.*.md' -ErrorAction SilentlyContinue | Sort-Object Name)) {
+    $code = $extra.BaseName.Substring('USER-MANUAL.'.Length)
+    $head = (Get-Content $extra.FullName -TotalCount 20 | Where-Object { $_ -match '^#\s' } | Select-Object -First 1)
+    if (-not $head) { $head = "# LunaBridge — User Manual ($code)" }
+    $docs += @{ Md = ('docs\' + $extra.Name); Pdf = ("User-Manual.$code.pdf"); Title = $head.TrimStart('#', ' ') }
+}
 
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ("lunabridge-docs-" + [Guid]::NewGuid().ToString('N').Substring(0, 8))

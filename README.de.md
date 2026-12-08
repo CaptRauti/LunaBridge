@@ -1,6 +1,6 @@
 # LunaBridge
 
-[English](README.md) | **Deutsch**
+[Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [**Deutsch**](README.de.md) | [Ελληνικά](README.el.md) | [Magyar](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [Lietuvių](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
 
 **Ihre Insta360 Luna Ultra als ganz normale Windows-Kamera — über WLAN, ohne Capture-Karte, ohne
 HDMI, ohne Handy dazwischen.** Bild *und* Steuerung gleichzeitig am PC, in der Software, die Sie
@@ -328,7 +328,7 @@ LAN behält.
 | 12 | Stillstand behebt sich selbst: kommen minutenlang keine Frames, baut der Dienst die Sitzung selbst neu auf | ✅ fertig (1.1.8) |
 | 13 | Installer: `-WlanSsid` mit Leerzeichen nimmt Kamera 1 den Dienst nicht mehr, und `--if-index` überlebt die Dienst-Registrierung | ✅ fertig (1.1.9) |
 | 14 | Seitenverhältnis-treue Skalierung in den Ring (schwarze Balken statt gestrecktem Bild) | ✅ fertig (1.1.10) |
-| 15 | BLE-Kopplung läuft durch statt mit `error` abzubrechen | ✅ fertig (1.1.11) |
+| 15 | BLE-Kopplung läuft durch statt mit `Fehler` abzubrechen | ✅ fertig (1.1.11) |
 | 16 | Adapterbindung überlebt den Neustart (Interface-GUID statt Adapternummer) | ✅ fertig (1.1.12), nachgebessert in 24 |
 | 17 | Zoom-Leiste und Objektivwahl (Weitwinkel 1–15×, Tele 4,5–22,5×), Tele-Fenster | ✅ fertig (1.1.13) |
 | 18 | Kamera vom PC steuern: Aufnahme, Deep Tracking, Live-Vorschau in der App und der Dateiname einer Aufnahme | ✅ fertig (1.1.14) |

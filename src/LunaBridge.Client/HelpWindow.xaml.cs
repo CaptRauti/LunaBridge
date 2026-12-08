@@ -17,9 +17,20 @@ namespace LunaBridge.Client;
 /// </summary>
 public partial class HelpWindow : Window
 {
-    /// <summary>Dateinamen der Handbuecher, wie sie im Paket liegen (build-release.ps1).</summary>
+    /// <summary>Dateinamen der Handbuecher, wie sie im Paket liegen (build-release.ps1).
+    /// Deutsch und Englisch behalten ihre gewachsenen Namen; jede weitere Sprache liegt als
+    /// <c>User-Manual.&lt;code&gt;.pdf</c> daneben. Fehlt das Handbuch der eingestellten Sprache,
+    /// greift Englisch — ein Handbuch in einer fremden Sprache ist besser als gar keins.</summary>
     private static readonly string[] ManualDe = { "Bedienungsanleitung.pdf", "User-Manual.pdf" };
     private static readonly string[] ManualEn = { "User-Manual.pdf", "Bedienungsanleitung.pdf" };
+
+    private static string[] ManualNames()
+    {
+        var code = Loc.Normalize(Loc.Current);
+        if (code == "de") return ManualDe;
+        if (code == "en") return ManualEn;
+        return new[] { $"User-Manual.{code}.pdf", "User-Manual.pdf", "Bedienungsanleitung.pdf" };
+    }
 
     private string? _pdf;
 
@@ -54,7 +65,7 @@ public partial class HelpWindow : Window
     /// </summary>
     private static string? FindManual()
     {
-        var names = Loc.Current.StartsWith("de", StringComparison.OrdinalIgnoreCase) ? ManualDe : ManualEn;
+        var names = ManualNames();
         var roots = new[]
         {
             Path.Combine(AppContext.BaseDirectory, "help"),

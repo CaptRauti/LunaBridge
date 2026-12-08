@@ -1,6 +1,6 @@
 # LunaBridge — Bedienungsanleitung
 
-[English](USER-MANUAL.md) | **Deutsch**
+[Български](USER-MANUAL.bg.md) | [Hrvatski](USER-MANUAL.hr.md) | [Čeština](USER-MANUAL.cs.md) | [Dansk](USER-MANUAL.da.md) | [Nederlands](USER-MANUAL.nl.md) | [English](USER-MANUAL.md) | [Eesti](USER-MANUAL.et.md) | [Suomi](USER-MANUAL.fi.md) | [Français](USER-MANUAL.fr.md) | [**Deutsch**](BEDIENUNGSANLEITUNG.md) | [Ελληνικά](USER-MANUAL.el.md) | [Magyar](USER-MANUAL.hu.md) | [Gaeilge](USER-MANUAL.ga.md) | [Italiano](USER-MANUAL.it.md) | [Latviešu](USER-MANUAL.lv.md) | [Lietuvių](USER-MANUAL.lt.md) | [Malti](USER-MANUAL.mt.md) | [Polski](USER-MANUAL.pl.md) | [Português](USER-MANUAL.pt.md) | [Română](USER-MANUAL.ro.md) | [Slovenčina](USER-MANUAL.sk.md) | [Slovenščina](USER-MANUAL.sl.md) | [Español](USER-MANUAL.es.md) | [Svenska](USER-MANUAL.sv.md)
 
 Diese Anleitung beschreibt den **kompletten Weg von der Installation bis zum laufenden Bild**:
 Kamera koppeln, WLAN verbinden, Bild an OBS/Teams geben, Kopf steuern, zweite Kamera,
@@ -815,8 +815,8 @@ Am Vorschaubild zeigt die App, was die Kamera und der NDI-Empfänger melden:
 | Anzeige | Bedeutung |
 |---|---|
 | Roter Rahmen + `REC` | die Kamera nimmt auf |
-| Grüner Rahmen + `PROGRAM` | ein NDI-Empfänger hat das Bild auf Sendung (OBS DistroAV, vMix, TriCaster) |
-| Oranger Rahmen + `PREVIEW` | ein NDI-Empfänger zeigt es in der Vorschau |
+| Grüner Rahmen + `PROGRAMM` | ein NDI-Empfänger hat das Bild auf Sendung (OBS DistroAV, vMix, TriCaster) |
+| Oranger Rahmen + `VORSCHAU` | ein NDI-Empfänger zeigt es in der Vorschau |
 
 Der Tally kommt aus `NDIlib_send_get_tally` im NDI-Sender des Dienstes und steht auch in
 `GET /api/status` (Feld `Tally`). Fehlt das NDI-Laufzeitpaket oder sagt der Dienst nichts über den

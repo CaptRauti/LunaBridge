@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
   Baut das LunaBridge-Release-Archiv: native Komponenten (Release x64), beide
@@ -170,9 +170,12 @@ Set-Content -Path (Join-Path $Payload 'app\VERSION') -Value $Version -Encoding A
 Set-Content -Path (Join-Path $Payload 'client\VERSION') -Value $Version -Encoding ASCII
 
 Step 'manual (PDF)'
-# Die Anleitung liegt ZWEIMAL im Paket: im Wurzelverzeichnis (damit man sie schon vor der
+# Die Anleitungen liegen ZWEIMAL im Paket: im Wurzelverzeichnis (damit man sie schon vor der
 # Installation lesen kann) und neben dem Client unter help\ — von dort oeffnet sie der
-# Hilfe-Knopf im Programm (HelpWindow sucht help\Bedienungsanleitung.pdf bzw. help\User-Manual.pdf).
+# Hilfe-Knopf im Programm (HelpWindow sucht help\Bedienungsanleitung.pdf, help\User-Manual.pdf
+# bzw. help\User-Manual.<code>.pdf fuer die uebrigen Sprachen).
+# Seit 1.2.10 gibt es je Amtssprache der EU ein Handbuch; die Liste kommt aus docs\*.pdf, damit
+# eine neue Sprache nur dort auftauchen muss.
 $manualDe = Join-Path $RepoRoot 'docs\Bedienungsanleitung.pdf'
 $manualEn = Join-Path $RepoRoot 'docs\User-Manual.pdf'
 # Erst bauen, damit nie eine veraltete Anleitung im ZIP landet. Fehlt das Werkzeug
@@ -183,13 +186,15 @@ $docsScript = Join-Path $PSScriptRoot 'build-docs.ps1'
 if (-not (Test-Path $manualDe) -or -not (Test-Path $manualEn)) {
     Fail "manual missing: $manualDe / $manualEn (build-docs.ps1 could not create it)"
 }
+$manuals = @(Get-ChildItem (Join-Path $RepoRoot 'docs') -Filter '*.pdf' | Sort-Object Name)
+if ($manuals.Count -lt 2) { Fail "manuals missing in docs\ ($($manuals.Count) PDF found)" }
 $helpDir = Join-Path $Payload 'client\help'
 New-Item -ItemType Directory -Force -Path $helpDir | Out-Null
-foreach ($pdf in @($manualDe, $manualEn)) {
-    Copy-Item $pdf $StagingRoot -Force
-    Copy-Item $pdf $helpDir -Force
+foreach ($pdf in $manuals) {
+    Copy-Item $pdf.FullName $StagingRoot -Force
+    Copy-Item $pdf.FullName $helpDir -Force
 }
-Write-Host "  $((Split-Path $manualDe -Leaf)) + $((Split-Path $manualEn -Leaf)) -> archive root and payload\client\help"
+Write-Host ("  {0} manual(s) -> archive root and payload\client\help" -f $manuals.Count)
 
 Step 'checksums'
 $sums = Get-ChildItem -Path $Payload -Recurse -File |
