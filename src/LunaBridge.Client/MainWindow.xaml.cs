@@ -517,6 +517,12 @@ public partial class MainWindow : Window
         UpdateSelectedStatus();
         UpdateCameraValue();   // Kopfzeile samt Adapter der neuen Kamera
 
+        // Die Vorschau gehoert der gewaehlten Kamera: ohne diesen Schubs malt der Loop der vorigen
+        // Kamera weiter ins gemeinsame Bild, solange die neue noch keinen Status gemeldet hat
+        // (gemessen: Bild von Kamera 2 im Profil von Kamera 1, waehrend deren Dienst stand).
+        // StartPreview raeumt zuerst auf und bindet dann an den Ring der neuen Kamera.
+        if (PreviewChk.IsChecked == true) StartPreview();
+
         // Die Preset-Leiste gehoert der Kamera: der gewechselte Kanal bringt seinen eigenen Satz.
         RefreshPresetBar();
 

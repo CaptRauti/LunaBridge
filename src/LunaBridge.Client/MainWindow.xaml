@@ -919,6 +919,11 @@
             <StackPanel Grid.Column="1" Orientation="Horizontal">
                 <CheckBox x:Name="AutoUpdateBox" Content="{DynamicResource Chk_AutoUpdate}" VerticalAlignment="Center"
                           Margin="0,0,12,0" Checked="AutoUpdate_Changed" Unchecked="AutoUpdate_Changed"/>
+                <!-- Der Log-Export gehoert hierher, nicht nur in den Reiter "Protokoll": in der
+                     Unterleiste steht er in jeder der drei Oberflaechen sichtbar neben Update und
+                     Deinstallation. Der Knopf im Reiter bleibt (dort sucht man ihn beim Lesen). -->
+                <Button x:Name="ExportLogsFooterBtn" Content="{DynamicResource Btn_ExportLogs}" Padding="10,3" Margin="0,0,6,0"
+                        ToolTip="{DynamicResource Tip_ExportLogs}" Click="ExportLogs_Click"/>
                 <Button x:Name="CheckUpdateBtn" Content="{DynamicResource Btn_CheckUpdate}" Padding="10,3" Margin="0,0,6,0"
                         ToolTip="{DynamicResource Tip_CheckUpdate}" Click="CheckUpdate_Click"/>
                 <Button x:Name="UninstallBtn" Content="{DynamicResource Btn_Uninstall}" Padding="10,3"

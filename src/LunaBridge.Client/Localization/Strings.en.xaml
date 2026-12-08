@@ -312,6 +312,13 @@
     <sys:String x:Key="Set_LogAdapterMissing">No wireless adapter selected.</sys:String>
     <sys:String x:Key="Set_LogAdapterNotWireless">"{0}" is not a wireless adapter — profile not written.</sys:String>
     <sys:String x:Key="Set_LogAdapterNoCredentials">SSID or password missing — pair first.</sys:String>
+    <sys:String x:Key="Set_LogAdapterAuto">Pairing done — now setting up "{1}" on "{0}" (SSID and key just came from the camera).</sys:String>
+    <sys:String x:Key="Set_LogAutoSkippedSimulation">Simulation: no Wi-Fi profile written (invented credentials).</sys:String>
+    <sys:String x:Key="Set_LogForeignProfile">"{0}" also carries another camera's profile ({1}) — one adapter must serve only one camera.</sys:String>
+    <sys:String x:Key="Set_AdapterForeignProfile">Heads-up: this adapter still holds another camera's profile ({0}).</sys:String>
+    <sys:String x:Key="Set_LogJoin">Bringing the link up on "{0}" …</sys:String>
+    <sys:String x:Key="Set_LogJoinOk">"{0}" is connected ({1}).</sys:String>
+    <sys:String x:Key="Set_LogJoinFailed">"{0}" is not connected yet ({1}) — the service keeps the Wi-Fi up by itself.</sys:String>
 
     <!-- Several cameras: picker and overview line in the main window -->
     <sys:String x:Key="Lb_ActiveCamera">Manage camera:</sys:String>

@@ -108,21 +108,40 @@ public partial class SettingsWindow : Window
             Log(Loc.T("Set_LogAdapterMissing"));
             return;
         }
+
+        // Von Hand gewaehlt: SSID aus dem Feld, Schluessel aus den gespeicherten Zugangsdaten.
+        // Der gefuehrte Weg nach dem Pairing nimmt dieselbe Methode, aber mit den Werten, die
+        // gerade aus der Kamera kamen (siehe Pair_Click) — dann kann eine von Hand geaenderte SSID
+        // kein Profil der anderen Kamera mehr auf diesen Adapter schreiben.
+        await BindCameraProfileAsync(adapter, SsidBox.Text.Trim(), Settings.CameraWifiPassword ?? string.Empty);
+    }
+
+    /// <summary>
+    /// Punkt 4 (Block B): das Windows-WLAN-Profil der Kamera auf genau diesen Adapter binden, von
+    /// allen anderen WLAN-Adaptern entfernen, ein fremdes Kamera-Profil auf dem Zieladapter melden
+    /// und die Verbindung aufbauen.
+    ///
+    /// Der Ablauf selbst (validieren, aufraeumen, importieren, nachlesen) liegt in
+    /// <see cref="WlanAdapterSetup"/> und wird hier nur protokolliert: jede Zeile traegt Art und
+    /// Ergebnis, weil netsh „erfolgreich" auch dann meldet, wenn nichts gespeichert wurde — die
+    /// Wahrheit steht in der Zeile mit der Art <c>Verify</c>. Erfolg ist deshalb
+    /// <see cref="WlanSetupReport.Bound"/> (Profil liegt auf diesem Adapter und auf keinem anderen),
+    /// nicht „keine Fehlermeldung gesehen".
+    /// </summary>
+    private async Task BindCameraProfileAsync(NetworkAdapterInfo adapter, string ssid, string password)
+    {
         if (!adapter.IsWireless)
         {
             // Ein LAN-Adapter kann kein WLAN-Profil tragen; die Liste zeigt ihn nur, wenn der
             // Filter „nur WLAN" aus ist.
             Log(Loc.F("Set_LogAdapterNotWireless", adapter.Name));
-            SetupAdapterText.Text = Loc.T("Set_AdapterNotWireless");
+            Ui(() => SetupAdapterText.Text = Loc.T("Set_AdapterNotWireless"));
             return;
         }
-
-        string ssid = SsidBox.Text.Trim();
-        string password = Settings.CameraWifiPassword ?? string.Empty;
         if (ssid.Length == 0 || password.Length == 0)
         {
             Log(Loc.T("Set_LogAdapterNoCredentials"));
-            SetupAdapterText.Text = Loc.T("Set_AdapterNeedsPairing");
+            Ui(() => SetupAdapterText.Text = Loc.T("Set_AdapterNeedsPairing"));
             return;
         }
 
@@ -133,9 +152,10 @@ public partial class SettingsWindow : Window
         var others = WlanAdapterSetup.OtherAdapterNames(
             NetworkAdapterService.ListAdapters(wirelessOnly: true), adapter);
 
-        SetupAdapterButton.IsEnabled = false;
-        SetupAdapterText.Text = string.Empty;
+        Ui(() => SetupAdapterButton.IsEnabled = false);
+        Ui(() => SetupAdapterText.Text = string.Empty);
         Log(Loc.F("Set_LogAdapterSetupStart", adapter.Name, others.Count));
+        bool bound = false;
         try
         {
             var report = await WlanAdapterSetup.RunAsync(new WlanSetupRequest(
@@ -147,17 +167,75 @@ public partial class SettingsWindow : Window
                     + (string.IsNullOrWhiteSpace(step.Detail) ? string.Empty : $" — {step.Detail}"));
             }
 
-            SetupAdapterText.Text = report.Ok ? Loc.T("Set_AdapterOk") : Loc.T("Set_AdapterFailed");
+            bound = report.Bound;
+            Ui(() => SetupAdapterText.Text = report.Ok ? Loc.T("Set_AdapterOk") : Loc.T("Set_AdapterFailed"));
             Log(report.Ok ? Loc.T("Set_LogAdapterOk") : Loc.T("Set_LogAdapterFailed"));
         }
         catch (Exception ex)
         {
             Log(Loc.F("Set_LogError", ex.Message));
-            SetupAdapterText.Text = Loc.T("Set_AdapterFailed");
+            Ui(() => SetupAdapterText.Text = Loc.T("Set_AdapterFailed"));
         }
         finally
         {
-            SetupAdapterButton.IsEnabled = true;
+            Ui(() => SetupAdapterButton.IsEnabled = true);
+        }
+
+        if (!bound) return;
+
+        await WarnAboutForeignCameraProfileAsync(adapter, ssid);
+        await JoinCameraNetworkAsync(adapter, ssid);
+    }
+
+    /// <summary>
+    /// Meldet ein fremdes Luna-Profil auf dem gewaehlten Adapter: ein Adapter darf nur EINE Kamera
+    /// bedienen, sonst springt der Dienst bei eingeschalteter zweiter Kamera auf deren AP.
+    /// Geloescht wird hier nichts — das Profil der anderen Kamera ist das Einzige, was ihren
+    /// Schluessel noch kennt, und der Client speichert nur einen.
+    /// </summary>
+    private async Task WarnAboutForeignCameraProfileAsync(NetworkAdapterInfo adapter, string ssid)
+    {
+        try
+        {
+            string listing = await WlanConnector.RunNetshAsync(
+                WlanProfileCommands.ShowProfilesArgs(adapter.Name));
+            var foreign = WlanConnector.ParseProfiles(listing)
+                .Select(p => p.Name)
+                .Where(n => n.Contains("Luna", StringComparison.OrdinalIgnoreCase)
+                            || n.EndsWith(".OSC", StringComparison.OrdinalIgnoreCase))
+                .Where(n => !string.Equals(n, ssid, StringComparison.OrdinalIgnoreCase))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            if (foreign.Count == 0) return;
+
+            string names = string.Join(", ", foreign);
+            Log(Loc.F("Set_LogForeignProfile", adapter.Name, names));
+            Ui(() => SetupAdapterText.Text = Loc.F("Set_AdapterForeignProfile", names));
+        }
+        catch (Exception ex)
+        {
+            Log(Loc.F("Set_LogError", ex.Message));
+        }
+    }
+
+    /// <summary>
+    /// Die Verbindung aufbauen. Der Dienst zieht sein WLAN ohnehin selbst nach (--wlan-ssid) — hier
+    /// nur, damit das Bild nicht bis zu dessen naechster Wiederholung wartet. „Schon verbunden"
+    /// zaehlt als Erfolg; ein Fehlschlag ist eine Meldung, kein Abbruch (der Dienst uebernimmt).
+    /// </summary>
+    private async Task JoinCameraNetworkAsync(NetworkAdapterInfo adapter, string ssid)
+    {
+        Log(Loc.F("Set_LogJoin", adapter.Name));
+        try
+        {
+            var join = await WlanConnector.EnsureConnectedAsync(adapter.Name, ssid, ssid);
+            Log(join.Ok
+                ? Loc.F("Set_LogJoinOk", adapter.Name, join.Reason.ToString())
+                : Loc.F("Set_LogJoinFailed", adapter.Name, join.Reason.ToString()));
+        }
+        catch (Exception ex)
+        {
+            Log(Loc.F("Set_LogError", ex.Message));
         }
     }
 
@@ -182,6 +260,10 @@ public partial class SettingsWindow : Window
         PairButton.IsEnabled = false;
         CancelPairButton.IsEnabled = true;
         PairStatusText.Text = Loc.T("Set_StatusRunning");
+        // Der Verlauf meldet „Paired" zweimal (einmal aus der Sitzung, einmal am Ende des Dienstes) —
+        // der gefuehrte Schritt darf trotzdem nur einmal laufen, sonst wird das Profil zweimal
+        // geschrieben und die frische Verbindung sofort wieder getrennt.
+        bool guided = false;
         try
         {
             await foreach (var progress in pairing.PairAsync(_pairCts.Token))
@@ -207,12 +289,43 @@ public partial class SettingsWindow : Window
                             Ui(() => SsidBox.Text = cam.WifiSsid);
                         }
                     }
+                    string? freshSsid = null;
+                    string? freshPassword = null;
                     if (pairing is BleLunaPairingService { Credentials: { } credentials })
                     {
                         Settings.CameraWifiPassword = credentials.Password;
                         Log(Loc.T("Set_LogPassword"));
+                        // Nur das ECHTE BLE-Ergebnis darf ein Profil schreiben: der Simulator liefert
+                        // erfundene Zugangsdaten — daraus entstuende ein WLAN-Profil auf einer echten
+                        // Karte, das nie verbindet.
+                        freshSsid = credentials.Ssid;
+                        freshPassword = credentials.Password;
                     }
                     Ui(() => PairStatusText.Text = Loc.T("Set_StatusPaired"));
+
+                    // Stefans Vorgabe fuer den Ablauf: erst BLE koppeln, dann den WLAN-Schluessel
+                    // auslesen, dann die Verbindung mit dem unten gewaehlten WLAN einrichten (die
+                    // Freigabe erfolgt waehrend der Kopplung am Kameradisplay). Der Knopf „Profil an
+                    // diesen Adapter binden" bleibt daneben als Reparaturweg bestehen.
+                    if (!guided && freshSsid is not null && freshPassword is not null)
+                    {
+                        guided = true;
+                        var chosen = OnUi(() => AdapterCombo.SelectedItem as NetworkAdapterInfo);
+                        if (chosen is null)
+                        {
+                            Log(Loc.T("Set_LogAdapterMissing"));
+                        }
+                        else
+                        {
+                            Log(Loc.F("Set_LogAdapterAuto", chosen.Name, freshSsid));
+                            await BindCameraProfileAsync(chosen, freshSsid, freshPassword);
+                        }
+                    }
+                    else if (!guided && simulate)
+                    {
+                        guided = true;
+                        Log(Loc.T("Set_LogAutoSkippedSimulation"));
+                    }
                 }
             }
         }
@@ -323,6 +436,14 @@ public partial class SettingsWindow : Window
             Dispatcher.BeginInvoke(action);
         }
     }
+
+    /// <summary>
+    /// Wie <see cref="Ui"/>, aber synchron und mit Rueckgabewert. Der gefuehrte Ablauf nach dem
+    /// Pairing laeuft moeglicherweise auf einem Threadpool-Thread (der BLE-Transport reicht
+    /// Benachrichtigungen von dort durch) und muss den gewaehlten Adapter trotzdem VOR dem naechsten
+    /// Schritt kennen — mit <c>BeginInvoke</c> waere das ein Wettlauf.
+    /// </summary>
+    private T OnUi<T>(Func<T> func) => Dispatcher.CheckAccess() ? func() : Dispatcher.Invoke(func);
 
     private void Log(string message) => Ui(() =>
     {

@@ -152,7 +152,7 @@ beide liegen auch im Release-Archiv und neben dem Client in `help\`.
 Das Release-Archiv selbst bauen:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.2.8
+powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.2.9
 ```
 
 ## Zwei Kameras, zwei Adapter
@@ -346,6 +346,7 @@ LAN behält.
 | 30 | Instant-Replay am PC: die letzten Sekunden liegen im Speicher des Dienstes und werden auf Knopfdruck als Clip geschrieben (`--replay-seconds`, Knopf **Replay speichern** oder `Strg+Umschalt+R`, `POST /api/replay/save`, `Replay` in `/api/status`); Remux nach MP4/hvc1 ohne Neukodieren | ✅ am Gerät ausgelöst (06.12.2026, `--replay-seconds 15`): der Clip hat 14,95 s / 448 Frames und dekodiert fehlerfrei (hvc1, 1280×720, 29,97 fps); dabei ein Fehler in der Pufferlogik gefunden und behoben — `Take()` begann am neuesten Keyframe statt am ältesten im Fenster, der Clip enthielt dadurch nur 0,0 s bzw. 1,3 s (1.2.8) |
 
 | 31 | Oberfläche: drei Layouts (**Assistent** — drei große Knöpfe vorn, der Rest unter *Mehr* —, **Cockpit** — das volle Brett mit Reitern Kamera/Bild/Diagnose/Protokoll —, **Studio** — Steuerung links, großes Vorschaubild rechts), eine **Farbwelt** (Wie Windows/Hell/Dunkel, dunkle Titelleiste, vor dem ersten Fenster angewandt) und **Zurücksetzen** in jedem Einstellungsfenster (nur die Felder dieses Fensters, die Kopplung mit der Kamera bleibt, geschrieben wird erst mit *Speichern*) | ✅ fertig (1.2.8) |
+| 32 | Kopplung und WLAN-Bindung: nach dem Pairing wird das Windows-WLAN-Profil der Kamera auf **genau einen** Adapter gebunden und von allen anderen entfernt; ein fremdes Kamera-Profil auf dem Zieladapter wird gemeldet statt still benutzt (beide Kameras sind `192.168.42.1`, unterschieden wird nur ueber den Adapter); Erfolg wird im Profilspeicher **nachgelesen**, weil netsh auch dann „erfolgreich" meldet, wenn nichts gespeichert wurde. Dazu zwei Oberflaechen-Fehler behoben: der Kamerawechsel bindet die Vorschau neu (vorher malte die vorige Kamera weiter ins gemeinsame Bild, solange die neue keinen Status hatte — Bild von Kamera 2 im Profil von Kamera 1, waehrend deren Dienst stand), und **Logs exportieren** liegt jetzt auch in der Unterleiste neben *Jetzt pruefen* und *Deinstallieren* (in jeder der drei Oberflaechen erreichbar) | ✅ fertig (1.2.9) |
 
 Die Phasen 0–5 sind gegen eine echte Luna Ultra verifiziert: BLE-Bootstrap und
 WLAN-Beitritt an der echten Hardware, danach Live-HEVC-Demux, Decode
@@ -392,7 +393,7 @@ kein Geometrie-Problem, sondern Doppelbetrieb.
 
 ```bash
 dotnet build
-dotnet test          # 547 Tests, inkl. echter HEVC-Roundtrip, mit ffprobe verifiziert
+dotnet test          # 574 Tests, inkl. echter HEVC-Roundtrip, mit ffprobe verifiziert
 ```
 
 ## Session-Hygiene (warum der Gimbal wach bleibt)

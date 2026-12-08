@@ -140,7 +140,7 @@ both ship in the release archive and next to the client in `help\`.
 Rebuilding the release archive yourself:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.2.8
+powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.2.9
 ```
 
 ## Two cameras, two adapters
@@ -325,6 +325,7 @@ carries a `192.168.42.0/24` route, so the main adapter keeps internet/LAN.
 | 30 | Instant replay on the PC: the last seconds sit in the service's memory and are written to a clip at the press of a button (`--replay-seconds`, **Save replay** button or `Ctrl+Shift+R`, `POST /api/replay/save`, `Replay` in `/api/status`); remux to MP4/hvc1 without re-encoding | ✅ triggered against the camera (2026-12-06, `--replay-seconds 15`): the clip holds 14.95 s / 448 frames and decodes without errors (hvc1, 1280×720, 29.97 fps); doing so turned up a fault in the buffer logic that is now fixed — `Take()` started at the newest keyframe instead of the oldest one inside the window, so the clip only held 0.0 s / 1.3 s (1.2.8) |
 
 | 31 | Interface: three layouts (**Assistant** — three big buttons in front, the rest under *More* —, **Cockpit** — the full board with camera/image/diagnostics/log tabs —, **Studio** — control left, big preview right), a **colour world** (system/light/dark, dark title bars, applied before the first window) and **Reset to defaults** in every settings window (that window's fields only, the camera link kept, written only on *Save*) | ✅ done (1.2.8) |
+| 32 | Coupling and WLAN binding: after pairing, the camera's Windows WLAN profile is bound to **exactly one** adapter and removed from every other; a foreign camera profile on the target adapter is reported instead of silently used (both cameras are `192.168.42.1`, only the adapter tells them apart); success is decided by re-reading the profile store, because netsh reports "successful" even when nothing was saved. Two interface faults fixed with it: switching the camera re-binds the preview (before, the previous camera kept painting into the shared image while the new one had no status yet — camera 2's picture in camera 1's profile while its service was down), and **Logs export** now also sits in the footer next to *Check for updates* and *Uninstall* (reachable in all three layouts) | ✅ done (1.2.9) |
 
 Phases 0–5 are verified against a real Luna Ultra: BLE bootstrap and Wi-Fi join on
 the real hardware, then live HEVC demux, decode (720p30) into the
@@ -369,7 +370,7 @@ geometry problem but double operation.
 
 ```bash
 dotnet build
-dotnet test          # 547 tests, incl. a real HEVC round trip verified with ffprobe
+dotnet test          # 574 tests, incl. a real HEVC round trip verified with ffprobe
 ```
 
 ## Session hygiene (why the gimbal stays awake)

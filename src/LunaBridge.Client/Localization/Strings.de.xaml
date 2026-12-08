@@ -312,6 +312,13 @@
     <sys:String x:Key="Set_LogAdapterMissing">Kein WLAN-Adapter gewaehlt.</sys:String>
     <sys:String x:Key="Set_LogAdapterNotWireless">"{0}" ist kein WLAN-Adapter — Profil nicht geschrieben.</sys:String>
     <sys:String x:Key="Set_LogAdapterNoCredentials">SSID oder Passwort fehlen — zuerst koppeln.</sys:String>
+    <sys:String x:Key="Set_LogAdapterAuto">Kopplung abgeschlossen — richte jetzt "{1}" auf "{0}" ein (SSID und Schluessel kommen gerade aus der Kamera).</sys:String>
+    <sys:String x:Key="Set_LogAutoSkippedSimulation">Simulation: kein WLAN-Profil geschrieben (erfundene Zugangsdaten).</sys:String>
+    <sys:String x:Key="Set_LogForeignProfile">"{0}" traegt auch das Profil einer anderen Kamera ({1}) — ein Adapter darf nur eine Kamera bedienen.</sys:String>
+    <sys:String x:Key="Set_AdapterForeignProfile">Achtung: auf diesem Adapter liegt noch ein fremdes Kamera-Profil ({0}).</sys:String>
+    <sys:String x:Key="Set_LogJoin">Baue die Verbindung auf "{0}" auf …</sys:String>
+    <sys:String x:Key="Set_LogJoinOk">"{0}" ist verbunden ({1}).</sys:String>
+    <sys:String x:Key="Set_LogJoinFailed">"{0}" ist noch nicht verbunden ({1}) — der Dienst zieht das WLAN selbst nach.</sys:String>
 
     <!-- Mehrere Kameras: Auswahl und Sammelzeile im Hauptfenster -->
     <sys:String x:Key="Lb_ActiveCamera">Kamera steuern:</sys:String>
