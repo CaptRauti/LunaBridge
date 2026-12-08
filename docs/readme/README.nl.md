@@ -1,6 +1,6 @@
 # LunaBridge
 
-[Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [**Nederlands**](README.nl.md) | [English](README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Ελληνικά](README.el.md) | [Magyar](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [Lietuvių](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
+[Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [**Nederlands**](README.nl.md) | [English](../../README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Ελληνικά](README.el.md) | [Magyar](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [Lietuvių](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
 
 **Je Insta360 Luna Ultra als een gewone Windows-camera — via Wi-Fi, zonder capture-kaart, zonder HDMI, geen
 telefoon ertussen.** Beeld *en* bediening tegelijk op de pc, in de software die je al
@@ -11,7 +11,7 @@ gebruikt: gimbal, zoom met objectiefkeuze, belichting, witbalans, opname, deep t
 > hier alleen ter identificatie gebruikt. Er wordt geen Insta360 SDK gebruikt.
 
 <p align="center">
-  <img src="docs/images/lunabridge-client.png" alt="LunaBridge op Windows" width="640">
+  <img src="../images/lunabridge-client.png" alt="LunaBridge op Windows" width="640">
 </p>
 
 ## Wat het je oplevert
@@ -132,9 +132,9 @@ herhaalt de verbinding één keer per minuut zolang er geen beeld binnenkomt —
 de app; die werkt op de Wi-Fi van de camera, waar geen internet is.
 
 De binaire bestanden zijn niet ondertekend, dus SmartScreen waarschuwt één keer — dat is te verwachten.
-Stap-voor-stap instructies, diagnose en verwijderen: [installatiegids (Engels)](packaging/install/README-INSTALL.en.md) · [Deutsch](packaging/install/README-INSTALL.md).
+Stap-voor-stap instructies, diagnose en verwijderen: [installatiegids (Engels)](../../packaging/install/README-INSTALL.en.md) · [Deutsch](../../packaging/install/README-INSTALL.md).
 Volledige handleiding (van installatie tot verwijderen, elk venster en elke melding):
-[**User Manual (PDF)**](docs/User-Manual.pdf) · [**Bedienungsanleitung (PDF, Deutsch)**](docs/Bedienungsanleitung.pdf) —
+[**User Manual (PDF)**](../User-Manual.pdf) · [**Bedienungsanleitung (PDF, Deutsch)**](../Bedienungsanleitung.pdf) —
 beide worden meegeleverd in het release-archief en naast de client in `help\`.
 
 Het release-archief zelf opnieuw bouwen:
@@ -152,7 +152,7 @@ gebonden.
 1. Verbind met de eerste camera via de eerste adapter, voer `Install.cmd` uit (camera 1 → virtuele camera
    `LunaBridge Virtual Camera`).
 2. Verbind met de tweede camera via de tweede adapter en voer dan
-   [`scripts/install-lunabridge2.ps1`](scripts/install-lunabridge2.ps1) **verhoogd** uit
+   [`scripts/install-lunabridge2.ps1`](../../scripts/install-lunabridge2.ps1) **verhoogd** uit
    (camera 2 → `LunaBridge 2 Virtual Camera`).
 3. Kies in de LunaBridge-client de camera bovenaan: de regel **Wi-Fi-adapter** toont in welk
    netwerk *die* camera zit (`WLAN 4 (ifIndex 46)`), zodat twee camera's niet verwisseld kunnen worden.
@@ -179,7 +179,7 @@ geïsoleerde AP-subnet `192.168.42.0/24` van de camera.
 
 ## Beeldkwaliteit (opschaling, GPU-decodering, verscherping)
 
-Ontwerp, metingen en wat is weggelaten: [`docs/design/upscaling-and-image-quality.md`](docs/design/upscaling-and-image-quality.md).
+Ontwerp, metingen en wat is weggelaten: [`docs/design/upscaling-and-image-quality.md`](../design/upscaling-and-image-quality.md).
 
 De camera stuurt 720p via Wi-Fi; de service decodeert HEVC en schrijft NV12-frames naar de gedeelde
 ring die de virtuele camera en NDI lezen. **Hoe** dat gebeurt, is een instelling van de service, niet een
@@ -333,7 +333,7 @@ gedeelde ring en een ffmpeg-capture van de DirectShow-virtuele camera.
 
 **Meerdere camera's werken:** elk met zijn eigen service op zijn eigen adapter — zie
 [Twee camera's, twee adapters](#two-cameras-two-adapters); ontwerp in
-[`docs/design/multi-camera-and-cross-platform.md`](docs/design/multi-camera-and-cross-platform.md).
+[`docs/design/multi-camera-and-cross-platform.md`](../design/multi-camera-and-cross-platform.md).
 
 ## Wanneer het beeld scheef of kleurloos aankomt
 
@@ -459,4 +459,4 @@ me trakteren op een koffie — dat houdt het protocolwerk gaande:
 
 ## Licentie
 
-Apache-2.0 — zie [LICENSE](LICENSE). Copyright 2026 CaptRauti.
+Apache-2.0 — zie [LICENSE](../../LICENSE). Copyright 2026 CaptRauti.

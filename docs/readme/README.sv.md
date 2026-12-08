@@ -1,6 +1,6 @@
 # LunaBridge
 
-[Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Ελληνικά](README.el.md) | [Magyar](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [Lietuvių](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [**Svenska**](README.sv.md)
+[Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](../../README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Ελληνικά](README.el.md) | [Magyar](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [Lietuvių](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [**Svenska**](README.sv.md)
 
 **Din Insta360 Luna Ultra som en vanlig Windows-kamera — över Wi-Fi, inget capture-kort, ingen
 HDMI, ingen telefon i kedjan.** Bild *och* kontroll på datorn samtidigt, i programvaran du redan
@@ -12,7 +12,7 @@ liveförhandsvisning.
 > och används här endast för identifiering. Ingen Insta360 SDK används.
 
 <p align="center">
-  <img src="docs/images/lunabridge-client.png" alt="LunaBridge på Windows" width="640">
+  <img src="../images/lunabridge-client.png" alt="LunaBridge på Windows" width="640">
 </p>
 
 ## Det här ger det dig
@@ -135,9 +135,9 @@ datorn. **Anslut Wi-Fi** i klienten gör samma sak på begäran, och **Hjälp** 
 steg i appen; den fungerar på kamerans Wi-Fi, där det inte finns något internet.
 
 Binärfilerna är osigneras, så SmartScreen varnar en gång — förväntat.
-Steg-för-steg-instruktioner, diagnostik och avinstallation: [installationsguide (engelska)](packaging/install/README-INSTALL.en.md) · [tyska](packaging/install/README-INSTALL.md).
+Steg-för-steg-instruktioner, diagnostik och avinstallation: [installationsguide (engelska)](../../packaging/install/README-INSTALL.en.md) · [tyska](../../packaging/install/README-INSTALL.md).
 Fullständig handbok (installation till avinstallation, varje fönster och meddelande):
-[**Användarhandbok (PDF)**](docs/User-Manual.pdf) · [**Handbok (PDF, tyska)**](docs/Bedienungsanleitung.pdf) —
+[**Användarhandbok (PDF)**](../User-Manual.pdf) · [**Handbok (PDF, tyska)**](../Bedienungsanleitung.pdf) —
 båda medföljer i release-arkivet och bredvid klienten i `help\`.
 
 Bygga om release-arkivet själv:
@@ -154,7 +154,7 @@ Varje Luna Ultra får **sin egen Wi-Fi-adapter** och **sin egen tjänst**. Båda
 1. Anslut den första kameran med den första adaptern, kör `Install.cmd` (kamera 1 → virtuell kamera
    `LunaBridge Virtual Camera`).
 2. Anslut den andra kameran med den andra adaptern och kör sedan
-   [`scripts/install-lunabridge2.ps1`](scripts/install-lunabridge2.ps1) **som förhöjd**
+   [`scripts/install-lunabridge2.ps1`](../../scripts/install-lunabridge2.ps1) **som förhöjd**
    (kamera 2 → `LunaBridge 2 Virtual Camera`).
 3. I LunaBridge-klienten väljer du kameran högst upp: raden **Wi-Fi-adapter** visar vilket
    nätverk *den* kameran sitter på (`WLAN 4 (ifIndex 46)`) så att två kameror inte kan blandas ihop.
@@ -181,7 +181,7 @@ isolerade AP-subnät `192.168.42.0/24`.
 
 ## Bildkvalitet (uppskalning, GPU-avkodning, skärpa)
 
-Design, mätningar och vad som lämnats utanför: [`docs/design/upscaling-and-image-quality.md`](docs/design/upscaling-and-image-quality.md).
+Design, mätningar och vad som lämnats utanför: [`docs/design/upscaling-and-image-quality.md`](../design/upscaling-and-image-quality.md).
 
 Kameran skickar 720p över Wi-Fi; tjänsten avkodar HEVC och skriver NV12-bildrutor till den delade
 ringen som den virtuella kameran och NDI läser. **Hur** det sker är en inställning hos tjänsten,
@@ -334,7 +334,7 @@ delade ringen och en ffmpeg-infångning från den virtuella DirectShow-kameran.
 
 **Flera kameror fungerar:** var och en med sin egen tjänst på sin egen adapter — se
 [Två kameror, två adaptrar](#two-cameras-two-adapters); design i
-[`docs/design/multi-camera-and-cross-platform.md`](docs/design/multi-camera-and-cross-platform.md).
+[`docs/design/multi-camera-and-cross-platform.md`](../design/multi-camera-and-cross-platform.md).
 
 ## När bilden kommer sned eller färglös
 
@@ -459,4 +459,4 @@ bjuda mig på en kaffe — det är vad som håller protokollarbetet igång:
 
 ## Licens
 
-Apache-2.0 — se [LICENSE](LICENSE). Copyright 2026 CaptRauti.
+Apache-2.0 — se [LICENSE](../../LICENSE). Copyright 2026 CaptRauti.

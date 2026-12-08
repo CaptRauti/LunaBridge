@@ -1,6 +1,6 @@
 # LunaBridge
 
-[Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Ελληνικά](README.el.md) | [Magyar](README.hu.md) | [Gaeilge](README.ga.md) | [**Italiano**](README.it.md) | [Latviešu](README.lv.md) | [Lietuvių](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
+[Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](../../README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Ελληνικά](README.el.md) | [Magyar](README.hu.md) | [Gaeilge](README.ga.md) | [**Italiano**](README.it.md) | [Latviešu](README.lv.md) | [Lietuvių](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
 
 **La tua Insta360 Luna Ultra come una normale fotocamera di Windows — via Wi-Fi, nessuna scheda di
 acquisizione, nessun HDMI, nessun telefono nel mezzo.** Immagine *e* controllo sul PC allo stesso tempo, nel
@@ -11,7 +11,7 @@ software che usi già: gimbal, zoom con scelta dell'obiettivo, esposizione, bila
 > usati qui solo per identificazione. Nessun SDK Insta360 viene utilizzato.
 
 <p align="center">
-  <img src="docs/images/lunabridge-client.png" alt="LunaBridge su Windows" width="640">
+  <img src="../images/lunabridge-client.png" alt="LunaBridge su Windows" width="640">
 </p>
 
 ## Cosa offre
@@ -132,9 +132,9 @@ la connessione una volta al minuto finché non arriva alcuna immagine — così 
 l'app; funziona sul Wi-Fi della fotocamera, dove non c'è internet.
 
 I binari non sono firmati, quindi SmartScreen avviserà una volta — previsto.
-Istruzioni passo passo, diagnostica e disinstallazione: [guida all'installazione (inglese)](packaging/install/README-INSTALL.en.md) · [Deutsch](packaging/install/README-INSTALL.md).
+Istruzioni passo passo, diagnostica e disinstallazione: [guida all'installazione (inglese)](../../packaging/install/README-INSTALL.en.md) · [Deutsch](../../packaging/install/README-INSTALL.md).
 Manuale operativo completo (dall'installazione alla disinstallazione, ogni finestra e messaggio):
-[**Manuale utente (PDF)**](docs/User-Manual.pdf) · [**Bedienungsanleitung (PDF, Deutsch)**](docs/Bedienungsanleitung.pdf) —
+[**Manuale utente (PDF)**](../User-Manual.pdf) · [**Bedienungsanleitung (PDF, Deutsch)**](../Bedienungsanleitung.pdf) —
 entrambi sono forniti nell'archivio della release e accanto al client in `help\`.
 
 Ricostruire da sé l'archivio della release:
@@ -152,7 +152,7 @@ legato.
 1. Connetti la prima fotocamera con la prima scheda, esegui `Install.cmd` (fotocamera 1 → fotocamera virtuale
    `LunaBridge Virtual Camera`).
 2. Connetti la seconda fotocamera con la seconda scheda, quindi esegui
-   [`scripts/install-lunabridge2.ps1`](scripts/install-lunabridge2.ps1) **con privilegi elevati**
+   [`scripts/install-lunabridge2.ps1`](../../scripts/install-lunabridge2.ps1) **con privilegi elevati**
    (fotocamera 2 → `LunaBridge 2 Virtual Camera`).
 3. Nel client LunaBridge scegli in alto la fotocamera: la riga **Scheda Wi-Fi** mostra su quale
    rete si trova *quella* fotocamera (`WLAN 4 (ifIndex 46)`) così due fotocamere non possono essere confuse.
@@ -179,7 +179,7 @@ manuale, sezione 17. I ricevitori NDI devono cercare sulla normale LAN/WLAN — 
 
 ## Qualità immagine (upscaling, decodifica GPU, nitidezza)
 
-Progettazione, misurazioni e ciò che è stato tralasciato: [`docs/design/upscaling-and-image-quality.md`](docs/design/upscaling-and-image-quality.md).
+Progettazione, misurazioni e ciò che è stato tralasciato: [`docs/design/upscaling-and-image-quality.md`](../design/upscaling-and-image-quality.md).
 
 La fotocamera invia 720p via Wi-Fi; il servizio decodifica HEVC e scrive fotogrammi NV12 nel ring
 condiviso che la fotocamera virtuale e NDI leggono. **Come** ciò avvenga è un'impostazione del servizio, non un
@@ -333,7 +333,7 @@ ring condiviso e un'acquisizione ffmpeg dalla fotocamera virtuale DirectShow.
 
 **Più fotocamere funzionano:** ognuna con il proprio servizio sulla propria scheda — vedi
 [Due fotocamere, due adattatori](#two-cameras-two-adapters); progettazione in
-[`docs/design/multi-camera-and-cross-platform.md`](docs/design/multi-camera-and-cross-platform.md).
+[`docs/design/multi-camera-and-cross-platform.md`](../design/multi-camera-and-cross-platform.md).
 
 ## Quando l'immagine arriva inclinata o senza colore
 
@@ -459,4 +459,4 @@ offrirmi un caffè — è ciò che fa andare avanti il lavoro sul protocollo:
 
 ## Licenza
 
-Apache-2.0 — vedi [LICENSE](LICENSE). Copyright 2026 CaptRauti.
+Apache-2.0 — vedi [LICENSE](../../LICENSE). Copyright 2026 CaptRauti.

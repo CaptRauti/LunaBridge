@@ -1,6 +1,6 @@
 # LunaBridge
 
-[Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Ελληνικά](README.el.md) | [Magyar](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [**Latviešu**](README.lv.md) | [Lietuvių](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
+[Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](../../README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Ελληνικά](README.el.md) | [Magyar](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [**Latviešu**](README.lv.md) | [Lietuvių](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
 
 **Jūsu Insta360 Luna Ultra kā parasta Windows kamera — pa Wi-Fi, bez uztveršanas kartes, bez HDMI, bez
 telefona ķēdē.** Attēls *un* vadība vienlaikus datorā, programmatūrā, ko jau lietojat: gimbals, tālummaiņa
@@ -11,7 +11,7 @@ ar objektīva izvēli, ekspozīcija, baltā balanss, ieraksts, Deep Tracking, ti
 > kas šeit izmantotas tikai identifikācijai. Netiek izmantots neviens Insta360 SDK.
 
 <p align="center">
-  <img src="docs/images/lunabridge-client.png" alt="LunaBridge uz Windows" width="640">
+  <img src="../images/lunabridge-client.png" alt="LunaBridge uz Windows" width="640">
 </p>
 
 ## Ko tas jums dod
@@ -132,9 +132,9 @@ pievienošanos reizi minūtē, kamēr vien attēls netiek saņemts — tāpēc k
 lietotnē; tā darbojas kameras Wi-Fi tīklā, kur nav interneta.
 
 Binārie faili nav parakstīti, tāpēc SmartScreen vienreiz brīdinās — tas ir sagaidāms.
-Soli pa solim instrukcijas, diagnostika un atinstalēšana: [instalācijas pamācība (angļu)](packaging/install/README-INSTALL.en.md) · [vācu](packaging/install/README-INSTALL.md).
+Soli pa solim instrukcijas, diagnostika un atinstalēšana: [instalācijas pamācība (angļu)](../../packaging/install/README-INSTALL.en.md) · [vācu](../../packaging/install/README-INSTALL.md).
 Pilnā lietošanas rokasgrāmata (no instalācijas līdz atinstalēšanai, katrs logs un ziņojums):
-[**Lietotāja rokasgrāmata (PDF)**](docs/User-Manual.pdf) · [**Rokasgrāmata (PDF, vācu)**](docs/Bedienungsanleitung.pdf) —
+[**Lietotāja rokasgrāmata (PDF)**](../User-Manual.pdf) · [**Rokasgrāmata (PDF, vācu)**](../Bedienungsanleitung.pdf) —
 abas tiek piegādātas laidiena arhīvā un blakus klientam mapē `help\`.
 
 Laidiena arhīva pārbūve pašam:
@@ -152,7 +152,7 @@ piesaistīts.
 1. Pievienojiet pirmo kameru ar pirmo adapteri, izpildiet `Install.cmd` (kamera 1 → virtuālā kamera
    `LunaBridge Virtual Camera`).
 2. Pievienojiet otro kameru ar otro adapteri, pēc tam izpildiet
-   [`scripts/install-lunabridge2.ps1`](scripts/install-lunabridge2.ps1) **ar paaugstinātām tiesībām**
+   [`scripts/install-lunabridge2.ps1`](../../scripts/install-lunabridge2.ps1) **ar paaugstinātām tiesībām**
    (kamera 2 → `LunaBridge 2 Virtual Camera`).
 3. LunaBridge klientā augšpusē izvēlieties kameru: rinda **Wi-Fi adapteris** parāda, kurā
    tīklā atrodas *šī* kamera (`WLAN 4 (ifIndex 46)`), lai divas kameras nevarētu sajaukt.
@@ -179,7 +179,7 @@ izolētajā AP apakštīklā `192.168.42.0/24`.
 
 ## Attēla kvalitāte (mērogošana uz augšu, GPU dekodēšana, asināšana)
 
-Dizains, mērījumi un tas, kas tika izlaists: [`docs/design/upscaling-and-image-quality.md`](docs/design/upscaling-and-image-quality.md).
+Dizains, mērījumi un tas, kas tika izlaists: [`docs/design/upscaling-and-image-quality.md`](../design/upscaling-and-image-quality.md).
 
 Kamera sūta 720p pa Wi-Fi; pakalpojums dekodē HEVC un ieraksta NV12 kadrus koplietotajā
 gredzenā, ko nolasa virtuālā kamera un NDI. **Kā** tas notiek, ir pakalpojuma iestatījums, nevis
@@ -333,7 +333,7 @@ koplietoto gredzenu un ffmpeg uztveršana no DirectShow virtuālās kameras.
 
 **Vairākas kameras darbojas:** katra ar savu pakalpojumu uz sava adaptera — sk.
 [Divas kameras, divi adapteri](#two-cameras-two-adapters); dizains —
-[`docs/design/multi-camera-and-cross-platform.md`](docs/design/multi-camera-and-cross-platform.md).
+[`docs/design/multi-camera-and-cross-platform.md`](../design/multi-camera-and-cross-platform.md).
 
 ## Kad attēls pienāk šķībs vai bezkrāsains
 
@@ -459,4 +459,4 @@ nopirkt man kafiju — tas ir tas, kas uztur protokola darbu:
 
 ## Licence
 
-Apache-2.0 — sk. [LICENSE](LICENSE). Copyright 2026 CaptRauti.
+Apache-2.0 — sk. [LICENSE](../../LICENSE). Copyright 2026 CaptRauti.

@@ -1,6 +1,6 @@
 # LunaBridge
 
-[Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Ελληνικά](README.el.md) | [Magyar](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [**Lietuvių**](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
+[Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](../../README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Ελληνικά](README.el.md) | [Magyar](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [**Lietuvių**](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
 
 **Jūsų Insta360 Luna Ultra kaip įprasta Windows kamera — per Wi-Fi, be vaizdo fiksavimo plokštės, be HDMI, be
 telefono tarpininko.** Vaizdas *ir* valdymas vienu metu kompiuteryje, tose programose, kurias jau
@@ -11,7 +11,7 @@ naudojate: stabilizatorius, priartinimas su objektyvo parinkimu, ekspozicija, ba
 > prekių ženklai, naudojami čia tik identifikavimui. Insta360 SDK nenaudojamas.
 
 <p align="center">
-  <img src="docs/images/lunabridge-client.png" alt="LunaBridge sistemoje Windows" width="640">
+  <img src="../images/lunabridge-client.png" alt="LunaBridge sistemoje Windows" width="640">
 </p>
 
 ## Ką tai duoda
@@ -132,9 +132,9 @@ prisijungimą kartą per minutę, kol neateina vaizdas — taigi kamera gali bū
 programėlėje; jis veikia kameros Wi-Fi tinkle, kur nėra interneto.
 
 Binariniai failai nepasirašyti, todėl SmartScreen perspės vieną kartą — tai normalu.
-Nuosekli instrukcija, diagnostika ir pašalinimas: [diegimo vadovas (anglų k.)](packaging/install/README-INSTALL.en.md) · [vokiečių k.](packaging/install/README-INSTALL.md).
+Nuosekli instrukcija, diagnostika ir pašalinimas: [diegimo vadovas (anglų k.)](../../packaging/install/README-INSTALL.en.md) · [vokiečių k.](../../packaging/install/README-INSTALL.md).
 Visas naudojimo vadovas (nuo diegimo iki pašalinimo, kiekvienas langas ir pranešimas):
-[**Naudotojo vadovas (PDF)**](docs/User-Manual.pdf) · [**Naudojimo instrukcija (PDF, vokiečių k.)**](docs/Bedienungsanleitung.pdf) —
+[**Naudotojo vadovas (PDF)**](../User-Manual.pdf) · [**Naudojimo instrukcija (PDF, vokiečių k.)**](../Bedienungsanleitung.pdf) —
 abu pateikiami laidos archyve ir šalia kliento kataloge `help\`.
 
 Laidos archyvo perrinkimas savo jėgomis:
@@ -152,7 +152,7 @@ yra prisirišusi.
 1. Prisijunkite prie pirmosios kameros su pirmuoju adapteriu, paleiskite `Install.cmd` (1-oji kamera → virtuali kamera
    `LunaBridge Virtual Camera`).
 2. Prisijunkite prie antrosios kameros su antruoju adapteriu, tada paleiskite
-   [`scripts/install-lunabridge2.ps1`](scripts/install-lunabridge2.ps1) **su administratoriaus teisėmis**
+   [`scripts/install-lunabridge2.ps1`](../../scripts/install-lunabridge2.ps1) **su administratoriaus teisėmis**
    (2-oji kamera → `LunaBridge 2 Virtual Camera`).
 3. LunaBridge kliente viršuje pasirinkite kamerą: eilutė **Wi-Fi adapteris** rodo, kuriame
    tinkle *ta* kamera yra (`WLAN 4 (ifIndex 46)`), kad dvi kameros nebūtų supainiotos.
@@ -179,7 +179,7 @@ prieigos taško potinkyje `192.168.42.0/24`.
 
 ## Vaizdo kokybė (didinimas, GPU dekodavimas, ryškinimas)
 
-Dizainas, matavimai ir tai, ko buvo atsisakyta: [`docs/design/upscaling-and-image-quality.md`](docs/design/upscaling-and-image-quality.md).
+Dizainas, matavimai ir tai, ko buvo atsisakyta: [`docs/design/upscaling-and-image-quality.md`](../design/upscaling-and-image-quality.md).
 
 Kamera per Wi-Fi siunčia 720p; tarnyba dekoduoja HEVC ir rašo NV12 kadrus į bendrą
 žiedą, kurį skaito virtuali kamera ir NDI. **Kaip** tai vyksta, yra tarnybos nustatymas, o ne
@@ -333,7 +333,7 @@ bendrą žiedą ir ffmpeg fiksavimas iš DirectShow virtualios kameros.
 
 **Veikia kelios kameros:** kiekviena su sava tarnyba savo adapteryje — žr.
 [Dvi kameros, du adapteriai](#two-cameras-two-adapters); dizainas
-[`docs/design/multi-camera-and-cross-platform.md`](docs/design/multi-camera-and-cross-platform.md).
+[`docs/design/multi-camera-and-cross-platform.md`](../design/multi-camera-and-cross-platform.md).
 
 ## Kai vaizdas ateina pasviręs arba be spalvų
 
@@ -458,4 +458,4 @@ nupirkti man kavos — būtent tai leidžia tęsti protokolo darbą:
 
 ## Licencija
 
-Apache-2.0 — žr. [LICENSE](LICENSE). Autorių teisės 2026 CaptRauti.
+Apache-2.0 — žr. [LICENSE](../../LICENSE). Autorių teisės 2026 CaptRauti.

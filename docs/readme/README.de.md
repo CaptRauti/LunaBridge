@@ -1,6 +1,6 @@
 # LunaBridge
 
-[Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [**Deutsch**](README.de.md) | [Ελληνικά](README.el.md) | [Magyar](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [Lietuvių](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
+[Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](../../README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [**Deutsch**](README.de.md) | [Ελληνικά](README.el.md) | [Magyar](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [Lietuvių](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
 
 **Ihre Insta360 Luna Ultra als ganz normale Windows-Kamera — über WLAN, ohne Capture-Karte, ohne
 HDMI, ohne Handy dazwischen.** Bild *und* Steuerung gleichzeitig am PC, in der Software, die Sie
@@ -13,7 +13,7 @@ Live-Vorschau.
 > Insta360-SDK verwendet.
 
 <p align="center">
-  <img src="docs/images/lunabridge-client.png" alt="LunaBridge unter Windows" width="640">
+  <img src="../images/lunabridge-client.png" alt="LunaBridge unter Windows" width="640">
 </p>
 
 ## Was Sie davon haben
@@ -144,9 +144,9 @@ wo es kein Internet gibt.
 
 Die Dateien sind nicht signiert, SmartScreen warnt deshalb einmal — das ist erwartet.
 Schritt-für-Schritt-Anleitung, Diagnose und Deinstallation:
-[Installationsanleitung](packaging/install/README-INSTALL.md) · [English](packaging/install/README-INSTALL.en.md).
+[Installationsanleitung](../../packaging/install/README-INSTALL.md) · [English](../../packaging/install/README-INSTALL.en.md).
 Vollständige Bedienungsanleitung (Installation bis Deinstallation, jedes Fenster, jede Meldung):
-[**Bedienungsanleitung (PDF)**](docs/Bedienungsanleitung.pdf) · [**User Manual (PDF, English)**](docs/User-Manual.pdf) —
+[**Bedienungsanleitung (PDF)**](../Bedienungsanleitung.pdf) · [**User Manual (PDF, English)**](../User-Manual.pdf) —
 beide liegen auch im Release-Archiv und neben dem Client in `help\`.
 
 Das Release-Archiv selbst bauen:
@@ -164,7 +164,7 @@ Adapter (`ifIndex`), an den der Dienst gebunden ist.
 1. Ersten Adapter mit der ersten Kamera verbinden, `Install.cmd` ausführen (Kamera 1 →
    virtuelle Kamera `LunaBridge Virtual Camera`).
 2. Zweiten Adapter mit der zweiten Kamera verbinden, dann
-   [`scripts/install-lunabridge2.ps1`](scripts/install-lunabridge2.ps1) **erhöht** starten
+   [`scripts/install-lunabridge2.ps1`](../../scripts/install-lunabridge2.ps1) **erhöht** starten
    (Kamera 2 → `LunaBridge 2 Virtual Camera`).
 3. Im LunaBridge-Client oben die Kamera wählen: die Zeile **WLAN-Adapter** zeigt, auf welchem
    Netz *diese* Kamera sitzt (`WLAN 4 (ifIndex 46)`), damit zwei Kameras nicht verwechselt
@@ -193,7 +193,7 @@ Kamera-AP-Subnetz `192.168.42.0/24`.
 
 ## Bildqualität (Hochskalieren, GPU-Dekodierung, Schärfe)
 
-Entwurf, Messungen und was bewusst nicht gebaut wurde: [`docs/design/upscaling-and-image-quality.md`](docs/design/upscaling-and-image-quality.md).
+Entwurf, Messungen und was bewusst nicht gebaut wurde: [`docs/design/upscaling-and-image-quality.md`](../design/upscaling-and-image-quality.md).
 
 Die Kamera liefert 720p über WLAN; der Dienst dekodiert HEVC und schreibt NV12-Bilder in den
 gemeinsamen Ring, aus dem die virtuelle Kamera und NDI lesen. **Wie** das passiert, ist eine
@@ -355,7 +355,7 @@ WLAN-Beitritt an der echten Hardware, danach Live-HEVC-Demux, Decode
 
 **Mehrere Kameras laufen:** jede mit eigenem Dienst auf eigenem Adapter — siehe
 [Zwei Kameras, zwei Adapter](#zwei-kameras-zwei-adapter); Entwurf in
-[`docs/design/multi-camera-and-cross-platform.md`](docs/design/multi-camera-and-cross-platform.md).
+[`docs/design/multi-camera-and-cross-platform.md`](../design/multi-camera-and-cross-platform.md).
 
 ## Wenn das Bild versetzt oder farblos ankommt
 
@@ -484,4 +484,4 @@ gespart hat, können Sie mir einen Kaffee spendieren — das hält die Protokoll
 
 ## Lizenz
 
-Apache-2.0 — siehe [LICENSE](LICENSE). Copyright 2026 CaptRauti.
+Apache-2.0 — siehe [LICENSE](../../LICENSE). Copyright 2026 CaptRauti.

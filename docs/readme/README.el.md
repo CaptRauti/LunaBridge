@@ -1,6 +1,6 @@
 # LunaBridge
 
-[Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [**Ελληνικά**](README.el.md) | [Magyar](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [Lietuvių](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
+[Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](../../README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [**Ελληνικά**](README.el.md) | [Magyar](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [Lietuvių](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
 
 **Η Insta360 Luna Ultra σας ως μια συνηθισμένη κάμερα των Windows — μέσω Wi-Fi, χωρίς κάρτα σύλληψης, χωρίς HDMI,
 χωρίς τηλέφωνο στη μέση.** Εικόνα *και* έλεγχος ταυτόχρονα στον υπολογιστή, στο λογισμικό που χρησιμοποιείτε ήδη:
@@ -11,7 +11,7 @@ gimbal, zoom με επιλογή φακού, έκθεση, ισορροπία λ
 > Inc. και χρησιμοποιούνται εδώ μόνο για αναγνώριση. Δεν χρησιμοποιείται κανένα Insta360 SDK.
 
 <p align="center">
-  <img src="docs/images/lunabridge-client.png" alt="LunaBridge στα Windows" width="640">
+  <img src="../images/lunabridge-client.png" alt="LunaBridge στα Windows" width="640">
 </p>
 
 ## Τι σας προσφέρει
@@ -132,10 +132,10 @@ gimbal να ακολουθεί το ρυθμιστικό άμεσα — χωρί
 έναν οδηγό έξι βημάτων μέσα στην εφαρμογή· λειτουργεί στο Wi-Fi της κάμερας, όπου δεν υπάρχει internet.
 
 Τα εκτελέσιμα είναι ανυπόγραφα, οπότε το SmartScreen θα προειδοποιήσει μία φορά — αναμενόμενο. Οδηγίες βήμα προς βήμα, διαγνωστικά
-και απεγκατάσταση: [οδηγός εγκατάστασης (Αγγλικά)](packaging/install/README-INSTALL.en.md) ·
-[Γερμανικά](packaging/install/README-INSTALL.md). Πλήρες εγχειρίδιο λειτουργίας (από την εγκατάσταση έως την απεγκατάσταση, κάθε
-παράθυρο και μήνυμα): [**Εγχειρίδιο χρήσης (PDF)**](docs/User-Manual.pdf) · [**Bedienungsanleitung (PDF,
-Γερμανικά)**](docs/Bedienungsanleitung.pdf) — και τα δύο αποστέλλονται στο αρχείο έκδοσης και δίπλα στο client στον φάκελο `help\`.
+και απεγκατάσταση: [οδηγός εγκατάστασης (Αγγλικά)](../../packaging/install/README-INSTALL.en.md) ·
+[Γερμανικά](../../packaging/install/README-INSTALL.md). Πλήρες εγχειρίδιο λειτουργίας (από την εγκατάσταση έως την απεγκατάσταση, κάθε
+παράθυρο και μήνυμα): [**Εγχειρίδιο χρήσης (PDF)**](../User-Manual.pdf) · [**Bedienungsanleitung (PDF,
+Γερμανικά)**](../Bedienungsanleitung.pdf) — και τα δύο αποστέλλονται στο αρχείο έκδοσης και δίπλα στο client στον φάκελο `help\`.
 
 Ανοικοδόμηση του αρχείου έκδοσης από εσάς:
 
@@ -152,7 +152,7 @@ powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.
 1. Συνδεθείτε στην πρώτη κάμερα με τον πρώτο προσαρμογέα, εκτελέστε το
    `Install.cmd` (κάμερα 1 → εικονική κάμερα `LunaBridge Virtual Camera`).
 2. Συνδεθείτε στη δεύτερη κάμερα με τον δεύτερο προσαρμογέα και μετά εκτελέστε
-   το [`scripts/install-lunabridge2.ps1`](scripts/install-lunabridge2.ps1)
+   το [`scripts/install-lunabridge2.ps1`](../../scripts/install-lunabridge2.ps1)
    **με δικαιώματα διαχειριστή** (κάμερα 2 → `LunaBridge 2 Virtual Camera`).
 3. Στο client του LunaBridge επιλέξτε την κάμερα στο πάνω μέρος: η γραμμή **Κάρτα Wi-Fi** δείχνει σε ποιο
    δίκτυο βρίσκεται *αυτή* η κάμερα (`WLAN 4 (ifIndex 46)`), ώστε δύο κάμερες να μην μπορούν να μπερδευτούν.
@@ -179,7 +179,7 @@ powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.
 
 ## Ποιότητα εικόνας (αναβάθμιση, αποκωδικοποίηση GPU, όξυνση)
 
-Σχεδιασμός, μετρήσεις και τι παραλείφθηκε: [`docs/design/upscaling-and-image-quality.md`](docs/design/upscaling-and-image-quality.md).
+Σχεδιασμός, μετρήσεις και τι παραλείφθηκε: [`docs/design/upscaling-and-image-quality.md`](../design/upscaling-and-image-quality.md).
 
 Η κάμερα στέλνει 720p μέσω Wi-Fi· η υπηρεσία αποκωδικοποιεί HEVC και γράφει καρέ
 NV12 στο κοινόχρηστο ring που διαβάζουν η εικονική κάμερα και το NDI. Το **πώς**
@@ -333,7 +333,7 @@ DirectShow όσο και η πηγή Media Foundation παίρνουν τώρα 
 
 **Πολλαπλές κάμερες λειτουργούν:** καθεμία με τη δική της υπηρεσία στον δικό της προσαρμογέα —
 δείτε [Δύο κάμερες, δύο προσαρμογείς](#two-cameras-two-adapters)· σχεδιασμός στο
-[`docs/design/multi-camera-and-cross-platform.md`](docs/design/multi-camera-and-cross-platform.md).
+[`docs/design/multi-camera-and-cross-platform.md`](../design/multi-camera-and-cross-platform.md).
 
 ## Όταν η εικόνα φτάνει λοξή ή άχρωμη
 
@@ -459,4 +459,4 @@ scripts/                  install/uninstall helpers (services, autostart)
 
 ## Άδεια
 
-Apache-2.0 — δείτε το [LICENSE](LICENSE). Copyright 2026 CaptRauti.
+Apache-2.0 — δείτε το [LICENSE](../../LICENSE). Copyright 2026 CaptRauti.

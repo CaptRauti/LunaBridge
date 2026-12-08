@@ -1,6 +1,6 @@
 # LunaBridge
 
-[Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [**Dansk**](README.da.md) | [Nederlands](README.nl.md) | [English](README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Ελληνικά](README.el.md) | [Magyar](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [Lietuvių](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
+[Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [**Dansk**](README.da.md) | [Nederlands](README.nl.md) | [English](../../README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Ελληνικά](README.el.md) | [Magyar](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [Lietuvių](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
 
 **Din Insta360 Luna Ultra som et almindeligt Windows-kamera — over Wi-Fi, intet capture-kort, ingen
 HDMI, ingen telefon i kredsen.** Billede *og* styring samtidig på pc'en, i den software du allerede
@@ -11,7 +11,7 @@ bruger: gimbal, zoom med valg af objektiv, eksponering, hvidbalance, optagelse, 
 > Vision Inc. og nævnes her udelukkende til identifikation. Der bruges ingen Insta360-SDK.
 
 <p align="center">
-  <img src="docs/images/lunabridge-client.png" alt="LunaBridge på Windows" width="640">
+  <img src="../images/lunabridge-client.png" alt="LunaBridge på Windows" width="640">
 </p>
 
 ## Hvad du får
@@ -132,9 +132,9 @@ start og gentager forbindelsen hvert minut, så længe der ikke kommer et billed
 vejledning i seks trin direkte i appen; den virker også på kameraets Wi-Fi, hvor der ikke er internet.
 
 Filerne er ikke signerede, så SmartScreen advarer én gang — det er forventet.
-Trin-for-trin-vejledning, diagnostik og afinstallation: [installationsvejledning (engelsk)](packaging/install/README-INSTALL.en.md) · [Deutsch](packaging/install/README-INSTALL.md).
+Trin-for-trin-vejledning, diagnostik og afinstallation: [installationsvejledning (engelsk)](../../packaging/install/README-INSTALL.en.md) · [Deutsch](../../packaging/install/README-INSTALL.md).
 Fuld betjeningsvejledning (fra installation til afinstallation, hvert vindue, hver meddelelse):
-[**User Manual (PDF)**](docs/User-Manual.pdf) · [**Bedienungsanleitung (PDF, Deutsch)**](docs/Bedienungsanleitung.pdf) —
+[**User Manual (PDF)**](../User-Manual.pdf) · [**Bedienungsanleitung (PDF, Deutsch)**](../Bedienungsanleitung.pdf) —
 begge ligger også i udgivelsesarkivet og ved siden af klienten i `help\`.
 
 Sådan bygger du udgivelsesarkivet selv:
@@ -152,7 +152,7 @@ adapter (`ifIndex`), som tjenesten er bundet til.
 1. Forbind den første adapter med det første kamera, kør `Install.cmd` (kamera 1 →
    virtuelt kamera `LunaBridge Virtual Camera`).
 2. Forbind den anden adapter med det andet kamera, start derefter
-   [`scripts/install-lunabridge2.ps1`](scripts/install-lunabridge2.ps1) **med forhøjede rettigheder**
+   [`scripts/install-lunabridge2.ps1`](../../scripts/install-lunabridge2.ps1) **med forhøjede rettigheder**
    (kamera 2 → `LunaBridge 2 Virtual Camera`).
 3. Vælg kameraet øverst i LunaBridge-klienten: rækken **Wi-Fi-adapter** viser, på hvilket
    netværk *dette* kamera sidder (`WLAN 4 (ifIndex 46)`), så to kameraer ikke forveksles.
@@ -179,7 +179,7 @@ Detaljer: vejledningens afsnit 17. NDI-modtagere skal søge i det normale LAN/WL
 
 ## Billedkvalitet (opskalering, GPU-dekodning, skarphed)
 
-Design, målinger og hvad der bevidst ikke blev bygget: [`docs/design/upscaling-and-image-quality.md`](docs/design/upscaling-and-image-quality.md).
+Design, målinger og hvad der bevidst ikke blev bygget: [`docs/design/upscaling-and-image-quality.md`](../design/upscaling-and-image-quality.md).
 
 Kameraet leverer 720p over Wi-Fi; tjenesten dekoder HEVC og skriver NV12-billeder ind i den
 fælles ring, som det virtuelle kamera og NDI læser fra. **Hvordan** det sker, er en
@@ -333,7 +333,7 @@ Wi-Fi-forbindelse på den rigtige hardware, derefter live-HEVC-demux, decode
 
 **Flere kameraer kører:** hver med egen tjeneste på egen adapter — se
 [To kameraer, to adaptere](#two-cameras-two-adapters); design i
-[`docs/design/multi-camera-and-cross-platform.md`](docs/design/multi-camera-and-cross-platform.md).
+[`docs/design/multi-camera-and-cross-platform.md`](../design/multi-camera-and-cross-platform.md).
 
 ## Når billedet ankommer forskudt eller farveløst
 
@@ -459,4 +459,4 @@ kan du give mig en kaffe — det holder protokolarbejdet i gang:
 
 ## Licens
 
-Apache-2.0 — se [LICENSE](LICENSE). Copyright 2026 CaptRauti.
+Apache-2.0 — se [LICENSE](../../LICENSE). Copyright 2026 CaptRauti.

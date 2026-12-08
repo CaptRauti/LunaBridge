@@ -1,6 +1,6 @@
 # LunaBridge
 
-[Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Ελληνικά](README.el.md) | [Magyar](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [Lietuvių](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [**Română**](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
+[Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](../../README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Ελληνικά](README.el.md) | [Magyar](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [Lietuvių](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [**Română**](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
 
 **Insta360 Luna Ultra a ta ca o cameră Windows obișnuită — prin Wi-Fi, fără placă de captură, fără HDMI, fără
 telefon în buclă.** Imagine *și* control pe PC în același timp, în software-ul pe care îl folosești deja:
@@ -11,7 +11,7 @@ gimbal, zoom cu alegerea obiectivului, expunere, balans de alb, înregistrare, u
 > folosite aici doar pentru identificare. Nu se folosește niciun Insta360 SDK.
 
 <p align="center">
-  <img src="docs/images/lunabridge-client.png" alt="LunaBridge pe Windows" width="640">
+  <img src="../images/lunabridge-client.png" alt="LunaBridge pe Windows" width="640">
 </p>
 
 ## Ce îți oferă
@@ -132,9 +132,9 @@ conectarea o dată pe minut cât timp nu sosește nicio imagine — astfel camer
 în interiorul aplicației; funcționează pe Wi-Fi-ul camerei, unde nu există internet.
 
 Binarele nu sunt semnate, așa că SmartScreen va avertiza o dată — de așteptat.
-Instrucțiuni pas cu pas, diagnosticare și dezinstalare: [ghid de instalare (engleză)](packaging/install/README-INSTALL.en.md) · [Germană](packaging/install/README-INSTALL.md).
+Instrucțiuni pas cu pas, diagnosticare și dezinstalare: [ghid de instalare (engleză)](../../packaging/install/README-INSTALL.en.md) · [Germană](../../packaging/install/README-INSTALL.md).
 Manual de utilizare complet (de la instalare până la dezinstalare, fiecare fereastră și mesaj):
-[**Manual de utilizare (PDF)**](docs/User-Manual.pdf) · [**Bedienungsanleitung (PDF, Deutsch)**](docs/Bedienungsanleitung.pdf) —
+[**Manual de utilizare (PDF)**](../User-Manual.pdf) · [**Bedienungsanleitung (PDF, Deutsch)**](../Bedienungsanleitung.pdf) —
 ambele sunt incluse în arhiva de versiune și lângă client în `help\`.
 
 Reconstruirea arhivei de versiune pe cont propriu:
@@ -151,7 +151,7 @@ Fiecare Luna Ultra primește **propriul adaptor Wi-Fi** și **propriul serviciu*
 1. Conectează prima cameră cu primul adaptor, rulează `Install.cmd` (camera 1 → camera virtuală
    `LunaBridge Virtual Camera`).
 2. Conectează a doua cameră cu al doilea adaptor, apoi rulează
-   [`scripts/install-lunabridge2.ps1`](scripts/install-lunabridge2.ps1) **cu drepturi de administrator**
+   [`scripts/install-lunabridge2.ps1`](../../scripts/install-lunabridge2.ps1) **cu drepturi de administrator**
    (camera 2 → `LunaBridge 2 Virtual Camera`).
 3. În clientul LunaBridge alege camera în partea de sus: rândul **Adaptor Wi-Fi** arată pe ce
    rețea se află *această* cameră (`WLAN 4 (ifIndex 46)`), astfel încât două camere nu pot fi confundate.
@@ -178,7 +178,7 @@ secțiunea 17 din manual. Receptorii NDI trebuie să caute în LAN/WLAN-ul norma
 
 ## Calitatea imaginii (scalare, decodare pe GPU, claritate)
 
-Proiectare, măsurători și ce a fost lăsat deoparte: [`docs/design/upscaling-and-image-quality.md`](docs/design/upscaling-and-image-quality.md).
+Proiectare, măsurători și ce a fost lăsat deoparte: [`docs/design/upscaling-and-image-quality.md`](../design/upscaling-and-image-quality.md).
 
 Camera trimite 720p prin Wi-Fi; serviciul decodează HEVC și scrie cadre NV12 în inelul
 partajat din care citesc camera virtuală și NDI. **Cum** se întâmplă asta este o setare a serviciului, nu o
@@ -332,7 +332,7 @@ inelul partajat și o captură ffmpeg de la camera virtuală DirectShow.
 
 **Mai multe camere funcționează:** fiecare cu propriul serviciu pe propriul adaptor — vezi
 [Două camere, două adaptoare](#two-cameras-two-adapters); proiectare în
-[`docs/design/multi-camera-and-cross-platform.md`](docs/design/multi-camera-and-cross-platform.md).
+[`docs/design/multi-camera-and-cross-platform.md`](../design/multi-camera-and-cross-platform.md).
 
 ## Când imaginea sosește strâmbă sau fără culoare
 
@@ -458,4 +458,4 @@ cumpăra o cafea — asta ține munca de protocol în mișcare:
 
 ## Licență
 
-Apache-2.0 — vezi [LICENSE](LICENSE). Copyright 2026 CaptRauti.
+Apache-2.0 — vezi [LICENSE](../../LICENSE). Copyright 2026 CaptRauti.

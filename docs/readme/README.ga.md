@@ -1,6 +1,6 @@
 # LunaBridge
 
-[Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Ελληνικά](README.el.md) | [Magyar](README.hu.md) | [**Gaeilge**](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [Lietuvių](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
+[Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](../../README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Ελληνικά](README.el.md) | [Magyar](README.hu.md) | [**Gaeilge**](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [Lietuvių](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
 
 **Do Insta360 Luna Ultra mar ghnáth-cheamara Windows — thar Wi-Fi, gan cárta gabhála, gan HDMI, gan
 fón sa lúb.** Pictiúr *agus* rialú ar an ríomhaire ag an am céanna, sna bogearraí a úsáideann tú
@@ -11,7 +11,7 @@ cheana: gimbal, zúmáil le rogha lionsa, nochtadh, iarmheáchan bán, taifeadad
 > a úsáidtear anseo chun sainaithne amháin. Ní úsáidtear aon SDK Insta360.
 
 <p align="center">
-  <img src="docs/images/lunabridge-client.png" alt="LunaBridge ar Windows" width="640">
+  <img src="../images/lunabridge-client.png" alt="LunaBridge ar Windows" width="640">
 </p>
 
 ## Cad a thugann sé duit
@@ -132,9 +132,9 @@ Déanann **Ceangail Wi-Fi** sa chliant an rud céanna ar iarratas, agus osclaío
 den aip; oibríonn sé ar Wi-Fi an cheamara, áit nach bhfuil aon idirlíon.
 
 Tá na dénártha gan síniú, mar sin tabharfaidh SmartScreen rabhadh uair amháin — rud a bhfuiltear ag súil leis.
-Treoracha céim ar chéim, diagnóisic agus díshuiteáil: [treoir suiteála (Béarla)](packaging/install/README-INSTALL.en.md) · [Deutsch](packaging/install/README-INSTALL.md).
+Treoracha céim ar chéim, diagnóisic agus díshuiteáil: [treoir suiteála (Béarla)](../../packaging/install/README-INSTALL.en.md) · [Deutsch](../../packaging/install/README-INSTALL.md).
 Lámhleabhar oibriúcháin iomlán (ó shuiteáil go díshuiteáil, gach fuinneog agus teachtaireacht):
-[**Lámhleabhar Úsáideora (PDF)**](docs/User-Manual.pdf) · [**Bedienungsanleitung (PDF, Deutsch)**](docs/Bedienungsanleitung.pdf) —
+[**Lámhleabhar Úsáideora (PDF)**](../User-Manual.pdf) · [**Bedienungsanleitung (PDF, Deutsch)**](../Bedienungsanleitung.pdf) —
 seoltar an dá cheann sa chartlann eisiúna agus in aice leis an gcliant i `help\`.
 
 An chartlann eisiúna a atógáil tú féin:
@@ -152,7 +152,7 @@ ceangailte leis.
 1. Ceangail leis an gcéad cheamara leis an gcéad oiriúnóir, rith `Install.cmd` (ceamara 1 → ceamara
    fíorúil `LunaBridge Virtual Camera`).
 2. Ceangail leis an dara ceamara leis an dara hoiriúnóir, ansin rith
-   [`scripts/install-lunabridge2.ps1`](scripts/install-lunabridge2.ps1) **ardaith**
+   [`scripts/install-lunabridge2.ps1`](../../scripts/install-lunabridge2.ps1) **ardaith**
    (ceamara 2 → `LunaBridge 2 Virtual Camera`).
 3. I gcliant LunaBridge roghnaigh an ceamara ag an mbarr: taispeánann an tsraith **Oiriúnóir Wi-Fi** cén
    líonra a bhfuil *an* ceamara sin air (`WLAN 4 (ifIndex 46)`) ionas nach féidir dhá cheamara a mheascadh.
@@ -179,7 +179,7 @@ d'fholíonra aonraithe AP an cheamara féin `192.168.42.0/24`.
 
 ## Cáilíocht íomhá (upscaling, díchódáil GPU, géarú)
 
-Dearadh, tomhais agus an rud a fágadh ar lár: [`docs/design/upscaling-and-image-quality.md`](docs/design/upscaling-and-image-quality.md).
+Dearadh, tomhais agus an rud a fágadh ar lár: [`docs/design/upscaling-and-image-quality.md`](../design/upscaling-and-image-quality.md).
 
 Seolann an ceamara 720p thar Wi-Fi; díchódaíonn an tseirbhís HEVC agus scríobhann sí frámaí NV12 isteach san fháinne
 roinnte a léann an ceamara fíorúil agus NDI. Is socrú na seirbhíse é **conas** a tharlaíonn sin, ní cosán
@@ -333,7 +333,7 @@ fháinne roinnte agus gabháil ffmpeg ón gceamara fhíorúil DirectShow.
 
 **Oibríonn ceamaraí iomadúla:** gach ceann lena sheirbhís féin ar a oiriúnóir féin — féach
 [Dhá cheamara, dhá oiriúnóir](#two-cameras-two-adapters); dearadh in
-[`docs/design/multi-camera-and-cross-platform.md`](docs/design/multi-camera-and-cross-platform.md).
+[`docs/design/multi-camera-and-cross-platform.md`](../design/multi-camera-and-cross-platform.md).
 
 ## Nuair a thagann an pictiúr claonta nó gan dath
 
@@ -459,4 +459,4 @@ cupán caife a cheannach dom — sin é a choinníonn obair an phrótacail ag du
 
 ## Ceadúnas
 
-Apache-2.0 — féach [LICENSE](LICENSE). Cóipcheart 2026 CaptRauti.
+Apache-2.0 — féach [LICENSE](../../LICENSE). Cóipcheart 2026 CaptRauti.

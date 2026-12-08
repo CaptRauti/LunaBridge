@@ -1,6 +1,6 @@
 # LunaBridge
 
-[Български](README.bg.md) | [Hrvatski](README.hr.md) | [**Čeština**](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Ελληνικά](README.el.md) | [Magyar](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [Lietuvių](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
+[Български](README.bg.md) | [Hrvatski](README.hr.md) | [**Čeština**](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](../../README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Ελληνικά](README.el.md) | [Magyar](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [Lietuvių](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
 
 **Vaše Insta360 Luna Ultra jako běžná kamera Windows — přes Wi-Fi, bez zachytávací karty, bez HDMI, bez
 telefonu ve smyčce.** Obraz *i* ovládání na PC zároveň, v softwaru, který už
@@ -11,7 +11,7 @@ používáte: gimbal, zoom s volbou objektivu, expozice, vyvážení bílé, nah
 > společnosti Arashi Vision Inc., zde použité pouze pro identifikaci. Není použit žádný SDK Insta360.
 
 <p align="center">
-  <img src="docs/images/lunabridge-client.png" alt="LunaBridge na Windows" width="640">
+  <img src="../images/lunabridge-client.png" alt="LunaBridge na Windows" width="640">
 </p>
 
 ## Co vám přináší
@@ -132,9 +132,9 @@ opakuje jednou za minutu, dokud obraz nepřijde — kamera tedy může být zapn
 průvodce v šesti krocích; funguje na Wi-Fi kamery, kde není internet.
 
 Binární soubory nejsou podepsané, takže SmartScreen jednou varuje — to je očekávané.
-Podrobné pokyny, diagnostika a odinstalace: [průvodce instalací (anglicky)](packaging/install/README-INSTALL.en.md) · [Deutsch](packaging/install/README-INSTALL.md).
+Podrobné pokyny, diagnostika a odinstalace: [průvodce instalací (anglicky)](../../packaging/install/README-INSTALL.en.md) · [Deutsch](../../packaging/install/README-INSTALL.md).
 Úplná příručka (od instalace po odinstalaci, každé okno a hlášení):
-[**Uživatelská příručka (PDF)**](docs/User-Manual.pdf) · [**Bedienungsanleitung (PDF, Deutsch)**](docs/Bedienungsanleitung.pdf) —
+[**Uživatelská příručka (PDF)**](../User-Manual.pdf) · [**Bedienungsanleitung (PDF, Deutsch)**](../Bedienungsanleitung.pdf) —
 obojí je součástí archivu vydání a vedle klienta ve složce `help\`.
 
 Vlastní sestavení archivu vydání:
@@ -152,7 +152,7 @@ vázána.
 1. Připojte první kameru přes první adaptér, spusťte `Install.cmd` (kamera 1 → virtuální kamera
    `LunaBridge Virtual Camera`).
 2. Připojte druhou kameru přes druhý adaptér a poté spusťte
-   [`scripts/install-lunabridge2.ps1`](scripts/install-lunabridge2.ps1) **se zvýšenými právy**
+   [`scripts/install-lunabridge2.ps1`](../../scripts/install-lunabridge2.ps1) **se zvýšenými právy**
    (kamera 2 → `LunaBridge 2 Virtual Camera`).
 3. V klientu LunaBridge zvolte kameru nahoře: řádek **adaptér Wi-Fi** ukazuje, v jaké
    síti *ta* kamera je (`WLAN 4 (ifIndex 46)`), takže dvě kamery nelze zaměnit.
@@ -179,7 +179,7 @@ podsíti přístupového bodu kamery `192.168.42.0/24`.
 
 ## Kvalita obrazu (zvětšování, dekódování na GPU, doostření)
 
-Návrh, měření a co bylo vynecháno: [`docs/design/upscaling-and-image-quality.md`](docs/design/upscaling-and-image-quality.md).
+Návrh, měření a co bylo vynecháno: [`docs/design/upscaling-and-image-quality.md`](../design/upscaling-and-image-quality.md).
 
 Kamera posílá přes Wi-Fi 720p; služba dekóduje HEVC a zapisuje snímky NV12 do sdíleného
 rindu, který čte virtuální kamera a NDI. **Jak** se to děje, je nastavení služby, nikoli
@@ -333,7 +333,7 @@ sdíleného ringu a zachytávání ffmpeg z virtuální kamery DirectShow.
 
 **Více kamer funguje:** každá s vlastní službou na vlastním adaptéru — viz
 [Dvě kamery, dva adaptéry](#two-cameras-two-adapters); návrh v
-[`docs/design/multi-camera-and-cross-platform.md`](docs/design/multi-camera-and-cross-platform.md).
+[`docs/design/multi-camera-and-cross-platform.md`](../design/multi-camera-and-cross-platform.md).
 
 ## Když obraz dorazí zkosený nebo bez barvy
 
@@ -459,4 +459,4 @@ mi koupit kávu — to je to, co drží práci na protokolu v chodu:
 
 ## Licence
 
-Apache-2.0 — viz [LICENSE](LICENSE). Copyright 2026 CaptRauti.
+Apache-2.0 — viz [LICENSE](../../LICENSE). Copyright 2026 CaptRauti.

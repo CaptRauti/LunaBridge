@@ -1,6 +1,6 @@
 # LunaBridge
 
-[Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Ελληνικά](README.el.md) | [Magyar](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [Lietuvių](README.lt.md) | [**Malti**](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
+[Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](../../README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Ελληνικά](README.el.md) | [Magyar](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [Lietuvių](README.lt.md) | [**Malti**](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
 
 **L-Insta360 Luna Ultra tiegħek bħala kamera ordinarja tal-Windows — bil-Wi-Fi, mingħajr capture card, mingħajr HDMI, mingħajr
 telefon fil-loop.** Stampa *u* kontroll fuq il-PC fl-istess ħin, fis-software li diġà tuża:
@@ -11,7 +11,7 @@ gimbal, zoom bl-għażla tal-lenti, espożizzjoni, bilanċ tal-abjad, rekording,
 > użati hawn biss għall-identifikazzjoni. L-ebda Insta360 SDK mhu użat.
 
 <p align="center">
-  <img src="docs/images/lunabridge-client.png" alt="LunaBridge on Windows" width="640">
+  <img src="../images/lunabridge-client.png" alt="LunaBridge on Windows" width="640">
 </p>
 
 ## X'jagħtik
@@ -132,9 +132,9 @@ t-tqabbid darba kull minuta sakemm tasal l-ebda immaġni — għalhekk il-kamera
 l-app; taħdem fuq il-Wi-Fi tal-kamera, fejn m'hemmx internet.
 
 Il-binaries mhumiex iffirmati, għalhekk SmartScreen javża darba — mistenni.
-Istruzzjonijiet pass pass, dijanjostika u diżinstallazzjoni: [gwida tal-installazzjoni (Ingliż)](packaging/install/README-INSTALL.en.md) · [Ġermaniż](packaging/install/README-INSTALL.md).
+Istruzzjonijiet pass pass, dijanjostika u diżinstallazzjoni: [gwida tal-installazzjoni (Ingliż)](../../packaging/install/README-INSTALL.en.md) · [Ġermaniż](../../packaging/install/README-INSTALL.md).
 Manwal operattiv sħiħ (mill-installazzjoni sad-diżinstallazzjoni, kull tieqa u messaġġ):
-[**Manwal tal-Utent (PDF)**](docs/User-Manual.pdf) · [**Manwal tal-Operazzjoni (PDF, Ġermaniż)**](docs/Bedienungsanleitung.pdf) —
+[**Manwal tal-Utent (PDF)**](../User-Manual.pdf) · [**Manwal tal-Operazzjoni (PDF, Ġermaniż)**](../Bedienungsanleitung.pdf) —
 it-tnejn jiġu fornuti fl-arkivju tar-rilaxx u ħdejn il-klijent fi `help\`.
 
 Biex terġa' tibni l-arkivju tar-rilaxx int stess:
@@ -152,7 +152,7 @@ marbut miegħu.
 1. Ingħaqad mal-ewwel kamera bl-ewwel adapter, wettaq `Install.cmd` (kamera 1 → kamera virtwali
    `LunaBridge Virtual Camera`).
 2. Ingħaqad mat-tieni kamera bit-tieni adapter, imbagħad wettaq
-   [`scripts/install-lunabridge2.ps1`](scripts/install-lunabridge2.ps1) **elevated**
+   [`scripts/install-lunabridge2.ps1`](../../scripts/install-lunabridge2.ps1) **elevated**
    (kamera 2 → `LunaBridge 2 Virtual Camera`).
 3. Fil-klijent LunaBridge agħżel il-kamera fil-forma ta' fuq: il-linja tal-**Adapter Wi-Fi** turi liema
    network tinsab *dik* il-kamera (`WLAN 4 (ifIndex 46)`) biex żewġ kameras ma jiġux imħawwda.
@@ -179,7 +179,7 @@ subnet tal-AP iżolat tal-kamera stess `192.168.42.0/24`.
 
 ## Kwalità tal-immaġni (upscaling, dekodifikazzjoni GPU, sharpening)
 
-Disinn, kejl u dak li tħalla barra: [`docs/design/upscaling-and-image-quality.md`](docs/design/upscaling-and-image-quality.md).
+Disinn, kejl u dak li tħalla barra: [`docs/design/upscaling-and-image-quality.md`](../design/upscaling-and-image-quality.md).
 
 Il-kamera tibgħat 720p bil-Wi-Fi; is-servizz jiddekodifika l-HEVC u jikteb frames NV12 fir-ring
 kondiviż li l-kamera virtwali u n-NDI jaqraw. **Kif** jiġri dan hija setting tas-servizz, mhux
@@ -332,7 +332,7 @@ ring kondiviż u qbid ffmpeg mill-kamera virtwali DirectShow.
 
 **Diversi kameras jaħdmu:** kull waħda bis-servizz tagħha stess fuq l-adapter tagħha stess — ara
 [Żewġ kameras, żewġ adapters](#two-cameras-two-adapters); disinn fi
-[`docs/design/multi-camera-and-cross-platform.md`](docs/design/multi-camera-and-cross-platform.md).
+[`docs/design/multi-camera-and-cross-platform.md`](../design/multi-camera-and-cross-platform.md).
 
 ## Meta l-istampa tasal mgħawġa jew bla kulur
 
@@ -458,4 +458,4 @@ tixtrili kafè — dan huwa dak li jżomm il-ħidma tal-protokoll għaddejja:
 
 ## Liċenza
 
-Apache-2.0 — ara [LICENSE](LICENSE). Copyright 2026 CaptRauti.
+Apache-2.0 — ara [LICENSE](../../LICENSE). Copyright 2026 CaptRauti.

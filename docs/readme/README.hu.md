@@ -1,6 +1,6 @@
 # LunaBridge
 
-[Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Ελληνικά](README.el.md) | [**Magyar**](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [Lietuvių](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
+[Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](../../README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Ελληνικά](README.el.md) | [**Magyar**](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [Lietuvių](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
 
 **Az Ön Insta360 Luna Ultra kamerája hétköznapi Windows-kameraként — Wi-Fi-n keresztül, rögzítőkártya, HDMI és a
 képbe bevont telefon nélkül.** Kép *és* vezérlés egyszerre a PC-n, abban a szoftverben, amelyet már
@@ -11,7 +11,7 @@ használ: gimbal, zoom objektív-választással, expozíció, fehéregyensúly, 
 > itt kizárólag azonosításra szolgálnak. Insta360 SDK-t nem használ.
 
 <p align="center">
-  <img src="docs/images/lunabridge-client.png" alt="LunaBridge Windows alatt" width="640">
+  <img src="../images/lunabridge-client.png" alt="LunaBridge Windows alatt" width="640">
 </p>
 
 ## Mit nyújt Önnek
@@ -132,9 +132,9 @@ A **Wi-Fi csatlakoztatása** gomb a kliensben igény szerint ugyanezt teszi, a *
 az alkalmazásban; a kamera Wi-Fi-hálózatán működik, ahol nincs internet.
 
 A binárisok aláírás nélküliek, ezért a SmartScreen egyszer figyelmeztet — ez várható.
-Lépésenkénti útmutató, diagnosztika és eltávolítás: [telepítési útmutató (angol)](packaging/install/README-INSTALL.en.md) · [Deutsch](packaging/install/README-INSTALL.md).
+Lépésenkénti útmutató, diagnosztika és eltávolítás: [telepítési útmutató (angol)](../../packaging/install/README-INSTALL.en.md) · [Deutsch](../../packaging/install/README-INSTALL.md).
 Teljes használati kézikönyv (telepítéstől az eltávolításig, minden ablak és üzenet):
-[**Felhasználói kézikönyv (PDF)**](docs/User-Manual.pdf) · [**Bedienungsanleitung (PDF, Deutsch)**](docs/Bedienungsanleitung.pdf) —
+[**Felhasználói kézikönyv (PDF)**](../User-Manual.pdf) · [**Bedienungsanleitung (PDF, Deutsch)**](../Bedienungsanleitung.pdf) —
 mindkettő a kiadási archívumban és a kliens mellett a `help\` mappában található.
 
 A kiadási archívum saját kezű újjáépítése:
@@ -152,7 +152,7 @@ kötődik.
 1. Csatlakozzon az első kamerához az első adapterrel, futtassa az `Install.cmd` fájlt (1. kamera → `LunaBridge Virtual Camera`
    virtuális kamera).
 2. Csatlakozzon a második kamerához a második adapterrel, majd futtassa a
-   [`scripts/install-lunabridge2.ps1`](scripts/install-lunabridge2.ps1) szkriptet **emelt jogosultsággal**
+   [`scripts/install-lunabridge2.ps1`](../../scripts/install-lunabridge2.ps1) szkriptet **emelt jogosultsággal**
    (2. kamera → `LunaBridge 2 Virtual Camera`).
 3. A LunaBridge kliensben válassza ki a kamerát felül: a **Wi-Fi-adapter** sor mutatja, melyik
    hálózaton ül *az* a kamera (`WLAN 4 (ifIndex 46)`), így két kamera nem keverhető össze.
@@ -179,7 +179,7 @@ izolált AP-alhálózatán belül `192.168.42.0/24`.
 
 ## Képminőség (felskálázás, GPU-dekódolás, élesítés)
 
-Tervezés, mérések és ami kimaradt: [`docs/design/upscaling-and-image-quality.md`](docs/design/upscaling-and-image-quality.md).
+Tervezés, mérések és ami kimaradt: [`docs/design/upscaling-and-image-quality.md`](../design/upscaling-and-image-quality.md).
 
 A kamera 720p-t küld Wi-Fi-n; a szolgáltatás HEVC-et dekódol, és NV12-képkockákat ír az osztott
 ringbe, amelyet a virtuális kamera és az NDI olvas. **Hogyan** történik ez, a szolgáltatás egy beállítása, nem
@@ -332,7 +332,7 @@ osztott ringbe és ffmpeg-rögzítés a DirectShow virtuális kamerából.
 
 **Több kamera működik:** mindegyik a saját szolgáltatásával a saját adapterén — lásd
 [Két kamera, két adapter](#two-cameras-two-adapters); a tervezés a
-[`docs/design/multi-camera-and-cross-platform.md`](docs/design/multi-camera-and-cross-platform.md) fájlban.
+[`docs/design/multi-camera-and-cross-platform.md`](../design/multi-camera-and-cross-platform.md) fájlban.
 
 ## Amikor a kép ferde vagy színtelen
 
@@ -458,4 +458,4 @@ egy kávéra — ez tartja mozgásban a protokollmunkát:
 
 ## Licenc
 
-Apache-2.0 — lásd [LICENSE](LICENSE). Copyright 2026 CaptRauti.
+Apache-2.0 — lásd [LICENSE](../../LICENSE). Copyright 2026 CaptRauti.

@@ -1,6 +1,6 @@
 # LunaBridge
 
-[**Български**](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Ελληνικά](README.el.md) | [Magyar](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [Lietuvių](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
+[**Български**](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](../../README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Ελληνικά](README.el.md) | [Magyar](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [Lietuvių](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
 
 **Вашата Insta360 Luna Ultra като обикновена Windows камера — по Wi-Fi, без карта за захващане, без HDMI, без
 телефон във веригата.** Картина *и* управление на компютъра едновременно, в софтуера, който вече
@@ -11,7 +11,7 @@
 > използвани тук само за идентификация. Не се използва Insta360 SDK.
 
 <p align="center">
-  <img src="docs/images/lunabridge-client.png" alt="LunaBridge в Windows" width="640">
+  <img src="../images/lunabridge-client.png" alt="LunaBridge в Windows" width="640">
 </p>
 
 ## Какво ви дава
@@ -130,9 +130,9 @@ Windows 10 2004+ или Windows 11, 64-битов. **Не е нужна инст
 приложението; то работи в Wi-Fi мрежата на камерата, където няма интернет.
 
 Изпълнимите файлове не са подписани, така че SmartScreen ще предупреди веднъж — очаквано.
-Инструкции стъпка по стъпка, диагностика и деинсталация: [ръководство за инсталация (на английски)](packaging/install/README-INSTALL.en.md) · [Deutsch](packaging/install/README-INSTALL.md).
+Инструкции стъпка по стъпка, диагностика и деинсталация: [ръководство за инсталация (на английски)](../../packaging/install/README-INSTALL.en.md) · [Deutsch](../../packaging/install/README-INSTALL.md).
 Пълно ръководство за работа (от инсталацията до деинсталацията, всеки прозорец и съобщение):
-[**Ръководство за потребителя (PDF)**](docs/User-Manual.pdf) · [**Bedienungsanleitung (PDF, Deutsch)**](docs/Bedienungsanleitung.pdf) —
+[**Ръководство за потребителя (PDF)**](../User-Manual.pdf) · [**Bedienungsanleitung (PDF, Deutsch)**](../Bedienungsanleitung.pdf) —
 двете се доставят в архива на версията и до клиента в `help\`.
 
 Самостоятелно пресъздаване на архива на версията:
@@ -150,7 +150,7 @@ powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.
 1. Свържете първата камера с първия адаптер, изпълнете `Install.cmd` (камера 1 → виртуална камера
    `LunaBridge Virtual Camera`).
 2. Свържете втората камера с втория адаптер, после изпълнете
-   [`scripts/install-lunabridge2.ps1`](scripts/install-lunabridge2.ps1) **с администраторски права**
+   [`scripts/install-lunabridge2.ps1`](../../scripts/install-lunabridge2.ps1) **с администраторски права**
    (камера 2 → `LunaBridge 2 Virtual Camera`).
 3. В клиента на LunaBridge изберете камерата в горната част: редът **Wi-Fi адаптер** показва в коя
    мрежа се намира *тази* камера (`WLAN 4 (ifIndex 46)`), така че две камери не могат да се объркат.
@@ -177,7 +177,7 @@ powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.
 
 ## Качество на образа (мащабиране, GPU декодиране, изостряне)
 
-Дизайн, измервания и какво е останало извън обхвата: [`docs/design/upscaling-and-image-quality.md`](docs/design/upscaling-and-image-quality.md).
+Дизайн, измервания и какво е останало извън обхвата: [`docs/design/upscaling-and-image-quality.md`](../design/upscaling-and-image-quality.md).
 
 Камерата изпраща 720p по Wi-Fi; услугата декодира HEVC и записва NV12 кадри в споделения
 пръстен, който виртуалната камера и NDI четат. **Как** се случва това е настройка на услугата, а не
@@ -331,7 +331,7 @@ Windows иска права (UAC) за промяната на профила, �
 
 **Няколко камери работят:** всяка със своя собствена услуга на свой собствен адаптер — вижте
 [Две камери, два адаптера](#two-cameras-two-adapters); дизайн в
-[`docs/design/multi-camera-and-cross-platform.md`](docs/design/multi-camera-and-cross-platform.md).
+[`docs/design/multi-camera-and-cross-platform.md`](../design/multi-camera-and-cross-platform.md).
 
 ## Когато картината пристига изкривена или безцветна
 
@@ -457,4 +457,4 @@ LunaBridge е безплатен и ще остане безплатен. Ако
 
 ## Лиценз
 
-Apache-2.0 — вижте [LICENSE](LICENSE). Copyright 2026 CaptRauti.
+Apache-2.0 — вижте [LICENSE](../../LICENSE). Copyright 2026 CaptRauti.

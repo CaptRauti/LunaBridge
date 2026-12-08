@@ -1,6 +1,6 @@
 # LunaBridge
 
-[Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](README.md) | [**Eesti**](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Ελληνικά](README.el.md) | [Magyar](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [Lietuvių](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
+[Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](../../README.md) | [**Eesti**](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Ελληνικά](README.el.md) | [Magyar](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [Lietuvių](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
 
 **Sinu Insta360 Luna Ultra tavalise Windowsi kaamerana — Wi-Fi kaudu, ilma võttekaardita, ilma HDMI-ta, ilma
 telefonita vahelülina.** Pilt *ja* juhtimine samal ajal arvutis, tarkvaras, mida juba kasutad:
@@ -11,7 +11,7 @@ kardaan, suum objektiivi valikuga, säritus, valge tasakaal, salvestamine, süga
 > identifitseerimiseks. Insta360 SDK-d ei kasutata.
 
 <p align="center">
-  <img src="docs/images/lunabridge-client.png" alt="LunaBridge Windowsis" width="640">
+  <img src="../images/lunabridge-client.png" alt="LunaBridge Windowsis" width="640">
 </p>
 
 ## Mida see sulle annab
@@ -132,9 +132,9 @@ ilma selleta liigub pea alles siis, kui käe lahti lased.
 see töötab kaamera Wi-Fi-võrgus, kus interneti pole.
 
 Binaarfailid on allkirjastamata, seega SmartScreen hoiatab korra — see on ootuspärane.
-Samm-sammulised juhised, diagnostika ja desinstallimine: [paigaldusjuhend (inglise)](packaging/install/README-INSTALL.en.md) · [Deutsch](packaging/install/README-INSTALL.md).
+Samm-sammulised juhised, diagnostika ja desinstallimine: [paigaldusjuhend (inglise)](../../packaging/install/README-INSTALL.en.md) · [Deutsch](../../packaging/install/README-INSTALL.md).
 Täielik kasutusjuhend (paigaldusest desinstallimiseni, iga aken ja teade):
-[**User Manual (PDF)**](docs/User-Manual.pdf) · [**Bedienungsanleitung (PDF, Deutsch)**](docs/Bedienungsanleitung.pdf) —
+[**User Manual (PDF)**](../User-Manual.pdf) · [**Bedienungsanleitung (PDF, Deutsch)**](../Bedienungsanleitung.pdf) —
 mõlemad tulevad kaasa väljaande arhiivis ja kliendi kõrval kaustas `help\`.
 
 Väljaande arhiivi ise uuesti ülesehitamine:
@@ -152,7 +152,7 @@ on seotud.
 1. Ühenda esimene kaamera esimese adapteriga, käivita `Install.cmd` (kaamera 1 → virtuaalkaamera
    `LunaBridge Virtual Camera`).
 2. Ühenda teine kaamera teise adapteriga, seejärel käivita
-   [`scripts/install-lunabridge2.ps1`](scripts/install-lunabridge2.ps1) **administraatori õigustes**
+   [`scripts/install-lunabridge2.ps1`](../../scripts/install-lunabridge2.ps1) **administraatori õigustes**
    (kaamera 2 → `LunaBridge 2 Virtual Camera`).
 3. Vali LunaBridge'i kliendis ülaosas kaamera: rida **Wi-Fi adapter** näitab, millises
    võrgus *see* kaamera asub (`WLAN 4 (ifIndex 46)`), et kahte kaamerat ei saaks segamini ajada.
@@ -179,7 +179,7 @@ isoleeritud pääsupunkti alamvõrgus `192.168.42.0/24`.
 
 ## Pildikvaliteet (ülesskaleerimine, GPU-dekodeerimine, teravdamine)
 
-Disain, mõõtmised ja see, mis välja jäeti: [`docs/design/upscaling-and-image-quality.md`](docs/design/upscaling-and-image-quality.md).
+Disain, mõõtmised ja see, mis välja jäeti: [`docs/design/upscaling-and-image-quality.md`](../design/upscaling-and-image-quality.md).
 
 Kaamera saadab Wi-Fi kaudu 720p; teenus dekodeerib HEVC ja kirjutab NV12-kaadrid jagatud
 ringi, mida virtuaalkaamera ja NDI loevad. **Kuidas** see toimub, on teenuse säte, mitte
@@ -333,7 +333,7 @@ Wi-Fi-ühendumine päris riistvaral, seejärel reaalajas HEVC-demuks, dekodeerim
 
 **Mitu kaamerat töötab:** igaüks omaette teenusega omaette adapteril — vt
 [Kaks kaamerat, kaks adapterit](#two-cameras-two-adapters); disain failis
-[`docs/design/multi-camera-and-cross-platform.md`](docs/design/multi-camera-and-cross-platform.md).
+[`docs/design/multi-camera-and-cross-platform.md`](../design/multi-camera-and-cross-platform.md).
 
 ## Kui pilt saabub vildakalt või värvituna
 
@@ -459,4 +459,4 @@ mulle kohvi osta — just see hoiab protokollitööd käimas:
 
 ## Litsents
 
-Apache-2.0 — vt [LICENSE](LICENSE). Autoriõigus 2026 CaptRauti.
+Apache-2.0 — vt [LICENSE](../../LICENSE). Autoriõigus 2026 CaptRauti.

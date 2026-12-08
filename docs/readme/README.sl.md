@@ -1,6 +1,6 @@
 # LunaBridge
 
-[Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Ελληνικά](README.el.md) | [Magyar](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [Lietuvių](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [**Slovenščina**](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
+[Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](../../README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Ελληνικά](README.el.md) | [Magyar](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [Lietuvių](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [**Slovenščina**](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
 
 **Vaš Insta360 Luna Ultra kot običajna kamera Windows — prek omrežja Wi-Fi, brez kartice za zajem, brez HDMI, brez
 telefona v verigi.** Slika *in* krmiljenje hkrati na računalniku, v programski opremi, ki jo že
@@ -11,7 +11,7 @@ uporabljate: gimbal, zoom z izbiro objektiva, osvetlitev, ravnovesje beline, sne
 > tukaj uporabljeni zgolj za identifikacijo. SDK Insta360 se ne uporablja.
 
 <p align="center">
-  <img src="docs/images/lunabridge-client.png" alt="LunaBridge v sistemu Windows" width="640">
+  <img src="../images/lunabridge-client.png" alt="LunaBridge v sistemu Windows" width="640">
 </p>
 
 ## Kaj vam ponuja
@@ -132,9 +132,9 @@ ponovi enkrat na minuto, dokler ne prispe slika — kamera je torej lahko vklopl
 aplikacije; deluje v omrežju Wi-Fi kamere, kjer ni interneta.
 
 Izvršne datoteke niso podpisane, zato bo SmartScreen enkrat opozoril — pričakovano.
-Navodila po korakih, diagnostika in odstranitev: [navodila za namestitev (angleško)](packaging/install/README-INSTALL.en.md) · [Deutsch](packaging/install/README-INSTALL.md).
+Navodila po korakih, diagnostika in odstranitev: [navodila za namestitev (angleško)](../../packaging/install/README-INSTALL.en.md) · [Deutsch](../../packaging/install/README-INSTALL.md).
 Celoten priročnik za uporabo (od namestitve do odstranitve, vsako okno in sporočilo):
-[**Uporabniški priročnik (PDF)**](docs/User-Manual.pdf) · [**Priročnik za uporabo (PDF, nemško)**](docs/Bedienungsanleitung.pdf) —
+[**Uporabniški priročnik (PDF)**](../User-Manual.pdf) · [**Priročnik za uporabo (PDF, nemško)**](../Bedienungsanleitung.pdf) —
 oba sta priložena v arhivu izdaje in ob odjemalcu v `help\\`.
 
 Če arhiv izdaje zgradite sami:
@@ -152,7 +152,7 @@ vezana.
 1. Pridružite prvo kamero prvemu adapterju, zaženite `Install.cmd` (kamera 1 → navidezna kamera
    `LunaBridge Virtual Camera`).
 2. Pridružite drugo kamero drugemu adapterju, nato zaženite
-   [`scripts/install-lunabridge2.ps1`](scripts/install-lunabridge2.ps1) **s povišanimi pravicami**
+   [`scripts/install-lunabridge2.ps1`](../../scripts/install-lunabridge2.ps1) **s povišanimi pravicami**
    (kamera 2 → `LunaBridge 2 Virtual Camera`).
 3. V odjemalcu LunaBridge izberite kamero na vrhu: vrstica **Adapter Wi-Fi** pokaže, v katerem
    omrežju *ta* kamera sedi (`WLAN 4 (ifIndex 46)`), da dveh kamer ni mogoče zamešati.
@@ -179,7 +179,7 @@ izoliranega podomrežja AP `192.168.42.0/24`.
 
 ## Kakovost slike (povečevanje, strojno dekodiranje, izostritev)
 
-Zasnova, meritve in kaj je bilo izpuščeno: [`docs/design/upscaling-and-image-quality.md`](docs/design/upscaling-and-image-quality.md).
+Zasnova, meritve in kaj je bilo izpuščeno: [`docs/design/upscaling-and-image-quality.md`](../design/upscaling-and-image-quality.md).
 
 Kamera pošilja 720p prek omrežja Wi-Fi; storitev dekodira HEVC in v skupni obroč, ki ga bereta navidezna
 kamera in NDI, zapisuje sličice NV12. **Kako** se to zgodi, je nastavitev storitve, ne
@@ -333,7 +333,7 @@ skupni obroč in zajem ffmpeg iz navidezne kamere DirectShow.
 
 **Več kamer deluje:** vsaka s svojo storitvijo na svojem adapterju — glejte
 [Dve kameri, dva adapterja](#two-cameras-two-adapters); zasnova v
-[`docs/design/multi-camera-and-cross-platform.md`](docs/design/multi-camera-and-cross-platform.md).
+[`docs/design/multi-camera-and-cross-platform.md`](../design/multi-camera-and-cross-platform.md).
 
 ## Ko slika prispe poševna ali brez barv
 
@@ -459,4 +459,4 @@ kupite kavo — to poganja delo na protokolu:
 
 ## Licenca
 
-Apache-2.0 — glejte [LICENSE](LICENSE). Copyright 2026 CaptRauti.
+Apache-2.0 — glejte [LICENSE](../../LICENSE). Copyright 2026 CaptRauti.

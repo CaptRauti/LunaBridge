@@ -1,6 +1,6 @@
 # LunaBridge
 
-[Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](README.md) | [Eesti](README.et.md) | [**Suomi**](README.fi.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Ελληνικά](README.el.md) | [Magyar](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [Lietuvių](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
+[Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](../../README.md) | [Eesti](README.et.md) | [**Suomi**](README.fi.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Ελληνικά](README.el.md) | [Magyar](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [Lietuvių](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
 
 **Insta360 Luna Ultra tavallisena Windows-kamerana — Wi-Fi:n yli, ilman kaappauskorttia, ilman
 HDMI:tä, ilman puhelinta ketjussa.** Kuva *ja* hallinta tietokoneella samaan aikaan, ohjelmistoissa
@@ -12,7 +12,7 @@ Tracking, suora esikatselu.
 > vain tunnistamiseen. Insta360 SDK:ta ei käytetä.
 
 <p align="center">
-  <img src="docs/images/lunabridge-client.png" alt="LunaBridge Windowsissa" width="640">
+  <img src="../images/lunabridge-client.png" alt="LunaBridge Windowsissa" width="640">
 </p>
 
 ## Mitä se antaa sinulle
@@ -136,9 +136,9 @@ tietokoneen jälkeen. **Yhdistä Wi-Fi** asiakasohjelmassa tekee saman pyynnöst
 kuusivaiheisen oppaan sovelluksen sisällä; se toimii kameran Wi-Fi-verkossa, jossa ei ole internetiä.
 
 Binaaritiedostot ovat allekirjoittamattomia, joten SmartScreen varoittaa kerran — odotettua.
-Vaiheittaiset ohjeet, vianmääritys ja asennuksen poisto: [asennusopas (englanniksi)](packaging/install/README-INSTALL.en.md) · [saksa](packaging/install/README-INSTALL.md).
+Vaiheittaiset ohjeet, vianmääritys ja asennuksen poisto: [asennusopas (englanniksi)](../../packaging/install/README-INSTALL.en.md) · [saksa](../../packaging/install/README-INSTALL.md).
 Täydellinen käyttöohje (asennuksesta asennuksen poistoon, jokainen ikkuna ja viesti):
-[**Käyttöohje (PDF)**](docs/User-Manual.pdf) · [**Käsikirja (PDF, saksa)**](docs/Bedienungsanleitung.pdf) —
+[**Käyttöohje (PDF)**](../User-Manual.pdf) · [**Käsikirja (PDF, saksa)**](../Bedienungsanleitung.pdf) —
 molemmat toimitetaan julkaisuarkistossa ja asiakasohjelman vieressä kansiossa `help\\`.
 
 Julkaisuarkiston voi rakentaa itse uudelleen:
@@ -156,7 +156,7 @@ sidottu.
 1. Liity ensimmäiseen kameraan ensimmäisellä sovittimella, suorita `Install.cmd` (kamera 1 →
    virtuaalikamera `LunaBridge Virtual Camera`).
 2. Liity toiseen kameraan toisella sovittimella ja suorita sitten
-   [`scripts/install-lunabridge2.ps1`](scripts/install-lunabridge2.ps1) **korotetuilla oikeuksilla**
+   [`scripts/install-lunabridge2.ps1`](../../scripts/install-lunabridge2.ps1) **korotetuilla oikeuksilla**
    (kamera 2 → `LunaBridge 2 Virtual Camera`).
 3. Valitse LunaBridge-asiakasohjelmassa kamera ylhäältä: **Wi-Fi-sovitin**-rivi näyttää, missä
    verkossa *kyseinen* kamera on (`WLAN 4 (ifIndex 46)`), jotta kahta kameraa ei voi sekoittaa.
@@ -184,7 +184,7 @@ tukiasema-aliverkosta `192.168.42.0/24`.
 
 ## Kuvanlaatu (skaalaus, GPU-purku, terävöinti)
 
-Suunnittelu, mittaukset ja se, mitä jätettiin pois: [`docs/design/upscaling-and-image-quality.md`](docs/design/upscaling-and-image-quality.md).
+Suunnittelu, mittaukset ja se, mitä jätettiin pois: [`docs/design/upscaling-and-image-quality.md`](../design/upscaling-and-image-quality.md).
 
 Kamera lähettää 720p Wi-Fi:n yli; palvelu purkaa HEVC:n ja kirjoittaa NV12-kuvat jaettuun renkaaseen,
 jota virtuaalikamera ja NDI lukevat. **Miten** se tapahtuu, on palvelun asetus, ei kiinteä
@@ -339,7 +339,7 @@ renkaaseen ja ffmpeg-kaappaus DirectShow-virtuaalikamerasta.
 
 **Useat kamerat toimivat:** kukin omalla palvelullaan omassa sovittimessaan — ks.
 [Kaksi kameraa, kaksi sovitinta](#two-cameras-two-adapters); suunnittelu tiedostossa
-[`docs/design/multi-camera-and-cross-platform.md`](docs/design/multi-camera-and-cross-platform.md).
+[`docs/design/multi-camera-and-cross-platform.md`](../design/multi-camera-and-cross-platform.md).
 
 ## Kun kuva saapuu vinoutuneena tai värittömänä
 
@@ -468,4 +468,4 @@ ostaa minulle kahvin — se pitää protokollatyön käynnissä:
 
 ## Lisenssi
 
-Apache-2.0 — ks. [LICENSE](LICENSE). Copyright 2026 CaptRauti.
+Apache-2.0 — ks. [LICENSE](../../LICENSE). Copyright 2026 CaptRauti.
