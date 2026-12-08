@@ -143,5 +143,23 @@ Die Datei wird an ein GitHub-Release gehängt, nicht ins Repo committet
    und geht durch die Prüfung von Elgato. Für den Eintrag sind `Author`, `Description` und `URL`
    gesetzt.
 
+## Wohin die Datei gehört: `/releases/latest` ist für die App reserviert
+
+Die Datei hängt an **dem App-Release, das die Startseite zeigt** (`v1.2.10`), nicht an einem eigenen
+Release. Grund: `src/LunaBridge.Core/Update/UpdateChecker.cs` holt
+`https://api.github.com/repos/CaptRauti/LunaBridge/releases/latest`, und GitHub gibt dort **nur den
+neuesten Nicht-Pre-Release** zurück — ebenso der Download-Knopf in allen 24 READMEs.
+
+Steht dort ein Plugin-Release, ergibt `LunaVersion.Normalize("streamdeck-v1.0.0")` den Wert `0.0.0`,
+und `CheckLatestAsync` steigt mit `if (version == "0.0.0") return null` aus. Folge: **jeder installierte
+Client bekommt still kein Update mehr angeboten**, ohne Fehler im Protokoll. Das ist die eigentliche
+Falle an der Trennung der beiden Versionsreihen.
+
+Also für jedes künftige Plugin-Release: entweder `prerelease: true` setzen (dann übergeht GitHub es
+bei `latest`, wird aber im UI als „Pre-release" abgezeichnet) **oder** ein App-Release mitziehen.
+
+Zusätzliche Assets am App-Release sind unschädlich: der Updater sucht erst exakt
+`LunaBridge-{version}-win-x64.zip`, dann irgendein `-win-x64.zip`, und ignoriert alles andere.
+
 Die Prüfsumme im Release-Text ist die des jeweiligen Builds. Sie ist **nicht** über mehrere Builds
 reproduzierbar, weil das ZIP die Dateizeitstempel mitschreibt.
