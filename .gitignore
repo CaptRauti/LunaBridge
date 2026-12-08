@@ -54,6 +54,7 @@ native/packages/
 packaging/staging/
 packaging/out/
 packaging/dist/
+tools/streamdeck/dist/
 
 # ---------------------------------------------------------------------------
 # MSBuild intermediate state in the native projects. Regenerated on every
