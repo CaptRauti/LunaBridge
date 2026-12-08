@@ -139,9 +139,14 @@ Die Datei wird an ein GitHub-Release gehängt, nicht ins Repo committet
 **Zwei Wege, das Plugin zu verbreiten:**
 
 1. **GitHub-Release** — Datei anhängen, fertig. Läuft ohne Elgato-Konto.
-2. **Elgato Marketplace** — braucht ein Maker-Konto, eine öffentlich erreichbare `URL` im Manifest
-   und geht durch die Prüfung von Elgato. Für den Eintrag sind `Author`, `Description` und `URL`
-   gesetzt.
+2. **Elgato Marketplace** — am 08.12.2026 bewusst *nicht* beschritten; GitHub bleibt der Weg.
+   Das ist keine Formalität: Node-Plugins müssen `@elgato/streamdeck` v2+ nutzen (DRM ist ab CLI 1.6
+   standardmäßig an), alles muss englisch sein, `Author` muss die Maker-Organisation sein, die UUID ist
+   vor der ersten Freigabe festzulegen und danach eingefroren; dazu App-Icon 288 × 288, Thumbnail
+   1920 × 960, drei Galerie-Bilder und bei Hardware-Abhängigkeit ein Pflichtvideo. Der Maker-Vertrag
+   lässt zusichern, dass man die Rechte hat, und stellt Elgato frei — bei einem Plugin, das einen
+   undokumentierten Endpunkt einer fremden App steuert, ist das die eigentliche Abwägung, nicht die
+   Checkliste. Freigabe 4–10 Werktage.
 
 ## Wohin die Datei gehört: `/releases/latest` ist für die App reserviert
 
