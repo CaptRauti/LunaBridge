@@ -1,0 +1,11 @@
+# Zeilenenden
+#
+# Auf diesem Rechner steht core.autocrlf=true: Git rechnet LF im Repo beim
+# Auschecken in CRLF um. Fuer Quelltext ist das gewollt, fuer die Dokumentation
+# nicht — die 24 Sprachfassungen von Handbuch, README und Installationsanleitung
+# stehen mit LF im Repo und sollen das auch auf der Platte bleiben, sonst
+# entstehen bei jedem Checkout 72 als geaendert gemeldete Markdown-Dateien.
+*.md text eol=lf
+
+# Diese Datei selbst ebenfalls LF, sonst warnt Git bei jedem Anfassen.
+/.gitattributes text eol=lf
