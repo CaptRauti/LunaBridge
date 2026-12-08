@@ -512,9 +512,15 @@ public sealed class CameraLink : IAsyncDisposable
         finally { _pending.TryRemove(id, out _); }
     }
 
-    /// <summary>cmd 2 - tell the camera live is over (mirrors the app leaving the shooting view).</summary>
-    public Task<bool> StopLiveAsync(TimeSpan? timeout = null)
-        => TrySendAsync(LunaCommands.StopLive, Array.Empty<byte>(), timeout ?? _opt.ExitTimeout);
+    /// <summary>cmd 2 - tell the camera live is over (mirrors the app leaving the shooting view).
+    /// Deliberate: marks the hold so the service's stall watchdog does not take live back a few
+    /// seconds later (measured 2026-12-08: stop-live was overridden after 5,7 s by the watchdog).
+    /// Cleared again by <see cref="AcquireLiveAsync"/> / <see cref="RestartLiveAsync"/>.</summary>
+    public async Task<bool> StopLiveAsync(TimeSpan? timeout = null)
+    {
+        Interlocked.Exchange(ref _liveHold, 1);
+        return await TrySendAsync(LunaCommands.StopLive, Array.Empty<byte>(), timeout ?? _opt.ExitTimeout);
+    }
 
     /// <summary>
     /// Ends the session politely: cmd 2 (stop live) while the socket is still open.
@@ -538,6 +544,7 @@ public sealed class CameraLink : IAsyncDisposable
             Log?.Invoke("exit: cmd 2 already consumed for this session");
             return;
         }
+        Interlocked.Exchange(ref _liveHold, 1);   // exit is deliberate too: the watchdog must not take live back
         using var cts = new CancellationTokenSource(timeout ?? _opt.ExitTimeout);
         try
         {

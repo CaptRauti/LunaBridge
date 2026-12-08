@@ -309,26 +309,42 @@ internal static class LunaBridgeEngine
         // that was missing until 2026-12-01: the camera can ACK every command on a session whose live
         // pipeline is dead, and only a NEW session revives it (6 min of ACKed cmd 1, cleared ~45 s after
         // a second session from the same adapter). See CameraLink.RebuildSession.
+        // Ein kurzer Aussetzer darf nicht ~6 s eingefrorenes Bild kosten: gemessen 2026-12-08
+        // stand das Bild im Verbraucher 153 Frames (~6 s) still, weil der Watchdog erst nach 5 s
+        // eingriff - der Re-Request (cmd 1) brachte es dann sofort zurueck. Deshalb kommt der
+        // erste Re-Request nach STALL_QUICK_MS; erst danach gilt wieder der alte 5-s-Takt.
+        const int STALL_QUICK_MS = 1200;  // erster Re-Request (frueher fest 5 s)
+        const int STALL_QUICK_MAX = 3;    // so viele schnelle Versuche, dann 5-s-Takt
         const int STALL_WAKE_AFTER = 3;   // ab hier die Wake-Leiter statt cmd 1 (die wirkt langsam)
         var stallTask = Task.Run(async () =>
         {
             if (!stallOn) { Console.WriteLine("[stall] watchdog disabled (--no-stall)"); return; }
             Console.WriteLine(stallRebuild > 0
-                ? $"[stall] watchdog active - re-request at 5s, wake ladder at {STALL_WAKE_AFTER * 5}s, session rebuild at {stallRebuild * 5}s"
+                ? $"[stall] watchdog active - re-request at {STALL_QUICK_MS}ms (x{STALL_QUICK_MAX}), then every 5s; wake ladder after {STALL_WAKE_AFTER} escalations, session rebuild after {stallRebuild}"
                 : "[stall] watchdog active - session rebuild disabled (--stall-rebuild 0)");
             long lastSeen = Interlocked.Read(ref ausFed);
             var idle = System.Diagnostics.Stopwatch.StartNew();
-            int attempts = 0;
+            int attempts = 0;    // alle Re-Requests dieses Stalls
+            int escalation = 0;  // nur die aus dem 5-s-Takt (fuer die Leiter)
             while (!cts.IsCancellationRequested)
             {
-                try { await Task.Delay(1000, cts.Token); } catch { break; }
+                try { await Task.Delay(500, cts.Token); } catch { break; }
                 long now = Interlocked.Read(ref ausFed);
-                if (now != lastSeen) { lastSeen = now; idle.Restart(); attempts = 0; continue; }
-                if (idle.Elapsed < TimeSpan.FromSeconds(5) || !link.IsConnected) continue;
+                if (now != lastSeen) { lastSeen = now; idle.Restart(); attempts = 0; escalation = 0; continue; }
+                // Gewollte Pause (stop-live / release-preview): die Kamera behaelt ihre Vorschau,
+                // der Watchdog darf live nicht zurueckholen - sonst kaempft er gegen den Anwender.
+                if (link.LiveHeld) { idle.Restart(); attempts = 0; escalation = 0; continue; }
+                if (!link.IsConnected) continue;
+                int graceMs = attempts < STALL_QUICK_MAX ? STALL_QUICK_MS : 5000;
+                if (idle.Elapsed < TimeSpan.FromMilliseconds(graceMs)) continue;
 
                 attempts++;
                 string how;
-                if (stallRebuild > 0 && attempts >= stallRebuild)
+                if (attempts <= STALL_QUICK_MAX)
+                {
+                    how = await link.AcquireLiveAsync() ? "cmd 1" : "re-request failed";
+                }
+                else if (stallRebuild > 0 && ++escalation >= stallRebuild)
                 {
                     // Every command on this session was ACKed and still not one video AU: the camera's
                     // live pipeline is dead on this connection. Only a new session rebuilds it - measured
@@ -336,9 +352,9 @@ internal static class LunaBridgeEngine
                     how = link.RebuildSession($"no video for {idle.Elapsed.TotalSeconds:0}s")
                         ? "session rebuild - socket dropped, fresh session"
                         : "session rebuild skipped (not connected)";
-                    attempts = 0; // fresh session -> go back to the gentle path
+                    attempts = 0; escalation = 0; // fresh session -> go back to the gentle path
                 }
-                else if (stallWake && attempts >= STALL_WAKE_AFTER)
+                else if (stallWake && escalation >= STALL_WAKE_AFTER)
                 {
                     how = await link.RestartLiveAsync()
                         ? "cmd 226 {2:2} + cmd 1 (gimbal start pose)"
@@ -348,7 +364,7 @@ internal static class LunaBridgeEngine
                 {
                     how = await link.AcquireLiveAsync() ? "cmd 1" : "re-request failed";
                 }
-                Console.WriteLine($"[stall] no video for {idle.Elapsed.TotalSeconds:0}s - live re-requested ({how})");
+                Console.WriteLine($"[stall] no video for {idle.Elapsed.TotalSeconds:1}s - live re-requested ({how})");
                 idle.Restart();
             }
         });
