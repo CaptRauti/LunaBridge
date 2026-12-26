@@ -4,7 +4,7 @@ namespace LunaBridge.Core.Video;
 
 // Percentages and embedded LUT data only: never ask the service to open a user path.
 public sealed record ColorProfile(int Brightness = 0, int Contrast = 100, int Saturation = 100,
-    string? Cube = null, string? Name = null, int Intensity = 100)
+    string? Cube = null, string? Name = null, int Intensity = 100, int BlueOffset = 0, int RedOffset = 0)
 {
     public const int MaxCubeLength = 16 * 1024 * 1024;
     public ColorCube? ParseCube()
@@ -16,7 +16,7 @@ public sealed record ColorProfile(int Brightness = 0, int Contrast = 100, int Sa
 
     public ColorCorrection Build() => Build(ParseCube());
     public ColorCorrection Build(ColorCube? parsed) => new(FormattableString.Invariant(
-        $"{Brightness/100m},{Contrast/100m},{Saturation/100m}"), parsed, Intensity);
+        $"{Brightness/100m},{Contrast/100m},{Saturation/100m}"), parsed, Intensity, BlueOffset, RedOffset);
 
     public static ColorCorrection? Preview(ColorCorrection correction, bool compare, bool outputActive)
         => compare || outputActive || !correction.Enabled ? null : correction;

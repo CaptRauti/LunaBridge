@@ -17,6 +17,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="$(Suite)/TestData.cs" />
+    <Compile Include="$(Suite)/ConnectionWatchTests.cs;$(Suite)/ConnectionReportTests.cs" />
     <None Include="$(Suite)/TestData/preview.hevc;$(Suite)/TestData/get-file-list-real.hex" LinkBase="TestData" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="$(Suite)/MockIntegrationTests.cs" />
     <Compile Include="$(Suite)/Ucd2ChecksumTests.cs;$(Suite)/Ucd2CodecTests.cs;$(Suite)/ProtoVarintTests.cs" />

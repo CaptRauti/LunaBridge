@@ -80,6 +80,8 @@ mock.listen(0, '127.0.0.1', async () => {
       ['ctx-pat', 'com.lunabridge.control.patrol', {}],
       ['ctx-rep', 'com.lunabridge.control.replay', {}],
       ['ctx-sta', 'com.lunabridge.control.status', {}],
+      ['ctx-save', 'com.lunabridge.control.scenesave', { preset: 6 }],
+      ['ctx-recall', 'com.lunabridge.control.scenerecall', { preset: 6 }],
       ['ctx-pre3', 'com.lunabridge.control.preset', { preset: 3 }]
     ];
     for (const [context, action, settings] of actions) {
@@ -103,6 +105,8 @@ mock.listen(0, '127.0.0.1', async () => {
       ['POST', '/api/tracking/toggle'],
       ['POST', '/api/patrol/toggle'],
       ['POST', '/api/replay/save'],
+      ['POST', '/api/scene/6/save'],
+      ['POST', '/api/scene/6/recall'],
       ['POST', '/api/preset/3']
     ];
     for (const [m, p] of checks) {

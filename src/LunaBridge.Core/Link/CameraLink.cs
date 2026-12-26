@@ -207,7 +207,10 @@ public sealed class CameraLink : IAsyncDisposable
 
     public CameraLink(CameraLinkOptions? opt = null) => _opt = opt ?? new();
 
-    public bool IsConnected { get; private set; }
+    private volatile bool _connected;
+    public bool IsConnected { get => _connected; private set => _connected = value; }
+    private long _session;
+    public long SessionNumber => Interlocked.Read(ref _session);
     public int StreamWidth { get; private set; }
     public int StreamHeight { get; private set; }
     public int StreamFps { get; private set; }
@@ -258,9 +261,12 @@ public sealed class CameraLink : IAsyncDisposable
             try
             {
                 await ConnectAsync(ct);
-                await PumpAsync(ct);
+                // Heartbeats, polling and delayed handshake belong to one socket only.
+                using var session = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                try { await PumpAsync(session.Token); }
+                finally { session.Cancel(); }
             }
-            catch (OperationCanceledException) { break; }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
             catch (Exception ex)
             {
                 Log?.Invoke($"link error: {ex.Message}");
@@ -282,7 +288,27 @@ public sealed class CameraLink : IAsyncDisposable
 
     private async Task ConnectAsync(CancellationToken ct)
     {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        deadline.CancelAfter(_opt.ConnectTimeout);
         var client = new TcpClient(AddressFamily.InterNetwork) { NoDelay = true };
+        try { await DialAsync(client, deadline.Token); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            client.Dispose();
+            throw new TimeoutException($"connect to {_opt.Host}:{_opt.Port} timed out");
+        }
+        catch { client.Dispose(); throw; }
+        _client = client;
+        Interlocked.Increment(ref _session);
+        Interlocked.Exchange(ref _gimbalHomed, 0);
+        Interlocked.Exchange(ref _liveStopped, 0);
+        IsConnected = true;
+        Log?.Invoke($"connected to {_opt.Host}:{_opt.Port}" +
+                    (client.Client.LocalEndPoint is IPEndPoint lep ? $" via {lep}" : ""));
+    }
+
+    private async Task DialAsync(TcpClient client, CancellationToken ct)
+    {
         // Pin to the adapter BEFORE connecting - IP_UNICAST_IF is only read on the way out.
         // Fresh lookup per attempt: the index is not stable across reboots/re-plugs and a service
         // usually starts before its adapter enumerates, so a pin taken once at startup can point at
@@ -303,16 +329,8 @@ public sealed class CameraLink : IAsyncDisposable
             client.Client, _opt.NetworkInterfaceIndex, _opt.LocalAddress);
         if (pin is not null) Log?.Invoke($"socket pinned: {pin}");
         var target = IPAddress.Parse(_opt.Host);
-        var connect = client.ConnectAsync(target, _opt.Port);
-        var winner = await Task.WhenAny(connect, Task.Delay(_opt.ConnectTimeout, ct));
-        if (winner != connect) throw new TimeoutException($"connect to {_opt.Host}:{_opt.Port} timed out");
-        await connect;
-        _client = client;
+        await client.ConnectAsync(target, _opt.Port, ct);
         _stream = client.GetStream();
-        IsConnected = true;
-        Interlocked.Exchange(ref _liveStopped, 0); // new session: cmd 2 is allowed again
-        Log?.Invoke($"connected to {_opt.Host}:{_opt.Port}" +
-                    (client.Client.LocalEndPoint is IPEndPoint lep ? $" via {lep}" : ""));
     }
 
     private async Task PumpAsync(CancellationToken ct)
@@ -392,6 +410,7 @@ public sealed class CameraLink : IAsyncDisposable
                     uint id = 1;
                     for (int i = 0; i < _opt.StartSequence.Count; i++)
                     {
+                        if (LiveHeld) return;
                         var code = _opt.StartSequence[i];
                         var payload = code == LunaCommands.StartLive ? LunaCommands.LiveStartBody()
                                     : code == LunaCommands.GimbalControl ? LunaCommands.GimbalBackCenterBody()
@@ -403,6 +422,7 @@ public sealed class CameraLink : IAsyncDisposable
                     }
                 }
             }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
             catch (Exception ex) { Log?.Invoke($"handshake error: {ex.Message}"); }
         }, ct);
 
@@ -620,7 +640,17 @@ public sealed class CameraLink : IAsyncDisposable
     /// the very command that blocks the camera's own display, so it is no longer part of the normal
     /// live start (that is <see cref="AcquireLiveAsync"/>, which works without it).
     /// </summary>
-    public async Task<bool> RestartLiveAsync(TimeSpan? timeout = null)
+    public Task<bool> RestartLiveAsync(TimeSpan? timeout = null) => RestartCoreAsync(timeout, null);
+
+    // Unlike an explicit AcquireLive, recovery must never clear a user hold.
+    public Task<bool> RecoverLiveAsync(long session, bool wake)
+    {
+        if (LiveHeld || !IsConnected || session != SessionNumber) return Task.FromResult(false);
+        if (wake) return RestartCoreAsync(null, session);
+        return TrySendAsync(LunaCommands.StartLive, LunaCommands.LiveStartBody(), TimeSpan.FromSeconds(3));
+    }
+
+    private async Task<bool> RestartCoreAsync(TimeSpan? timeout, long? session)
     {
         var t = timeout ?? TimeSpan.FromSeconds(3);
         // Unfold FIRST: cmd 226 BACK_CENTER does not wake a parked head. Measured 2026-11-28 - the
@@ -628,8 +658,10 @@ public sealed class CameraLink : IAsyncDisposable
         // while the 248+118 ladder woke the head on the first try.
         if (_opt.WakeHeadOnStream) await WakeHeadAsync(t);
         try { await Task.Delay(400); } catch { }
+        if (session.HasValue && (LiveHeld || session != SessionNumber)) return false;
         if (_opt.SendGimbalBackCenter) await GimbalBackCenterAsync(t);
         try { await Task.Delay(400); } catch { }
+        if (session.HasValue && (LiveHeld || session != SessionNumber)) return false;
         return await TrySendAsync(LunaCommands.StartLive, LunaCommands.LiveStartBody(), t);
     }
 
@@ -1506,9 +1538,11 @@ public sealed class CameraLink : IAsyncDisposable
                 if ((_opt.WakeHeadOnStream || _opt.SendGimbalBackCenter)
                     && Interlocked.Exchange(ref _gimbalHomed, 1) == 0)
                 {
+                    long session = SessionNumber;
                     _ = Task.Run(async () =>
                     {
                         try { await Task.Delay(_opt.GimbalHomeDelayMs); } catch { }
+                        if (LiveHeld || session != SessionNumber) return;
                         // Unfold first, then home. A fresh session starts parked; BACK_CENTER alone
                         // leaves the head folded (measured 2026-11-28).
                         if (_opt.WakeHeadOnStream)
@@ -1516,6 +1550,7 @@ public sealed class CameraLink : IAsyncDisposable
                             try { await WakeHeadAsync(); } catch { }
                             try { await Task.Delay(400); } catch { }
                         }
+                        if (LiveHeld || session != SessionNumber) return;
                         if (_opt.SendGimbalBackCenter)
                         {
                             try { await GimbalBackCenterAsync(); } catch { }

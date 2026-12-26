@@ -16,6 +16,15 @@
   </style>
 </head>
 <body>
+  <form id="director" hidden>
+    <label>Befehl <select name="operation"><option>preview</option><option>cut</option><option>fade</option><option>position</option><option>auto</option></select></label>
+    <p data-op="preview">Layout <select name="layout"><option>A</option><option>B</option><option>Split</option><option>Pip</option><option>ReversePip</option></select></p>
+    <p data-op="fade">Dauer (ms) <input name="ms" type="number" required min="100" max="5000" value="500"></p>
+    <p data-op="position">PiP X <input name="x" type="number" required min="0" max="960" step="2" value="936"> Y <input name="y" type="number" required min="0" max="540" step="2" value="516"></p>
+    <p data-op="auto">Auto <select name="auto"><option>on</option><option>off</option></select></p>
+    <div class="hint">Director oder Mixer --live starten. Kein HTTP erforderlich.</div>
+  </form>
+  <div id="client">
   <div class="row" id="presetRow">
     <label for="preset">Preset</label>
     <select id="preset">
@@ -35,7 +44,25 @@
     Endpoint und Client-Pfad werden global für alle LunaBridge-Tasten gespeichert.
   </div>
 
+  </div>
   <script>
+    const form = document.getElementById('director');
+    function showFields() {
+      for (const row of form.querySelectorAll('[data-op]')) {
+        row.hidden = row.dataset.op !== form.elements.operation.value;
+        for (const field of row.querySelectorAll('input,select')) field.disabled = row.hidden;
+      }
+    }
+    form.onsubmit = e => e.preventDefault();
+    form.onchange = () => {
+      showFields();
+      if (!form.reportValidity()) return;
+      const settings = {};
+      for (const field of form.elements) {
+        if (!field.disabled) settings[field.name] = field.type === 'number' ? field.valueAsNumber : field.value;
+      }
+      setSettings(settings);
+    };
     let ws = null, uuid = null, action = null, globalTimer = null, localTimer = null;
 
     function connectElgatoStreamDeckSocket(port, inUUID, registerEvent, info, actionInfo) {
@@ -43,7 +70,11 @@
       let ai = {};
       try { ai = JSON.parse(actionInfo); } catch (e) {}
       action = ai.action;
-      if (action === 'com.lunabridge.control.preset') document.getElementById('presetRow').style.display = 'flex';
+      form.hidden = action !== 'com.lunabridge.control.director';
+      document.getElementById('client').hidden = !form.hidden;
+      if (!form.hidden) fillLocal(ai.payload?.settings || {});
+      if (hasSlot()) document.getElementById('presetRow').style.display = 'flex';
+      if (action && action.includes('.scene')) document.querySelector('label[for=preset]').textContent = 'Szene';
 
       ws = new WebSocket('ws://127.0.0.1:' + port);
       ws.onopen = () => {
@@ -59,7 +90,12 @@
     }
 
     function fillLocal(s) {
-      if (action === 'com.lunabridge.control.preset') {
+      if (!form.hidden) {
+        form.reset();
+        for (const field of form.elements) if (s[field.name] != null) field.value = s[field.name];
+        showFields();
+      }
+      if (hasSlot()) {
         document.getElementById('preset').value = s.preset || 1;
       }
     }
@@ -75,6 +111,9 @@
       if (ws && ws.readyState === 1) ws.send(JSON.stringify({ event: 'setGlobalSettings', context: uuid, payload }));
     }
 
+    function hasSlot() {
+      return ['preset', 'scenesave', 'scenerecall'].some(id => action === 'com.lunabridge.control.' + id);
+    }
     document.getElementById('preset').addEventListener('change', (e) => {
       setSettings({ preset: parseInt(e.target.value, 10) });
     });

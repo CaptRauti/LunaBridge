@@ -34,7 +34,12 @@ public partial class MainWindow
     }
 
     private void DrawStudioMonitor(byte[] nv12, int w, int h, int stride, byte[] bgra)
-        => PreviewMonitor.Draw(nv12, w, h, stride, bgra, _monitor, _focusX, _focusY);
+    {
+        Interlocked.Exchange(ref _scopeRequest, null)?.Invoke(nv12, w, h, stride);
+        PreviewMonitor.Draw(nv12, w, h, stride, bgra, _monitor, _focusX, _focusY);
+    }
+
+    private Action<byte[], int, int, int>? _scopeRequest;
 
     private void WirePreview(Image image, Window? full)
     {

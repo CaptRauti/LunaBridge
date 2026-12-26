@@ -2,7 +2,9 @@
 
 [Deutsch](README.de.md) | [**English**](README.md) | [Español](README.es.md) | [Français](README.fr.md) | [Italiano](README.it.md) | [Nederlands](README.nl.md) | [Polski](README.pl.md)
 
-Seven keys for the LunaBridge client: recording, deep tracking, patrol, save replay, the six PTZ
+**Director (source version):** Open Director or run Mixer with `--live` under the same user and privileges. Add Director per key and select Preview (A/B/Split/Pip/ReversePip), Cut, Fade (100–5000 ms), Position (even preview PiP coordinates, X 0–960, Y 0–540) or Auto (on/off). The local `lunabridge-director` pipe needs no HTTP. An alert means no acknowledgement or rejection, e.g. Preview during Fade.
+
+Client keys: recording, deep tracking, patrol, save replay, the six PTZ
 presets, a live status key, and one that brings the client's window forward. Everything drives the
 client's local control endpoint at `http://127.0.0.1:17823` — no cloud, no account, no second program.
 
@@ -42,6 +44,8 @@ The key names in the app are German; this table says what each one does.
 | **Pendelfahrt** (patrol) | patrol between the two saved positions on / off | yellow while it runs |
 | **Replay speichern** | write the last seconds from the service's memory to a clip | flashes for 2 s |
 | **Preset** | drive preset N | — (N is set in the settings) |
+| **Szene speichern** (save scene) | Overwrite slot 1–6 for the camera selected in the client. Angles and image settings come from the camera, lens and zoom from the client. | Check mark on success, alert on failure |
+| **Szene abrufen** (recall scene) | Choose the same slot as the save key. Restores PTZ, lens and image settings including exposure, white balance and sharpness. PTZ presets remain separate. | A failed recall may have applied some steps. |
 | **Status** | display only; a press refreshes at once | title `86% REC TRK`; warning face below 15 % battery or while the camera is not connected |
 | **LunaBridge öffnen** | bring the client's window forward; starts the client if it is not running | — (path in the settings) |
 

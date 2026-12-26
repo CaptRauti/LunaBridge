@@ -72,6 +72,7 @@ public partial class MainWindow
         var editor = new StackPanel();
         var message = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,0,0,12) };
         body.Children.Add(message);
+        AddStudioScopes(body, dialog);
         body.Children.Add(editor);
         var compare = new CheckBox { Content = T("Vergleich: Original anzeigen", "Compare: show original"), Margin = new Thickness(0,10,0,10) };
         var lut = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0,4,0,8) };
@@ -159,18 +160,22 @@ public partial class MainWindow
             dirty = true;
             Preview();
         };
-        AddButton(actions, T("Zuruecksetzen", "Reset")).Click += (_, _) =>
+        void SetLook(ColorProfile profile, ColorCube? cube)
         {
             updating = true;
-            brightness.Value = 0;
-            contrast.Value = saturation.Value = intensity.Value = 100;
+            brightness.Value = profile.Brightness;
+            contrast.Value = profile.Contrast;
+            saturation.Value = profile.Saturation;
+            intensity.Value = profile.Intensity;
             updating = false;
-            _colorProfile = new();
-            _colorCube = null;
+            _colorProfile = profile;
+            _colorCube = cube;
             dirty = true;
             compare.IsChecked = false;
             Preview();
-        };
+        }
+        AddButton(actions, T("Zuruecksetzen", "Reset")).Click += (_, _) => SetLook(new(), null);
+        AddStudioTools(actions, dialog, cam, SetLook, value => { busy = value; Refresh(); });
         editor.Children.Add(compare);
         compare.Click += (_, _) => Preview();
         bool CanToggle(bool? active) => _colorWindow == dialog &&

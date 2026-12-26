@@ -1,5 +1,7 @@
 # LunaBridge
 
+**New in 2.0.0: Director for Windows.** Prepare a split screen or drag a picture-in-picture inset in Preview. Cut with **C** or fade with **F** or **G**. If one input drops out, Auto keeps the remaining camera on Program without changing your preview. [Director and mixer guide](tools/LunaBridge.Mixer/README.md) · [Compatibility](docs/COMPATIBILITY.md)
+
 [Български](docs/readme/README.bg.md) | [Hrvatski](docs/readme/README.hr.md) | [Čeština](docs/readme/README.cs.md) | [Dansk](docs/readme/README.da.md) | [Nederlands](docs/readme/README.nl.md) | [**English**](README.md) | [Eesti](docs/readme/README.et.md) | [Suomi](docs/readme/README.fi.md) | [Français](docs/readme/README.fr.md) | [Deutsch](docs/readme/README.de.md) | [Ελληνικά](docs/readme/README.el.md) | [Magyar](docs/readme/README.hu.md) | [Gaeilge](docs/readme/README.ga.md) | [Italiano](docs/readme/README.it.md) | [Latviešu](docs/readme/README.lv.md) | [Lietuvių](docs/readme/README.lt.md) | [Malti](docs/readme/README.mt.md) | [Polski](docs/readme/README.pl.md) | [Português](docs/readme/README.pt.md) | [Română](docs/readme/README.ro.md) | [Slovenčina](docs/readme/README.sk.md) | [Slovenščina](docs/readme/README.sl.md) | [Español](docs/readme/README.es.md) | [Svenska](docs/readme/README.sv.md)
 
 **Use your Insta360 Luna Ultra as a wireless Windows webcam or an NDI source.** Send video to OBS or Teams while controlling the gimbal, lens, zoom, exposure and tracking from the same PC. No phone or capture card required.
@@ -140,7 +142,7 @@ both ship in the release archive and next to the client in `help\`.
 Rebuilding the release archive yourself:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.3.0
+powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 2.0.0
 ```
 
 ## Two cameras, two adapters

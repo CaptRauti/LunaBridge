@@ -1,7 +1,7 @@
 ﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
-  Baut das LunaBridge-Release-Archiv: native Komponenten (Release x64), beide
+  Baut das LunaBridge-Release-Archiv: native Komponenten (Release x64), drei
   .NET-Anwendungen self-contained und daraus ein ZIP mit Installer.
 
 .DESCRIPTION
@@ -21,6 +21,9 @@
   Self-contained heisst: der Ziel-PC braucht KEIN .NET. Die virtuellen Kameras
   brauchen nur, was Windows mitbringt (Media Foundation / DirectShow).
 
+.PARAMETER TestPackage
+  Separater Ordner unter out, vorhandene PDFs und native Dateien unveraendert verwenden.
+
 .PARAMETER Version
   Versionsbezeichnung (Standard: Datum JJJJ.MM.TT). Landet in VERSION, im
   Apps-Eintrag und im Dateinamen.
@@ -32,14 +35,21 @@
 param(
     [string]$Version = (Get-Date -Format 'yyyy.MM.dd'),
     [switch]$SkipNative,
-    [switch]$SkipPublish
+    [switch]$SkipPublish,
+    [switch]$TestPackage
 )
 
 $ErrorActionPreference = 'Stop'
 $RepoRoot    = Split-Path -Parent $PSScriptRoot
 $StagingRoot = Join-Path $PSScriptRoot 'staging'
-$Payload     = Join-Path $StagingRoot 'payload'
 $OutDir      = Join-Path $PSScriptRoot 'out'
+if ($TestPackage) {
+    if ($SkipPublish) { throw 'TestPackage requires a fresh publish' }
+    $SkipNative = $true
+    $OutDir = Join-Path $OutDir ('test-' + [guid]::NewGuid().ToString('N'))
+    $StagingRoot = Join-Path $OutDir 'staging'
+}
+$Payload = Join-Path $StagingRoot 'payload'
 
 $MsBuild = 'C:\Program Files (x86)\Microsoft Visual Studio\2019\BuildTools\MSBuild\Current\Bin\MSBuild.exe'
 $FilterAx = 'lunabridge_virtualcam.ax'
@@ -84,7 +94,8 @@ if (-not $SkipPublish) {
     Push-Location $RepoRoot
     try {
         foreach ($pair in @(@{ P = 'src\LunaBridge.Service\LunaBridge.Service.csproj'; O = 'app' },
-                            @{ P = 'src\LunaBridge.Client\LunaBridge.Client.csproj';   O = 'client' })) {
+                            @{ P = 'src\LunaBridge.Client\LunaBridge.Client.csproj';   O = 'client' },
+                            @{ P = 'tools\LunaBridge.Mixer\LunaBridge.Mixer.csproj'; O = 'client\mixer' })) {
             Write-Host "  $($pair.P) -> payload\$($pair.O)"
             # -p:Version stempelt die Assembly-Version. Ohne sie tragen die Binaerdateien die
             # Standardversion 1.0.0 aus dem SDK: jedes Diagnoseprotokoll, jeder Ausnahmetext und
@@ -98,6 +109,12 @@ if (-not $SkipPublish) {
 }
 
 Step 'assemble payload'
+# Director laeuft im Client. Nur die optionale CLI braucht den separaten Publish.
+foreach ($suffix in 'exe','dll','deps.json','runtimeconfig.json') {
+    if (-not (Test-Path (Join-Path $Payload "client\mixer\LunaBridge.Mixer.$suffix"))) {
+        Fail 'Mixer publish incomplete - rebuild without -SkipPublish'
+    }
+}
 # Debug-Symbole und PDBs gehoeren nicht in ein Release.
 Get-ChildItem -Path $Payload -Recurse -Include '*.pdb', '*.xml', '*createdump.exe' |
     Remove-Item -Force -ErrorAction SilentlyContinue
@@ -182,7 +199,7 @@ $manualEn = Join-Path $RepoRoot 'docs\User-Manual.pdf'
 # (python+markdown, Edge/Chrome), gilt eine bereits vorhandene PDF; gibt es die auch nicht,
 # bricht der Bau ab — ein Release ohne Anleitung ist keines.
 $docsScript = Join-Path $PSScriptRoot 'build-docs.ps1'
-& $docsScript
+if (-not $TestPackage) { & $docsScript }
 if (-not (Test-Path $manualDe) -or -not (Test-Path $manualEn)) {
     Fail "manual missing: $manualDe / $manualEn (build-docs.ps1 could not create it)"
 }

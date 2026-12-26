@@ -48,10 +48,11 @@ public sealed class FrameRing : IDisposable
     /// </summary>
     public const string GlobalPrefix = @"Global\";
 
-    /// <summary>Namen in Versuchsreihenfolge: erst global, dann sitzungslokal.</summary>
+    /// <summary>Expliziten Namensraum beibehalten, sonst erst global, dann sitzungslokal.</summary>
     public static IEnumerable<string> Candidates(string name)
     {
-        if (name.StartsWith(GlobalPrefix, StringComparison.OrdinalIgnoreCase))
+        if (name.StartsWith(GlobalPrefix, StringComparison.OrdinalIgnoreCase) ||
+            name.StartsWith(@"Local\", StringComparison.Ordinal))
         {
             yield return name;
             yield break;

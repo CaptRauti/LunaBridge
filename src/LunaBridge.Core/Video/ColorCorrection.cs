@@ -9,10 +9,14 @@ public sealed class ColorCorrection
     private readonly float _brightness, _contrast, _saturation;
     private readonly ColorCube? _lut;
     private readonly float _mix;
-    public bool Enabled => _brightness != 0 || _contrast != 1 || _saturation != 1 || _lut != null;
+    private readonly int _blue, _red;
+    public bool Enabled => _brightness != 0 || _contrast != 1 || _saturation != 1 || _lut != null || _blue != 0 || _red != 0;
 
-    public ColorCorrection(string settings = "0,1,1", ColorCube? lut = null, int intensity = 100)
+    public ColorCorrection(string settings = "0,1,1", ColorCube? lut = null, int intensity = 100, int blueOffset = 0, int redOffset = 0)
     {
+        if (blueOffset is < -112 or > 112 || redOffset is < -112 or > 112)
+            throw new FormatException("Chroma offset: -112..112");
+        (_blue, _red) = (blueOffset, redOffset);
         var parts = settings.Split(',');
         const string usage = "--color expects brightness,contrast,saturation (-1..1,0..2,0..2; decimal point)";
         if (parts.Length != 3) throw new FormatException(usage);
@@ -43,8 +47,8 @@ public sealed class ColorCorrection
             for (int x = 0; x < width; x += 2, uv += 2)
             {
                 int i = row * 2 * stride + x;
-                float u = (frame[uv] - 128) * (_saturation / 224);
-                float v = (frame[uv + 1] - 128) * (_saturation / 224);
+                float u = (frame[uv] - 128 + _blue) * (_saturation / 224);
+                float v = (frame[uv + 1] - 128 + _red) * (_saturation / 224);
                 if (_lut == null)
                 {
                     frame[i] = Luma(frame[i]);

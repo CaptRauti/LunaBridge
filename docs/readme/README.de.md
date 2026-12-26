@@ -1,5 +1,7 @@
 # LunaBridge
 
+**Neu in 2.0.0: Director für Windows.** In der Vorschau ein geteiltes Bild vorbereiten oder das kleine Bild mit der Maus verschieben. Mit **C** schneiden, mit **F** oder **G** überblenden. Bei Ausfall einer Quelle hält Auto die andere Kamera im Programm, ohne die Vorschau zu verändern. [Director und Mixer](../../tools/LunaBridge.Mixer/README.md)
+
 [Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](../../README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [**Deutsch**](README.de.md) | [Ελληνικά](README.el.md) | [Magyar](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [Lietuvių](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
 
 **Studio 1.3.0** — Prüfen Sie Belichtung und Schärfe mit Zebra, Histogramm und Fokus-Peaking. Wählen Sie einen von sechs integrierten Looks oder importieren Sie eine .cube-Datei. Vergleichen Sie die Wirkung bei 0–100 % Stärke mit dem Original, bevor Sie die Farbe für virtuelle Kamera und NDI übernehmen. Die Hilfslinien bleiben in der Vorschau. Standard bleibt 720p ohne Filter.

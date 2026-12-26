@@ -18,6 +18,8 @@ public partial class SettingsWindow : Window
     {
         Settings = settings;
         InitializeComponent();
+        TransferScope.Text = TransferText("Nur Sprache, Design und Layout. Backup beim Speichern.",
+            "Language, theme and layout only. Backup on save.");
         LoadAdapters(settings.WifiAdapterId);
         LoadControls(settings);
 
@@ -366,6 +368,8 @@ public partial class SettingsWindow : Window
         }
 
         var defaults = new LunaBridgeSettings();
+        _pendingPreferences = null;
+        TransferStatus.Text = string.Empty;
 
         // Die gezogene Aufteilung haengt an keinem Feld in diesem Fenster: sie wird hier direkt
         // zurueckgesetzt, sonst ueberlebte sie ein „Zuruecksetzen“ unbemerkt.
@@ -379,19 +383,6 @@ public partial class SettingsWindow : Window
 
     private void Save_Click(object sender, RoutedEventArgs e)
     {
-        if (AdapterCombo.SelectedItem is NetworkAdapterInfo adapter)
-        {
-            Settings.WifiAdapterId = adapter.Id;
-            Settings.WifiAdapterName = adapter.Name;
-        }
-        Settings.CameraBleName = BleNameBox.Text.Trim();
-        Settings.CameraSsid = SsidBox.Text.Trim();
-
-        if (LanguageCombo.SelectedItem is LanguageOption language)
-        {
-            Settings.Language = language.Code;
-        }
-
         // Der Endpoint: eine unbrauchbare Portangabe wird gemeldet statt stillschweigend
         // ueberschrieben. Sonst lauscht der Dienst spaeter auf einem anderen Port als dem, den
         // das Stream Deck kennt - und niemand weiss, warum.
@@ -406,6 +397,15 @@ public partial class SettingsWindow : Window
             LocalControlPortBox.SelectAll();
             return;
         }
+        if (!CommitPreferences()) return;
+        if (AdapterCombo.SelectedItem is NetworkAdapterInfo adapter)
+        {
+            Settings.WifiAdapterId = adapter.Id;
+            Settings.WifiAdapterName = adapter.Name;
+        }
+        Settings.CameraBleName = BleNameBox.Text.Trim();
+        Settings.CameraSsid = SsidBox.Text.Trim();
+        if (LanguageCombo.SelectedItem is LanguageOption language) Settings.Language = language.Code;
         Settings.LocalControlPort = port;
         Settings.LocalControlEnabled = LocalControlCheck.IsChecked == true;
 

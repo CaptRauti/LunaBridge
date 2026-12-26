@@ -181,11 +181,13 @@
                                 <Button x:Name="ConnectionsButton" Click="OpenConnections" Content="{DynamicResource Studio_Connections}" Margin="0,2,6,2"/>
                                 <Button x:Name="ColorButton" Click="OpenStudioColor" Content="{DynamicResource Studio_Color}" Margin="0,2,6,2"/>
                                 <Button x:Name="MonitorButton" Click="OpenStudioMonitor" Content="{DynamicResource Studio_Monitor}" Margin="0,2,6,2"/>
+                                <Button x:Name="DirectorButton" Click="Director_Click" Content="Director" Margin="0,2,6,2"/>
                             </WrapPanel>
                             <WrapPanel x:Name="SceneStrip" Margin="0,4,0,0">
                                 <TextBlock x:Name="SceneLabel" Text="{DynamicResource Studio_Scene}" VerticalAlignment="Center" Margin="0,0,6,0"/>
                                 <ComboBox x:Name="SceneSlot" AutomationProperties.LabeledBy="{Binding ElementName=SceneLabel}" MinWidth="58" Margin="0,2,6,2" VerticalAlignment="Center"/>
                                 <Button x:Name="SceneRecall" Click="SceneCommand" Content="{DynamicResource Menu_PresetRecall}" Margin="0,2,6,2"/>
+                                <Button x:Name="PrompterButton" Click="OpenPrompter" Content="Teleprompter" Margin="0,2,6,2"/>
                                 <Button x:Name="SceneSave" Click="SceneCommand" Content="{DynamicResource Set_Save}" Margin="0,2,6,2"/>
                                 <TextBlock x:Name="SceneFeedback" VerticalAlignment="Center" FontWeight="Bold"/>
                             </WrapPanel>

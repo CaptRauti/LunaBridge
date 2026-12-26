@@ -1,0 +1,43 @@
+name: Portable core
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  portable:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: dotnet build src/LunaBridge.Mock.Cli -c Release
+      - name: TCP mock smoke (handshake and byte-exact stream)
+        run: dotnet test tests/LunaBridge.Portable.Tests -c Release --filter FullyQualifiedName~MockIntegrationTests
+      - name: Portable unit tests
+        run: dotnet test tests/LunaBridge.Portable.Tests -c Release --no-build --filter 'FullyQualifiedName!~MockIntegrationTests'
+  macos-camera:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: command -v ffmpeg || brew install ffmpeg
+      - run: dotnet build src/LunaBridge.Mock.Cli -c Release
+      - run: dotnet build macos/Feed -c Release
+      - name: TCP to NV12 with real HEVC fixture
+        run: python3 macos/smoke.py
+      - name: Compile AppKit client and CMIO extension; run sample tests
+        run: bash macos/build.sh
+      - run: ditto -c -k --keepParent macos/out/LunaBridge.app LunaBridge-unsigned.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-development-unsigned
+          path: LunaBridge-unsigned.zip
+          if-no-files-found: error

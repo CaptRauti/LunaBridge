@@ -1,6 +1,8 @@
 <Project>
   <!-- Relative to LunaBridge.Core. Both projects consume the same explicit allowlist. -->
   <ItemGroup>
+    <PortableSource Include="Diagnostics/ConnectionWatch.cs;Diagnostics/ConnectionReport.cs" />
+    <PortableSource Include="Link/CameraLink.cs;Networking/SocketPinning.cs" />
     <PortableSource Include="Protocol/LunaCapture.cs;Protocol/LunaClipDownload.cs;Protocol/LunaClipFiles.cs;Protocol/LunaFileList.cs" />
     <PortableSource Include="Protocol/LunaGimbal.cs;Protocol/LunaImageSettings.cs;Protocol/LunaPhotography.cs;Protocol/LunaProtocol.cs" />
     <PortableSource Include="Protocol/LunaTelemetry.cs;Protocol/LunaTracking.cs;Protocol/ProtoVarint.cs;Protocol/TrackingComposition.cs" />

@@ -9,8 +9,10 @@ public static class Mixer720
 {
     public const int Width = 1280, Height = 720, Pixels = Width * Height, Bytes = Pixels * 3 / 2;
 
-    public static void Render(byte[] output, MixerFrame? a, MixerFrame? b, MixerLayout layout)
+    public static void Render(byte[] output, MixerFrame? a, MixerFrame? b, MixerLayout layout, int insetX = 936, int insetY = 516)
     {
+        if ((uint)insetX > 960 || (uint)insetY > 540 || ((insetX | insetY) & 1) != 0)
+            throw new ArgumentOutOfRangeException(nameof(insetX), "Expected even NV12 coordinates inside the canvas");
         if (output.Length < Bytes || output == a?.Data || output == b?.Data)
             throw new ArgumentException("Expected a separate 720p NV12 buffer", nameof(output));
         output.AsSpan(0, Pixels).Fill(16);
@@ -27,7 +29,7 @@ public static class Mixer720
             case MixerLayout.ReversePip:
                 if (layout == MixerLayout.ReversePip) (a, b) = (b, a);
                 Draw(output, a, 0, 0, Width, Height);
-                Draw(output, b, 936, 516, 320, 180);
+                Draw(output, b, insetX, insetY, 320, 180);
                 break;
             default: throw new ArgumentOutOfRangeException(nameof(layout));
         }

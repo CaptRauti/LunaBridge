@@ -14,6 +14,18 @@ namespace LunaBridge.Core.Tests;
 public class FrameRingGeometryTests
 {
     [Fact]
+    public void DirectorKeepsItsOutputInTheInteractiveSession()
+    {
+        Assert.Equal(@"Local\LunaBridgeProgram", DirectorHost.ProgramRing);
+        var name = DirectorHost.ProgramRing + Guid.NewGuid().ToString("N");
+        Assert.Equal(name, Assert.Single(FrameRing.Candidates(name)));
+        using var writer = FrameRing.Create(name, 1280, 720, 1280);
+        using var reader = FrameRing.Open(name);
+        Assert.Equal(name, writer.Name);
+        Assert.Equal(name, reader.Name);
+    }
+
+    [Fact]
     public void AReaderTakesOverAGeometryTheWriterRewroteIntoTheSameRing()
     {
         var name = "LBGeometryTest_" + Guid.NewGuid().ToString("N");

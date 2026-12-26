@@ -26,6 +26,14 @@
   },
   "Actions": [
     {
+      "UUID": "com.lunabridge.control.director",
+      "Name": "Director",
+      "Tooltip": "Preview, Cut, Fade, PiP-Position oder Auto pro Taste einstellen",
+      "Icon": "imgs/actions/status_ok",
+      "Controllers": ["Keypad"],
+      "States": [{ "Image": "imgs/actions/status_ok", "TitleAlignment": "bottom", "FontSize": 11 }]
+    },
+    {
       "UUID": "com.lunabridge.control.record",
       "Name": "Aufnahme",
       "Tooltip": "Aufnahme starten/stoppen (POST /api/recording/toggle)",
@@ -119,6 +127,22 @@
           "FontSize": 14
         }
       ]
+    },
+    {
+      "UUID": "com.lunabridge.control.scenerecall",
+      "Name": "Szene abrufen",
+      "Tooltip": "Position, Zoom, Objektiv und Bildwerte der gewaehlten Kamera abrufen",
+      "Icon": "imgs/actions/preset",
+      "Controllers": ["Keypad"],
+      "States": [{ "Image": "imgs/actions/preset", "TitleAlignment": "bottom", "FontSize": 14 }]
+    },
+    {
+      "UUID": "com.lunabridge.control.scenesave",
+      "Name": "Szene speichern",
+      "Tooltip": "Szene der gewaehlten Kamera speichern (ueberschreibt den Platz)",
+      "Icon": "imgs/actions/replay",
+      "Controllers": ["Keypad"],
+      "States": [{ "Image": "imgs/actions/replay", "TitleAlignment": "bottom", "FontSize": 14 }]
     },
     {
       "UUID": "com.lunabridge.control.status",

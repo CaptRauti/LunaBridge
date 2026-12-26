@@ -1,5 +1,9 @@
 # LunaBridge — User Manual
 
+**Director 2.0.0 — prepare a shot before going live.** Open Director and choose A, B, Split or PiP. In Preview, drag the green frame or use the corner arrows. The frame never appears in Program. With Director focused, press C to cut, F for a half-second fade or G for a one-second fade.
+
+With just one camera live, Auto ON keeps that camera full-screen in Program. Preview still shows the requested layout. Auto OFF can put black areas on air. Enable NDI LAN only on a trusted network; the mixer sends video without audio and requires the NDI runtime.
+
 [Български](USER-MANUAL.bg.md) | [Hrvatski](USER-MANUAL.hr.md) | [Čeština](USER-MANUAL.cs.md) | [Dansk](USER-MANUAL.da.md) | [Nederlands](USER-MANUAL.nl.md) | [**English**](USER-MANUAL.md) | [Eesti](USER-MANUAL.et.md) | [Suomi](USER-MANUAL.fi.md) | [Français](USER-MANUAL.fr.md) | [Deutsch](BEDIENUNGSANLEITUNG.md) | [Ελληνικά](USER-MANUAL.el.md) | [Magyar](USER-MANUAL.hu.md) | [Gaeilge](USER-MANUAL.ga.md) | [Italiano](USER-MANUAL.it.md) | [Latviešu](USER-MANUAL.lv.md) | [Lietuvių](USER-MANUAL.lt.md) | [Malti](USER-MANUAL.mt.md) | [Polski](USER-MANUAL.pl.md) | [Português](USER-MANUAL.pt.md) | [Română](USER-MANUAL.ro.md) | [Slovenčina](USER-MANUAL.sk.md) | [Slovenščina](USER-MANUAL.sl.md) | [Español](USER-MANUAL.es.md) | [Svenska](USER-MANUAL.sv.md)
 
 **Studio 1.3.0 — Try a look before going live.** Select the camera and open Colour. Pick Studio Natural, Warm Portrait, Product Pop, Teal Amber, Soft Light or Noir, or import a .cube file. Start at 50% LUT intensity and compare with the original. At 0% the LUT has no effect, but brightness, contrast and saturation still apply.

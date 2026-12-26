@@ -1,0 +1,5 @@
+# The Node host and focus helper are plugin sources, not .NET build outputs.
+!bin/
+bin/*
+!bin/plugin.js
+!bin/focus.ps1

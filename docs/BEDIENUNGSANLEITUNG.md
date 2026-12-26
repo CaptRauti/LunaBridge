@@ -1,5 +1,9 @@
 # LunaBridge — Bedienungsanleitung
 
+**Director 2.0.0 — das nächste Bild vorbereiten.** Öffnen Sie Director und wählen Sie A, B, Split oder PiP. Ziehen Sie in Preview den grünen Rahmen mit der Maus oder nutzen Sie die Eckpfeile. Der Rahmen erscheint nicht in Program. Im aktiven Director-Fenster schneidet C sofort, F blendet eine halbe Sekunde und G eine Sekunde lang über.
+
+Ist nur eine Kamera live, zeigt Program bei Auto ON diese Kamera im Vollbild. Preview behält das gewählte Layout. Bei Auto OFF können schwarze Flächen auf Sendung gehen. Aktivieren Sie NDI LAN nur in vertrauenswürdigen Netzen. Der Mixer sendet Video ohne Ton und benötigt die NDI-Laufzeitumgebung.
+
 [Български](USER-MANUAL.bg.md) | [Hrvatski](USER-MANUAL.hr.md) | [Čeština](USER-MANUAL.cs.md) | [Dansk](USER-MANUAL.da.md) | [Nederlands](USER-MANUAL.nl.md) | [English](USER-MANUAL.md) | [Eesti](USER-MANUAL.et.md) | [Suomi](USER-MANUAL.fi.md) | [Français](USER-MANUAL.fr.md) | [**Deutsch**](BEDIENUNGSANLEITUNG.md) | [Ελληνικά](USER-MANUAL.el.md) | [Magyar](USER-MANUAL.hu.md) | [Gaeilge](USER-MANUAL.ga.md) | [Italiano](USER-MANUAL.it.md) | [Latviešu](USER-MANUAL.lv.md) | [Lietuvių](USER-MANUAL.lt.md) | [Malti](USER-MANUAL.mt.md) | [Polski](USER-MANUAL.pl.md) | [Português](USER-MANUAL.pt.md) | [Română](USER-MANUAL.ro.md) | [Slovenčina](USER-MANUAL.sk.md) | [Slovenščina](USER-MANUAL.sl.md) | [Español](USER-MANUAL.es.md) | [Svenska](USER-MANUAL.sv.md)
 
 **Studio 1.3.0 — einen Look vor der Übertragung testen.** Wählen Sie die Kamera und öffnen Sie die Studiofarben. Wählen Sie Studio Natural, Warm Portrait, Product Pop, Teal Amber, Soft Light oder Noir oder laden Sie eine .cube-Datei. Beginnen Sie mit 50 % LUT-Stärke und vergleichen Sie mit dem Original. Bei 0 % entfällt nur die LUT. Helligkeit, Kontrast und Sättigung wirken weiterhin.

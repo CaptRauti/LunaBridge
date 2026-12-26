@@ -2,7 +2,9 @@
 
 [**Deutsch**](README.de.md) | [English](README.md) | [Español](README.es.md) | [Français](README.fr.md) | [Italiano](README.it.md) | [Nederlands](README.nl.md) | [Polski](README.pl.md)
 
-Sieben Tasten für den LunaBridge-Client: Aufnahme, Deep Tracking, Pendelfahrt, Replay speichern, die
+**Director (Quellversion):** Director öffnen oder Mixer mit `--live` starten (gleicher Benutzer, gleiche Rechte). Pro Taste Director hinzufügen und Preview (A/B/Split/Pip/ReversePip), Cut, Fade (100–5000 ms), Position (gerade PiP-Koordinaten der Vorschau, X 0–960, Y 0–540) oder Auto (on/off) wählen. Die lokale Pipe `lunabridge-director` braucht kein HTTP. Eine Warnung bedeutet fehlende Bestätigung oder Ablehnung, etwa bei Preview während Fade.
+
+Tasten für den LunaBridge-Client: Aufnahme, Deep Tracking, Pendelfahrt, Replay speichern, die
 sechs PTZ-Presets, eine Zustandstaste und eine, die das Fenster des Clients nach vorn holt. Alles
 geht über den lokalen Steuerendpunkt des Clients auf `http://127.0.0.1:17823` — keine Wolke, kein
 Konto, kein zweites Programm.
@@ -43,6 +45,8 @@ App liest den Plugins-Ordner nur beim Start.
 | **Pendelfahrt** | Pendeln zwischen den zwei gespeicherten Positionen an / aus | gelb, solange sie läuft |
 | **Replay speichern** | die letzten Sekunden aus dem Speicher des Dienstes als Clip schreiben | blinkt 2 s |
 | **Preset** | Preset N anfahren | — (N steht in den Einstellungen) |
+| **Szene speichern** | Platz 1–6 der im Client gewählten Kamera überschreiben. Winkel und Bildwerte kommen von der Kamera, Objektiv und Zoom vom Client. | Haken bei Erfolg, Warnsymbol bei Fehler |
+| **Szene abrufen** | Dieselbe Nummer wie auf der Speichertaste wählen. Stellt PTZ, Objektiv und Bildwerte wie Belichtung, Weißabgleich und Schärfe wieder her. PTZ-Presets bleiben separat. | Bei Fehler können einzelne Schritte bereits ausgeführt sein. |
 | **Status** | reine Anzeige; ein Druck aktualisiert sofort | Titel `86% REC TRK`; Warnbild unter 15 % Akku oder solange die Kamera nicht verbunden ist |
 | **LunaBridge öffnen** | Fenster des Clients nach vorn holen; startet den Client, wenn er nicht läuft | — (Pfad in den Einstellungen) |
 

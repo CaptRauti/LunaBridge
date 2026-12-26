@@ -19,6 +19,10 @@
 #include <stdarg.h>
 #include <ocidl.h>   // ISpecifyPropertyPages / CAUUID
 
+#if defined(LB_PROGRAM) || defined(LB_BACKGROUND)
+#define LB_STUDIO
+#endif
+
 #pragma comment(lib, "winmm.lib")
 
 // Der Filter laeuft im Client-Prozess (OBS, Teams, ffmpeg ...); Fehler dort
@@ -54,6 +58,9 @@ namespace
 
     void CamLog(const char* format, ...)
     {
+#ifdef LB_STUDIO
+        return; // No shared ProgramData files for session outputs.
+#endif
         FILE* file = LogFile();
         if (!file) return;
         SYSTEMTIME st{};
@@ -118,6 +125,21 @@ namespace
 
 extern HINSTANCE g_hInst; // defined in baseclasses dllentry.cpp
 
+#if defined(LB_PROGRAM) && defined(LB_BACKGROUND)
+#error Choose one session output
+#elif defined(LB_PROGRAM)
+DEFINE_GUID(CLSID_LunaBridgeVirtualCam,
+    0x4abde168, 0x39e3, 0x43f8, 0x92, 0x43, 0x81, 0x79, 0xc3, 0x72, 0x71, 0x16);
+#define LBCAM_FRIENDLY_NAME L"LunaBridge Program"
+#define LBCAM_PIN_NAME L"Program Out"
+static const wchar_t* kRingName = L"Local\\LunaBridgeProgram";
+#elif defined(LB_BACKGROUND)
+DEFINE_GUID(CLSID_LunaBridgeVirtualCam,
+    0xa39be686, 0x75ee, 0x43b8, 0xa0, 0xfc, 0x57, 0xcf, 0x65, 0x19, 0xe7, 0xf0);
+#define LBCAM_FRIENDLY_NAME L"LunaBridge Background"
+#define LBCAM_PIN_NAME L"Background Out"
+static const wchar_t* kRingName = L"Local\\LunaBridgeBackgroundFrames";
+#else
 // {7C1B5A10-9F3E-4A11-9D6B-2A1122334455}
 DEFINE_GUID(CLSID_LunaBridgeVirtualCam,
     0x7c1b5a10, 0x9f3e, 0x4a11, 0x9d, 0x6b, 0x2a, 0x11, 0x22, 0x33, 0x44, 0x55);
@@ -126,6 +148,7 @@ DEFINE_GUID(CLSID_LunaBridgeVirtualCam,
 #define LBCAM_PIN_NAME      L"LunaBridge Out"
 
 static const wchar_t* kRingName = L"LunaBridgeFrames";
+#endif
 // Vorgabe-Geometrie, solange (noch) kein Ring laeuft. Sobald ein Ring offen ist,
 // gilt die Geometrie aus dem Ring-Header: der Dienst bestimmt sie mit
 // --width/--height, und dieser Filter kuendigt dann genau das an, was er
@@ -142,6 +165,9 @@ static const REFERENCE_TIME kFrameLength = 10000000LL / kFps;
 // selbsttaetigem Wechsel auf den Ring, der tatsaechlich geschrieben wird.
 //---------------------------------------------------------------------------
 #include "../common/RingFrameReader.h"
+#ifdef LB_STUDIO
+#include "SessionReader.h"
+#endif
 
 // Ring-Leser kommt aus ../common/RingFrameReader.h (gemeinsam mit der
 // Media-Foundation-Kamera).
@@ -298,6 +324,7 @@ namespace
         // uebergangen; eine halb geschriebene Datei kostet also nur den Wert.
         void Load()
         {
+#ifndef LB_STUDIO
             FILE* f = fopen(Path(), "rb");
             if (f == nullptr)
             {
@@ -324,10 +351,12 @@ namespace
             fclose(f);
             CamLog("ProcAmp loaded (%d value(s)): brightness %ld, contrast %ld, saturation %ld", n,
                 Value(LB_VPAC_BRIGHTNESS), Value(LB_VPAC_CONTRAST), Value(LB_VPAC_SATURATION));
+#endif
         }
 
         void Save() const
         {
+#ifndef LB_STUDIO
             FILE* f = fopen(Path(), "wb");
             if (f == nullptr)
             {
@@ -338,6 +367,7 @@ namespace
                 if (kLbProps[i].implemented) fprintf(f, "%lu=%ld\n", kLbProps[i].id, (long)m_value[i]);
             fclose(f);
             CamLog("ProcAmp saved: %s", Path());
+#endif
         }
 
         static int SlotForId(ULONG id)
@@ -722,7 +752,11 @@ private:
     // Ohne Ring bleibt es bei kDefaultWidth x kDefaultHeight.
     void RefreshGeometry();
 
+#ifdef LB_STUDIO
+    SessionReader m_ring;
+#else
     RingFrameReader m_ring;
+#endif
     CLbProcAmp* m_procAmp;
     CLbVideoProcAmp* m_procAmpInterface;
     std::vector<unsigned char> m_frame;
@@ -749,6 +783,11 @@ private:
 // beim naechsten Ankuendigen/Aushandeln nachgezogen.
 void CLunaBridgeStream::RefreshGeometry()
 {
+#ifdef LB_STUDIO
+    // A connected allocator cannot follow a new producer's dimensions.
+    if (IsConnected()) return;
+    if (!m_ring.Open(0)) return;
+#endif
     const RingHeader* hdr = m_ring.Header();
     if (!hdr || hdr->width <= 0 || hdr->height <= 0 || hdr->stride <= 0)
         return;
@@ -768,12 +807,16 @@ CLunaBridgeStream::CLunaBridgeStream(HRESULT* phr, CSource* pParent, LPCWSTR pPi
       m_width(kDefaultWidth), m_height(kDefaultHeight), m_stride(kDefaultWidth),
       m_frameBytes(kDefaultWidth * kDefaultHeight * 3 / 2)
 {
+#ifndef LB_STUDIO
     m_rotate180 = (ReadRotationDegrees() == 180.0f);
+#endif
     if (m_procAmp) m_procAmpInterface = new CLbVideoProcAmp(m_procAmp, "Pin/ProcAmp");
     // Kurz auf einen lebendigen Ring warten: liegt beim Anlegen des Streams noch
     // ein verwaister Ring (Dienst gerade gestoppt/installiert), wird nicht mehr
     // dieser, sondern der geschriebene genommen.
+#ifndef LB_STUDIO
     m_ring.Open(1500);
+#endif
     // Geometrie VOR der Typaushandlung uebernehmen: sie bestimmt, was dieser Pin
     // ankuendigt und wie gross die Puffer sind. Ein spaeterer Wechsel laesst sich
     // in einem laufenden Graphen nicht mehr aushandeln (siehe FillBuffer).
@@ -804,6 +847,11 @@ HRESULT CLunaBridgeStream::FillBuffer(IMediaSample* pSample)
 {
     BYTE* pData = NULL;
     if (FAILED(pSample->GetPointer(&pData)) || pData == NULL) return E_FAIL;
+#ifdef LB_STUDIO
+    const long bytes = m_bRgb32 ? m_width * m_height * 4 : m_frameBytes;
+    if (pSample->GetSize() < bytes) return E_FAIL;
+    if (FAILED(pSample->SetActualDataLength(bytes))) return E_FAIL;
+#endif
 
     __int64 ts = 0;
     const bool haveFrame = m_ring.ReadFrame(m_frame, ts);
@@ -849,6 +897,9 @@ HRESULT CLunaBridgeStream::FillBuffer(IMediaSample* pSample)
     {
         // no publisher yet / falsche Geometrie: schwarz liefern statt den Graphen zu blockieren
         memset(m_frame.data(), 0x10, m_frameBytes);
+#ifdef LB_STUDIO
+        memset(m_frame.data() + m_stride * m_height, 128, m_frameBytes / 3);
+#endif
     }
 
     // Die Regler wirken auf unsere Kopie (m_frame/m_rotated), nie auf den
@@ -1559,13 +1610,15 @@ int g_cTemplates = sizeof(g_Templates) / sizeof(g_Templates[0]);
 //---------------------------------------------------------------------------
 // Registration
 //---------------------------------------------------------------------------
-static const wchar_t* kClsidString = L"{7C1B5A10-9F3E-4A11-9D6B-2A1122334455}";
+
 
 // Vom Linker gesetzte Basis DIESES Moduls. Anders als g_hInst immer korrekt.
 extern "C" IMAGE_DOS_HEADER __ImageBase;
 
 static HRESULT RegisterClsidKey(bool reg)
 {
+    wchar_t kClsidString[40];
+    if (!StringFromGUID2(CLSID_LunaBridgeVirtualCam, kClsidString, 40)) return E_FAIL;
     // HKEY_CLASSES_ROOT ist eine zusammengesetzte Sicht: wohin ein Schreibzugriff faellt,
     // haengt vom Token ab. Hier landet er trotz erhoehter Rechte in HKCU\Software\Classes -
     // die Kamera waere dann nur fuer einen Benutzer sichtbar. Fuer eine maschinenweite

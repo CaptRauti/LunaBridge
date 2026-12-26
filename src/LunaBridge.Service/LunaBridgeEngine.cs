@@ -30,7 +30,7 @@ internal static class LunaBridgeEngine
         string ringName = FrameRing.DefaultName;
         string ffmpegPath = "ffmpeg";
         int seconds = 0;
-        bool rewake = true;
+        bool rewake = true, outageSlate = false;
         bool stallWake = true;
         bool stallOn = true;
         int stallRebuild = 6;   // nach n erfolglosen Re-Requests die TCP-Sitzung neu aufbauen (0 = aus)
@@ -87,6 +87,7 @@ internal static class LunaBridgeEngine
                 case "--seconds": seconds = int.Parse(args[++i]); break;
                 case "--replay-seconds": replaySeconds = int.Parse(args[++i]); break;
                 case "--replay-dir": replayDir = args[++i]; break;
+                case "--outage-slate": outageSlate = true; break;
                 case "--no-rewake": rewake = false; break;
                 case "--no-stall-wake": stallWake = false; break;
                 case "--no-stall": stallOn = false; break;
@@ -296,6 +297,10 @@ internal static class LunaBridgeEngine
         // decode loop: ffmpeg -> ring, plus parked-gimbal recovery
         var studioColor = new ColorOutput(color);
         var park = new ParkedFrameDetector();
+        var slate = outageSlate ? new LunaBridge.Core.Diagnostics.OutageSlate(width, height, Environment.TickCount64) : null;
+        var publish = new object();
+        long decoded = 0;
+        bool standby = false;
         int rewakes = 0;
         var rewakeGate = System.Diagnostics.Stopwatch.StartNew();
         var decodeTask = Task.Run(async () =>
@@ -308,17 +313,28 @@ internal static class LunaBridgeEngine
                     if (!await decoder.TryReadFrameAsync(buf, cts.Token)) break;
                     long timestamp = Volatile.Read(ref lastAuTs);
                     // Never let an artistic LUT trigger a spurious standby wake.
-                    bool parked = rewake && park.Feed(buf, width, height, width);
+                    bool parked = (rewake || outageSlate) && park.Feed(buf, width, height, width);
+                    if (parked) standby = true;
+                    else if (park.FlatRun == 0) standby = false;
                     studioColor.Apply(buf, width, height);
-                    ring.WriteFrame(buf, timestamp);
+                    lock (publish)
+                    {
+                        if (slate != null && standby) ring.WriteFrame(slate.Frame, timestamp);
+                        else
+                        {
+                            slate?.Live(Environment.TickCount64);
+                            ring.WriteFrame(buf, timestamp);
+                        }
+                        Interlocked.Increment(ref decoded);
+                    }
 
                     // Standby sends flat frames; a long flat run means the head folded.
-                    if (parked && rewakeGate.Elapsed > TimeSpan.FromSeconds(15))
+                    if (rewake && parked && !link.LiveHeld && rewakeGate.Elapsed > TimeSpan.FromSeconds(15))
                     {
                         rewakeGate.Restart();
                         rewakes++;
                         Console.WriteLine($"[park ] {park.Threshold} flat frames - gimbal looks parked, re-waking (#{rewakes})");
-                        Console.WriteLine(await link.RestartLiveAsync()
+                        Console.WriteLine(await link.RecoverLiveAsync(link.SessionNumber, wake: true)
                             ? "[park ] wake ladder + start pose + live re-sent (cmd 248, cmd 118, cmd 226 {2:2}, cmd 1)"
                             : "[park ] wake failed, link looks down - will retry");
                     }
@@ -347,23 +363,34 @@ internal static class LunaBridgeEngine
         const int STALL_WAKE_AFTER = 3;   // ab hier die Wake-Leiter statt cmd 1 (die wirkt langsam)
         var stallTask = Task.Run(async () =>
         {
-            if (!stallOn) { Console.WriteLine("[stall] watchdog disabled (--no-stall)"); return; }
-            Console.WriteLine(stallRebuild > 0
+            if (!stallOn && slate == null) return;
+            if (stallOn) Console.WriteLine(stallRebuild > 0
                 ? $"[stall] watchdog active - re-request at {STALL_QUICK_MS}ms (x{STALL_QUICK_MAX}), then every 5s; wake ladder after {STALL_WAKE_AFTER} escalations, session rebuild after {stallRebuild}"
                 : "[stall] watchdog active - session rebuild disabled (--stall-rebuild 0)");
             long lastSeen = Interlocked.Read(ref ausFed);
+            long session = link.SessionNumber;
             var idle = System.Diagnostics.Stopwatch.StartNew();
             int attempts = 0;    // alle Re-Requests dieses Stalls
             int escalation = 0;  // nur die aus dem 5-s-Takt (fuer die Leiter)
             while (!cts.IsCancellationRequested)
             {
                 try { await Task.Delay(500, cts.Token); } catch { break; }
+                if (slate != null)
+                {
+                    lock (publish)
+                        if (slate.Due(Environment.TickCount64))
+                            ring.WriteFrame(slate.Frame, Volatile.Read(ref lastAuTs));
+                }
+                if (!stallOn) continue;
                 long now = Interlocked.Read(ref ausFed);
-                if (now != lastSeen) { lastSeen = now; idle.Restart(); attempts = 0; escalation = 0; continue; }
+                long current = link.SessionNumber;
+                if (now != lastSeen || current != session || !link.IsConnected)
+                {
+                    session = current; lastSeen = now; idle.Restart(); attempts = 0; escalation = 0; continue;
+                }
                 // Gewollte Pause (stop-live / release-preview): die Kamera behaelt ihre Vorschau,
                 // der Watchdog darf live nicht zurueckholen - sonst kaempft er gegen den Anwender.
                 if (link.LiveHeld) { idle.Restart(); attempts = 0; escalation = 0; continue; }
-                if (!link.IsConnected) continue;
                 int graceMs = attempts < STALL_QUICK_MAX ? STALL_QUICK_MS : 5000;
                 if (idle.Elapsed < TimeSpan.FromMilliseconds(graceMs)) continue;
 
@@ -371,7 +398,7 @@ internal static class LunaBridgeEngine
                 string how;
                 if (attempts <= STALL_QUICK_MAX)
                 {
-                    how = await link.AcquireLiveAsync() ? "cmd 1" : "re-request failed";
+                    how = await link.RecoverLiveAsync(current, wake: false) ? "cmd 1" : "re-request failed";
                 }
                 else if (stallRebuild > 0 && ++escalation >= stallRebuild)
                 {
@@ -385,13 +412,13 @@ internal static class LunaBridgeEngine
                 }
                 else if (stallWake && escalation >= STALL_WAKE_AFTER)
                 {
-                    how = await link.RestartLiveAsync()
+                    how = await link.RecoverLiveAsync(current, wake: true)
                         ? "cmd 226 {2:2} + cmd 1 (gimbal start pose)"
                         : "re-home failed";
                 }
                 else
                 {
-                    how = await link.AcquireLiveAsync() ? "cmd 1" : "re-request failed";
+                    how = await link.RecoverLiveAsync(current, wake: false) ? "cmd 1" : "re-request failed";
                 }
                 Console.WriteLine($"[stall] no video for {idle.Elapsed.TotalSeconds:1}s - live re-requested ({how})");
                 idle.Restart();
@@ -469,7 +496,7 @@ internal static class LunaBridgeEngine
                 Width: ring.Width,
                 Height: ring.Height,
                 Fps: link.StreamFps,
-                Frames: ring.PublishedSeq,
+                Frames: Interlocked.Read(ref decoded),
                 PendingReplies: link.PendingReplies,
                 Angle: null,
                 // No prose from here: the client owns the wording of its status line (the ring
@@ -567,7 +594,7 @@ internal static class LunaBridgeEngine
             Console.WriteLine("[wlan ] WLAN retry off (--wlan-retry-sec 0)");
 
         var wlanRetryTask = Task.Run(() => WlanAutoRetry.RunAsync(
-            TimeSpan.FromSeconds(Math.Max(0, wlanRetrySec)),
+            TimeSpan.FromSeconds(wlanConnect ? Math.Max(0, wlanRetrySec) : 0),
             // Jede Wiederholung loest die GUID neu auf: wird der Adapter erst nach dem Dienststart
             // angesteckt (Kamera 2 haengt an einem USB-Stick), findet sie ihn dann von selbst.
             ct => JoinCameraWlanAsync(ResolvePinIndex(ifGuid, ifIndex, announce: false), wlanSsid, wlanProfile,
@@ -589,7 +616,7 @@ internal static class LunaBridgeEngine
             while (!cts.IsCancellationRequested)
             {
                 try { await Task.Delay(1000, cts.Token); } catch { break; }
-                long seq = ring.PublishedSeq;
+                long seq = Interlocked.Read(ref decoded);
                 long aus = Interlocked.Read(ref ausFed);
                 double t = sw.Elapsed.TotalSeconds;
                 double fps = (seq - lastSeq) / Math.Max(0.001, t - lastT);
