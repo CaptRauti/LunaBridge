@@ -44,7 +44,8 @@ public static class LunaClipFiles
         var slash = name.LastIndexOf('/');
         if (slash >= 0) name = name[(slash + 1)..];
 
-        foreach (var bad in Path.GetInvalidFileNameChars())
+        // Keep downloaded names portable even when running on Unix.
+        foreach (var bad in Path.GetInvalidFileNameChars().Union("<>:\"|?*"))
             name = name.Replace(bad, '_');
 
         name = name.Trim();

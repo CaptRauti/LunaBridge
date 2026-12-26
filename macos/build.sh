@@ -11,7 +11,7 @@ app=out/LunaBridge.app/Contents
 ext=$app/Library/SystemExtensions/org.lunabridge.Client.Camera.systemextension/Contents
 mkdir -p "$app/MacOS" "$ext/MacOS" "$app/Helpers"
 python3 bundle.py "$app" "$ext" "${TEAM_ID:-UNSIGNED}"
-dotnet publish Feed -c Release -r "$rid" --self-contained false -p:PublishSingleFile=true -p:DebugType=None -o "$PWD/$app/Helpers"
+dotnet publish Feed -c Release -r "$rid" --self-contained true -p:PublishSingleFile=true -p:DebugType=None -o "$PWD/$app/Helpers"
 xcrun swiftc -swift-version 5 -O Video.swift Camera/main.swift -o "$ext/MacOS/Camera"
 xcrun swiftc -swift-version 5 -O Video.swift Client/*.swift -o "$app/MacOS/LunaBridge"
 xcrun swiftc -swift-version 5 Video.swift Tests/main.swift -o out/video-tests
@@ -25,5 +25,10 @@ if [[ -n ${SIGN_ID:-} ]]; then
   codesign -f -s "$SIGN_ID" --options runtime --entitlements out/Feed.entitlements "$app/Helpers/Feed"
   codesign -f -s "$SIGN_ID" --options runtime --entitlements out/Camera.entitlements "$ext/.."
   codesign -f -s "$SIGN_ID" --options runtime --entitlements out/Client.entitlements "$app/.."
+  codesign --verify --deep --strict "$app/.."
+else
+  rm -rf "$app/Library/SystemExtensions/org.lunabridge.Client.Camera.systemextension"
+  codesign -f -s - "$app/Helpers/Feed"
+  codesign -f -s - "$app/.."
   codesign --verify --deep --strict "$app/.."
 fi

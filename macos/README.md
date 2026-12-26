@@ -1,6 +1,8 @@
-# LunaBridge 2.0 – macOS development build
+# LunaBridge 2.0 – macOS Preview 1
 
-Unverified on macOS. Target: macOS 13+, native architecture. Build from the repository root with Xcode command line tools, Python 3, .NET 8 SDK and FFmpeg. Runtime requires the matching .NET 8 runtime and `/opt/homebrew/bin/ffmpeg` or `/usr/local/bin/ffmpeg`.
+**Untested with physical hardware.** Target: macOS 13+. The preview includes .NET but requires FFmpeg at `/opt/homebrew/bin/ffmpeg` or `/usr/local/bin/ffmpeg`. Extract the ZIP, open LunaBridge.app, join the camera Wi-Fi manually, check the IP and press Start. Controls unlock after the first frame. The app is ad-hoc signed, not Developer ID signed or notarized. macOS may block it. The downloadable preview does not install a virtual camera.
+
+Build from the repository root with Xcode command line tools, Python 3, .NET 8 SDK and FFmpeg.
 
 ```sh
 dotnet test tests/LunaBridge.Portable.Tests -c Release

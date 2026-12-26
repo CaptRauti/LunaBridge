@@ -14,7 +14,14 @@ final class Client: NSObject, NSApplicationDelegate, OSSystemExtensionRequestDel
     var process: Process?
     var sink: Sink?
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let row = NSStackView(views: [host, button("Start", #selector(start)), button("Stop", #selector(stop)), button("Enable camera", #selector(enable)), button("Remove", #selector(removeCamera))])
+        let row = NSStackView(views: [host, button("Start", #selector(start)), button("Stop", #selector(stop))])
+        host.widthAnchor.constraint(greaterThanOrEqualToConstant: 170).isActive = true
+        if hasExtension {
+            row.addArrangedSubview(button("Enable camera", #selector(enable)))
+            row.addArrangedSubview(button("Remove", #selector(removeCamera)))
+        } else {
+            status.stringValue = "Preview only • Join camera Wi-Fi, enter the camera IP and press Start."
+        }
         row.orientation = .horizontal
         row.frame = NSRect(x: 20, y: 470, width: 680, height: 32)
         let pad = NSStackView(views: keys)
@@ -26,7 +33,7 @@ final class Client: NSObject, NSApplicationDelegate, OSSystemExtensionRequestDel
         preview.frame = NSRect(x: 40, y: 45, width: 640, height: 360)
         status.frame = NSRect(x: 20, y: 10, width: 680, height: 24)
         for view in [row, preview, status] as [NSView] { window.contentView?.addSubview(view) }
-        window.title = "LunaBridge 2.0"
+        window.title = hasExtension ? "LunaBridge 2.0" : "LunaBridge 2.0 — macOS Preview 1"
         window.center()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -61,7 +68,7 @@ final class Client: NSObject, NSApplicationDelegate, OSSystemExtensionRequestDel
         process = p
         controls = input.fileHandleForWriting
         let camera = Sink()
-        if camera.open() { sink = camera }
+        if hasExtension && camera.open() { sink = camera }
         status.stringValue = "Connecting..."
         DispatchQueue.global(qos: .userInitiated).async { [context] in
             let reader = pipe.fileHandleForReading
@@ -79,7 +86,7 @@ final class Client: NSObject, NSApplicationDelegate, OSSystemExtensionRequestDel
                     guard self.process === p else { return }
                     self.keys.forEach { $0.isEnabled = true }
                     self.sink?.send(sample)
-                    self.status.stringValue = self.sink == nil ? "Preview only - enable camera, then restart feed" : "Live - LunaBridge"
+                    self.status.stringValue = !self.hasExtension ? "Live preview • 720p • Video only" : (self.sink == nil ? "Preview only - enable camera, then restart feed" : "Live - LunaBridge")
                     self.preview.image = cg.map { NSImage(cgImage: $0, size: .zero) }
                 }
             }
@@ -90,6 +97,7 @@ final class Client: NSObject, NSApplicationDelegate, OSSystemExtensionRequestDel
         }
     }
     let identifier = "org.lunabridge.Client.Camera"
+    lazy var hasExtension = FileManager.default.fileExists(atPath: Bundle.main.bundleURL.appendingPathComponent("Contents/Library/SystemExtensions/\(identifier).systemextension").path)
     @objc func enable() { submit(.activationRequest(forExtensionWithIdentifier: identifier, queue: .main)) }
     @objc func removeCamera() { stop(); submit(.deactivationRequest(forExtensionWithIdentifier: identifier, queue: .main)) }
     func submit(_ request: OSSystemExtensionRequest) { request.delegate = self; OSSystemExtensionManager.shared.submitRequest(request) }
