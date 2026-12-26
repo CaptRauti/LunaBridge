@@ -2,6 +2,10 @@
 
 [Български](USER-MANUAL.bg.md) | [Hrvatski](USER-MANUAL.hr.md) | [Čeština](USER-MANUAL.cs.md) | [Dansk](USER-MANUAL.da.md) | [Nederlands](USER-MANUAL.nl.md) | [English](USER-MANUAL.md) | [Eesti](USER-MANUAL.et.md) | [Suomi](USER-MANUAL.fi.md) | [Français](USER-MANUAL.fr.md) | [Deutsch](BEDIENUNGSANLEITUNG.md) | [Ελληνικά](USER-MANUAL.el.md) | [Magyar](USER-MANUAL.hu.md) | [Gaeilge](USER-MANUAL.ga.md) | [**Italiano**](USER-MANUAL.it.md) | [Latviešu](USER-MANUAL.lv.md) | [Lietuvių](USER-MANUAL.lt.md) | [Malti](USER-MANUAL.mt.md) | [Polski](USER-MANUAL.pl.md) | [Português](USER-MANUAL.pt.md) | [Română](USER-MANUAL.ro.md) | [Slovenčina](USER-MANUAL.sk.md) | [Slovenščina](USER-MANUAL.sl.md) | [Español](USER-MANUAL.es.md) | [Svenska](USER-MANUAL.sv.md)
 
+**Studio 1.3.0** — Scegli uno dei sei look integrati o importa un file .cube. Regola l’intensità dell’effetto (0–100 %) per la fotocamera virtuale e NDI.
+
+Scegli un look, disattiva il confronto e fai clic su «Apply to virtual camera and NDI». Per modificare il look, fai clic su «Disable output and edit». Se non lo disattivi prima, il look resta attivo in uscita fino al riavvio del servizio. Gli strumenti di monitoraggio sono visibili solo nell’anteprima.
+
 Questo manuale copre **l'intero percorso dall'installazione a un'immagine funzionante**: l'abbinamento della fotocamera,
 la connessione al suo Wi-Fi, l'invio dell'immagine a OBS/Teams, il movimento della testa, una seconda fotocamera,
 l'aggiornamento automatico, la risoluzione dei problemi e la disinstallazione. Si riferisce a LunaBridge **1.1.5** e versioni successive.

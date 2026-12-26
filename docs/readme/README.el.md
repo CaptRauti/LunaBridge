@@ -2,6 +2,8 @@
 
 [Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](../../README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [**Ελληνικά**](README.el.md) | [Magyar](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [Lietuvių](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
 
+**Studio 1.3.0** — Επιλέξτε ένα από τα έξι ενσωματωμένα στυλ ή εισαγάγετε ένα αρχείο .cube. Ρυθμίστε την ένταση (0–100 %) για την εικονική κάμερα και το NDI.
+
 **Η Insta360 Luna Ultra σας ως μια συνηθισμένη κάμερα των Windows — μέσω Wi-Fi, χωρίς κάρτα σύλληψης, χωρίς HDMI,
 χωρίς τηλέφωνο στη μέση.** Εικόνα *και* έλεγχος ταυτόχρονα στον υπολογιστή, στο λογισμικό που χρησιμοποιείτε ήδη:
 gimbal, zoom με επιλογή φακού, έκθεση, ισορροπία λευκού, εγγραφή, deep tracking, ζωντανή προεπισκόπηση.

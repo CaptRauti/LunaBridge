@@ -21,6 +21,8 @@ public enum LocalControlAction
 
     /// <summary>POST /api/preset/{1-6}</summary>
     RecallPreset,
+    SaveScene,
+    RecallScene,
 
     /// <summary>POST /api/recording/start</summary>
     RecordingStart,
@@ -47,7 +49,7 @@ public enum LocalControlAction
     ReplaySave,
 }
 
-/// <summary>One parsed call. <see cref="Slot"/> is only meaningful for <see cref="LocalControlAction.RecallPreset"/>.</summary>
+/// <summary>One parsed call. Slot is used by presets and scenes.</summary>
 public sealed record LocalControlRequest(LocalControlAction Action, int Slot = 0);
 
 /// <summary>
@@ -80,6 +82,17 @@ public static class LocalControlRoutes
         if (route == "/api/status")
             return verb == "GET" ? new LocalControlRequest(LocalControlAction.Status)
                                  : new LocalControlRequest(LocalControlAction.MethodNotAllowed);
+
+        if (route.StartsWith("/api/scene/", StringComparison.OrdinalIgnoreCase))
+        {
+            if (verb != "POST") return new(LocalControlAction.MethodNotAllowed);
+            var parts = route["/api/scene/".Length..].ToLowerInvariant().Split('/');
+            if (parts.Length != 2 || parts[1] is not ("save" or "recall"))
+                return new(LocalControlAction.NotFound);
+            return PtzPresetSet.TryParseSlot(parts[0], out var number)
+                ? new(parts[1] == "save" ? LocalControlAction.SaveScene : LocalControlAction.RecallScene, number)
+                : new(LocalControlAction.BadSlot);
+        }
 
         if (route.Equals("/api/preset", StringComparison.OrdinalIgnoreCase) ||
             route.StartsWith("/api/preset/", StringComparison.OrdinalIgnoreCase))

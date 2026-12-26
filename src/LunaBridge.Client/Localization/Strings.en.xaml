@@ -61,6 +61,15 @@
     <sys:String x:Key="Lb_Track">Deep tracking:</sys:String>
     <sys:String x:Key="Grp_Preview">Live preview in the app</sys:String>
     <sys:String x:Key="Chk_Preview">Show preview</sys:String>
+    <sys:String x:Key="Monitor_Histogram">Histogram</sys:String>
+    <sys:String x:Key="Monitor_Peaking">Focus peaking</sys:String>
+    <sys:String x:Key="Monitor_Thirds">Thirds</sys:String>
+    <sys:String x:Key="Studio_Connections">Connection</sys:String>
+    <sys:String x:Key="Studio_Color">Colour</sys:String>
+    <sys:String x:Key="Studio_Monitor">Monitor</sys:String>
+    <sys:String x:Key="Studio_Scene">Scene</sys:String>
+    <sys:String x:Key="Studio_Replace">Replace the saved scene?</sys:String>
+    <sys:String x:Key="Monitor_Zebra">Zebra ≥95 IRE</sys:String>
     <sys:String x:Key="Txt_PreviewNote">The preview reads the same image memory the virtual camera uses — no second video request to the camera. The tracked box is drawn on top.</sys:String>
     <sys:String x:Key="Val_RecordIdle">idle</sys:String>
     <sys:String x:Key="Val_RecordUnknown">unknown</sys:String>

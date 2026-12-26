@@ -2,6 +2,10 @@
 
 [Български](USER-MANUAL.bg.md) | [Hrvatski](USER-MANUAL.hr.md) | [Čeština](USER-MANUAL.cs.md) | [Dansk](USER-MANUAL.da.md) | [Nederlands](USER-MANUAL.nl.md) | [English](USER-MANUAL.md) | [Eesti](USER-MANUAL.et.md) | [Suomi](USER-MANUAL.fi.md) | [Français](USER-MANUAL.fr.md) | [Deutsch](BEDIENUNGSANLEITUNG.md) | [Ελληνικά](USER-MANUAL.el.md) | [Magyar](USER-MANUAL.hu.md) | [Gaeilge](USER-MANUAL.ga.md) | [Italiano](USER-MANUAL.it.md) | [Latviešu](USER-MANUAL.lv.md) | [**Lietuvių**](USER-MANUAL.lt.md) | [Malti](USER-MANUAL.mt.md) | [Polski](USER-MANUAL.pl.md) | [Português](USER-MANUAL.pt.md) | [Română](USER-MANUAL.ro.md) | [Slovenčina](USER-MANUAL.sk.md) | [Slovenščina](USER-MANUAL.sl.md) | [Español](USER-MANUAL.es.md) | [Svenska](USER-MANUAL.sv.md)
 
+**Studio 1.3.0** — Pasirinkite vieną iš šešių integruotų vaizdo stilių arba importuokite .cube failą. Nustatykite virtualiosios kameros ir NDI išvesties efekto stiprumą (0–100 %).
+
+Pasirinkite stilių, išjunkite palyginimą ir spustelėkite „Apply to virtual camera and NDI“. Norėdami redaguoti stilių, spustelėkite „Disable output and edit“. Jei stiliaus neišjungsite anksčiau, jis bus taikomas išvesties vaizdui, kol paslauga bus paleista iš naujo. Vaizdo stebėjimo priemonės matomos tik peržiūros lange.
+
 Šis vadovas apima **visą kelią nuo įdiegimo iki veikiančio vaizdo**: kameros susiejimą,
 prisijungimą prie jos Wi-Fi, vaizdo perdavimą į OBS/Teams, galvutės judinimą, antrą kamerą,
 automatinį naujinimą, trikčių šalinimą ir pašalinimą. Jis taikomas LunaBridge **1.1.5** ir naujesnėms versijoms.

@@ -2,6 +2,8 @@
 
 [Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](../../README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Ελληνικά](README.el.md) | [Magyar](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [**Lietuvių**](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
 
+**Studio 1.3.0** — Pasirinkite vieną iš šešių integruotų vaizdo stilių arba importuokite .cube failą. Nustatykite virtualiosios kameros ir NDI išvesties efekto stiprumą (0–100 %).
+
 **Jūsų Insta360 Luna Ultra kaip įprasta Windows kamera — per Wi-Fi, be vaizdo fiksavimo plokštės, be HDMI, be
 telefono tarpininko.** Vaizdas *ir* valdymas vienu metu kompiuteryje, tose programose, kurias jau
 naudojate: stabilizatorius, priartinimas su objektyvo parinkimu, ekspozicija, baltos spalvos balansas, įrašymas, giluminis sekimas, tiesioginė peržiūra.

@@ -72,6 +72,8 @@ internal static class LunaBridgeEngine
         // Speicher soll niemand bezahlen, der ihn nicht bestellt hat.
         int replaySeconds = 0;
         string? replayDir = null;
+        string colorSettings = "0,1,1";
+        string? lutPath = null;
 
         for (int i = 0; i < args.Length; i++)
         {
@@ -123,9 +125,31 @@ internal static class LunaBridgeEngine
                     sharpenStrength = float.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture);
                     break;
                 case "--denoise": denoise = VideoPipelineOptions.ParseDenoise(args[++i]); break;
+                case "--color": colorSettings = args.ElementAtOrDefault(++i) ?? ""; break;
+                case "--lut": lutPath = args.ElementAtOrDefault(++i) ?? ""; break;
                 case "--flip": flip = SwitchValue(args, ref i, "--flip"); break;
                 case "--mirror": mirror = SwitchValue(args, ref i, "--mirror"); break;
             }
+        }
+
+        ColorCorrection color;
+        try
+        {
+            ColorCube? lut = null;
+            if (lutPath != null)
+            {
+                if (!Path.IsPathFullyQualified(lutPath) || !lutPath.EndsWith(".cube", StringComparison.OrdinalIgnoreCase))
+                    throw new FormatException("--lut requires an absolute .cube path");
+                using var input = File.OpenText(lutPath);
+                lut = ColorCube.Read(input);
+            }
+            color = new ColorCorrection(colorSettings, lut);
+            if (color.Enabled) Console.WriteLine($"[color] {colorSettings}, LUT: {lutPath ?? "off"}");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FormatException or ArgumentException or NotSupportedException)
+        {
+            Console.Error.WriteLine($"[color] {ex.Message}");
+            return 2;
         }
 
         var pipeline = new VideoPipelineOptions
@@ -270,6 +294,7 @@ internal static class LunaBridgeEngine
                               $"Zielordner '{(replayDir ?? Path.Combine(AppContext.BaseDirectory, "Clips"))}'");
 
         // decode loop: ffmpeg -> ring, plus parked-gimbal recovery
+        var studioColor = new ColorOutput(color);
         var park = new ParkedFrameDetector();
         int rewakes = 0;
         var rewakeGate = System.Diagnostics.Stopwatch.StartNew();
@@ -281,10 +306,14 @@ internal static class LunaBridgeEngine
                 try
                 {
                     if (!await decoder.TryReadFrameAsync(buf, cts.Token)) break;
-                    ring.WriteFrame(buf, Volatile.Read(ref lastAuTs));
+                    long timestamp = Volatile.Read(ref lastAuTs);
+                    // Never let an artistic LUT trigger a spurious standby wake.
+                    bool parked = rewake && park.Feed(buf, width, height, width);
+                    studioColor.Apply(buf, width, height);
+                    ring.WriteFrame(buf, timestamp);
 
                     // Standby sends flat frames; a long flat run means the head folded.
-                    if (rewake && park.Feed(buf, width, height, width) && rewakeGate.Elapsed > TimeSpan.FromSeconds(15))
+                    if (parked && rewakeGate.Elapsed > TimeSpan.FromSeconds(15))
                     {
                         rewakeGate.Restart();
                         rewakes++;
@@ -487,6 +516,7 @@ internal static class LunaBridgeEngine
                     : null,
                 // The ring this service publishes - the WPF app opens it read-only for its own preview.
                 RingName: ringName,
+                StudioColorActive: studioColor.Active,
                 // NDI output, worded by the service (see the record): "runtime not found" is a
                 // different situation from "off" and the client must not have to guess which.
                 Ndi: ndiOn ? ndi?.Status ?? "runtime not found" : "off",
@@ -513,7 +543,8 @@ internal static class LunaBridgeEngine
                 // Every control round trip goes into the same log as the link traffic: when a button in the
                 // app does nothing, the first question is always "which command actually reached the camera".
                 log: line => Console.WriteLine(line));
-            var server = new LunaControlServer(controlPipe, handler.HandleAsync);
+            var server = new LunaControlServer(controlPipe, request => request.Command == ColorOutput.Command
+                ? Task.FromResult(studioColor.Set(request.Color)) : handler.HandleAsync(request));
             Console.WriteLine($"[ctl ] control pipe '{server.PipeName}' ready " +
                               "(status, set-angle, get-angle, back-center, wake-head, acquire-live, " +
                               "release-preview, restart-live, stop-live, inject, start-record, stop-record, " +

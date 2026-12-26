@@ -2,6 +2,10 @@
 
 [Български](USER-MANUAL.bg.md) | [Hrvatski](USER-MANUAL.hr.md) | [Čeština](USER-MANUAL.cs.md) | [Dansk](USER-MANUAL.da.md) | [Nederlands](USER-MANUAL.nl.md) | [English](USER-MANUAL.md) | [Eesti](USER-MANUAL.et.md) | [Suomi](USER-MANUAL.fi.md) | [**Français**](USER-MANUAL.fr.md) | [Deutsch](BEDIENUNGSANLEITUNG.md) | [Ελληνικά](USER-MANUAL.el.md) | [Magyar](USER-MANUAL.hu.md) | [Gaeilge](USER-MANUAL.ga.md) | [Italiano](USER-MANUAL.it.md) | [Latviešu](USER-MANUAL.lv.md) | [Lietuvių](USER-MANUAL.lt.md) | [Malti](USER-MANUAL.mt.md) | [Polski](USER-MANUAL.pl.md) | [Português](USER-MANUAL.pt.md) | [Română](USER-MANUAL.ro.md) | [Slovenčina](USER-MANUAL.sk.md) | [Slovenščina](USER-MANUAL.sl.md) | [Español](USER-MANUAL.es.md) | [Svenska](USER-MANUAL.sv.md)
 
+**Studio 1.3.0** — Choisissez parmi six styles intégrés ou importez un fichier .cube. Réglez l’intensité (0–100 %) pour la caméra virtuelle et la sortie NDI.
+
+Choisissez un style, désactivez la comparaison et cliquez sur « Apply to virtual camera and NDI ». Pour modifier le style, cliquez sur « Disable output and edit ». Le style reste actif en sortie jusqu’au redémarrage du service. Les outils de contrôle de l’image ne s’affichent que dans l’aperçu.
+
 Ce manuel couvre **tout le chemin de l'installation jusqu'à une image qui tourne** : appairer la caméra,
 rejoindre son Wi-Fi, injecter l'image dans OBS/Teams, déplacer la tête, une seconde caméra,
 la mise à jour automatique, le dépannage et la désinstallation. Il s'applique à LunaBridge **1.1.5** et versions ultérieures.

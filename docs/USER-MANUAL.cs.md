@@ -2,6 +2,10 @@
 
 [Български](USER-MANUAL.bg.md) | [Hrvatski](USER-MANUAL.hr.md) | [**Čeština**](USER-MANUAL.cs.md) | [Dansk](USER-MANUAL.da.md) | [Nederlands](USER-MANUAL.nl.md) | [English](USER-MANUAL.md) | [Eesti](USER-MANUAL.et.md) | [Suomi](USER-MANUAL.fi.md) | [Français](USER-MANUAL.fr.md) | [Deutsch](BEDIENUNGSANLEITUNG.md) | [Ελληνικά](USER-MANUAL.el.md) | [Magyar](USER-MANUAL.hu.md) | [Gaeilge](USER-MANUAL.ga.md) | [Italiano](USER-MANUAL.it.md) | [Latviešu](USER-MANUAL.lv.md) | [Lietuvių](USER-MANUAL.lt.md) | [Malti](USER-MANUAL.mt.md) | [Polski](USER-MANUAL.pl.md) | [Português](USER-MANUAL.pt.md) | [Română](USER-MANUAL.ro.md) | [Slovenčina](USER-MANUAL.sk.md) | [Slovenščina](USER-MANUAL.sl.md) | [Español](USER-MANUAL.es.md) | [Svenska](USER-MANUAL.sv.md)
 
+**Studio 1.3.0** — Vyberte si jeden ze šesti vestavěných stylů nebo importujte soubor .cube. Intenzitu pro virtuální kameru a NDI nastavte v rozsahu 0–100 %.
+
+Vyberte styl, vypněte porovnání a klikněte na „Apply to virtual camera and NDI“. Chcete-li styl upravit, klikněte na „Disable output and edit“. Styl zůstane na výstupu aktivní až do restartování služby. Pomůcky pro sledování obrazu se zobrazují pouze v náhledu.
+
 Tato příručka pokrývá **celou cestu od instalace až k běžícímu obrazu**: spárování kamery,
 připojení k její Wi-Fi, přivedení obrazu do OBS/Teams, pohyb hlavy, druhá kamera,
 automatická aktualizace, řešení potíží a odinstalace. Platí pro LunaBridge **1.1.5** a novější.

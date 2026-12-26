@@ -2,9 +2,9 @@
 
 [Български](docs/readme/README.bg.md) | [Hrvatski](docs/readme/README.hr.md) | [Čeština](docs/readme/README.cs.md) | [Dansk](docs/readme/README.da.md) | [Nederlands](docs/readme/README.nl.md) | [**English**](README.md) | [Eesti](docs/readme/README.et.md) | [Suomi](docs/readme/README.fi.md) | [Français](docs/readme/README.fr.md) | [Deutsch](docs/readme/README.de.md) | [Ελληνικά](docs/readme/README.el.md) | [Magyar](docs/readme/README.hu.md) | [Gaeilge](docs/readme/README.ga.md) | [Italiano](docs/readme/README.it.md) | [Latviešu](docs/readme/README.lv.md) | [Lietuvių](docs/readme/README.lt.md) | [Malti](docs/readme/README.mt.md) | [Polski](docs/readme/README.pl.md) | [Português](docs/readme/README.pt.md) | [Română](docs/readme/README.ro.md) | [Slovenčina](docs/readme/README.sk.md) | [Slovenščina](docs/readme/README.sl.md) | [Español](docs/readme/README.es.md) | [Svenska](docs/readme/README.sv.md)
 
-**Your Insta360 Luna Ultra as an ordinary Windows camera — over Wi-Fi, no capture card, no HDMI, no
-phone in the loop.** Picture *and* control on the PC at the same time, in the software you already
-use: gimbal, zoom with lens choice, exposure, white balance, recording, deep tracking, live preview.
+**Use your Insta360 Luna Ultra as a wireless Windows webcam or an NDI source.** Send video to OBS or Teams while controlling the gimbal, lens, zoom, exposure and tracking from the same PC. No phone or capture card required.
+
+**Studio 1.3.0** — Check exposure with zebra and the histogram, check focus with peaking, then try one of six built-in looks or import a .cube LUT. Adjust its strength from 0 to 100% and compare with the original before applying it to the virtual camera and NDI. Monitoring guides stay out of the stream. The default is still unfiltered 720p.
 
 > Independent project. Not affiliated with, endorsed by, or supported by Insta360
 > (Arashi Vision Inc.). "Insta360" and "Luna" are trademarks of Arashi Vision Inc.,
@@ -140,7 +140,7 @@ both ship in the release archive and next to the client in `help\`.
 Rebuilding the release archive yourself:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.2.10
+powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.3.0
 ```
 
 ## Two cameras, two adapters
@@ -371,7 +371,7 @@ geometry problem but double operation.
 
 ```bash
 dotnet build
-dotnet test          # 575 tests, incl. a real HEVC round trip verified with ffprobe
+dotnet test          # Core and Portable suites, including an HEVC round trip verified with ffprobe
 ```
 
 ## Session hygiene (why the gimbal stays awake)

@@ -2,6 +2,10 @@
 
 [Български](USER-MANUAL.bg.md) | [Hrvatski](USER-MANUAL.hr.md) | [Čeština](USER-MANUAL.cs.md) | [Dansk](USER-MANUAL.da.md) | [Nederlands](USER-MANUAL.nl.md) | [English](USER-MANUAL.md) | [Eesti](USER-MANUAL.et.md) | [Suomi](USER-MANUAL.fi.md) | [Français](USER-MANUAL.fr.md) | [Deutsch](BEDIENUNGSANLEITUNG.md) | [Ελληνικά](USER-MANUAL.el.md) | [Magyar](USER-MANUAL.hu.md) | [Gaeilge](USER-MANUAL.ga.md) | [Italiano](USER-MANUAL.it.md) | [**Latviešu**](USER-MANUAL.lv.md) | [Lietuvių](USER-MANUAL.lt.md) | [Malti](USER-MANUAL.mt.md) | [Polski](USER-MANUAL.pl.md) | [Português](USER-MANUAL.pt.md) | [Română](USER-MANUAL.ro.md) | [Slovenčina](USER-MANUAL.sk.md) | [Slovenščina](USER-MANUAL.sl.md) | [Español](USER-MANUAL.es.md) | [Svenska](USER-MANUAL.sv.md)
 
+**Studio 1.3.0** — Izvēlieties kādu no sešiem iebūvētajiem attēla stiliem vai importējiet .cube failu. Pielāgojiet efekta intensitāti (0–100 %) virtuālās kameras un NDI izvadei.
+
+Izvēlieties stilu, izslēdziet salīdzināšanu un noklikšķiniet uz “Apply to virtual camera and NDI”. Lai rediģētu stilu, noklikšķiniet uz “Disable output and edit”. Ja stilu neizslēgsiet agrāk, tas tiks lietots izvades attēlam līdz pakalpojuma restartēšanai. Attēla pārraudzības rīki ir redzami tikai priekšskatījumā.
+
 Šī rokasgrāmata aptver **visu ceļu no instalācijas līdz darbojošam attēlam**: kameras sapārošanu,
 pievienošanos tās Wi-Fi, attēla padevi uz OBS/Teams, galvas kustību, otru kameru,
 automātisko atjaunināšanu, problēmu novēršanu un atinstalēšanu. Tā attiecas uz LunaBridge **1.1.5** un jaunākām versijām.

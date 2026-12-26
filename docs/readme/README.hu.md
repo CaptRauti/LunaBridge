@@ -2,6 +2,8 @@
 
 [Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](../../README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Ελληνικά](README.el.md) | [**Magyar**](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [Lietuvių](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
 
+**Studio 1.3.0** — Válasszon a hat beépített képi stílus közül, vagy importáljon egy .cube fájlt. Állítsa be a hatás erősségét (0–100 %) a virtuális kamera és az NDI kimenetén.
+
 **Az Ön Insta360 Luna Ultra kamerája hétköznapi Windows-kameraként — Wi-Fi-n keresztül, rögzítőkártya, HDMI és a
 képbe bevont telefon nélkül.** Kép *és* vezérlés egyszerre a PC-n, abban a szoftverben, amelyet már
 használ: gimbal, zoom objektív-választással, expozíció, fehéregyensúly, felvétel, Deep Tracking, élő előnézet.

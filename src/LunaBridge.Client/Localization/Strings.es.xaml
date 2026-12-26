@@ -61,6 +61,15 @@
     <sys:String x:Key="Lb_Track">Deep Tracking:</sys:String>
     <sys:String x:Key="Grp_Preview">Vista previa en directo en la aplicación</sys:String>
     <sys:String x:Key="Chk_Preview">Mostrar vista previa</sys:String>
+    <sys:String x:Key="Monitor_Histogram">Histograma</sys:String>
+    <sys:String x:Key="Monitor_Peaking">Resalte de enfoque</sys:String>
+    <sys:String x:Key="Monitor_Thirds">Tercios</sys:String>
+    <sys:String x:Key="Studio_Connections">Conexión</sys:String>
+    <sys:String x:Key="Studio_Color">Color</sys:String>
+    <sys:String x:Key="Studio_Monitor">Monitor</sys:String>
+    <sys:String x:Key="Studio_Scene">Escena</sys:String>
+    <sys:String x:Key="Studio_Replace">¿Reemplazar la escena guardada?</sys:String>
+    <sys:String x:Key="Monitor_Zebra">Zebra ≥95 IRE</sys:String>
     <sys:String x:Key="Txt_PreviewNote">La vista previa lee la misma memoria de imagen que utiliza la cámara virtual — sin una segunda solicitud de vídeo a la cámara. El rectángulo de seguimiento se dibuja encima.</sys:String>
     <sys:String x:Key="Val_RecordIdle">inactivo</sys:String>
     <sys:String x:Key="Val_RecordUnknown">desconocido</sys:String>

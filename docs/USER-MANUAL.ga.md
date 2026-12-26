@@ -2,6 +2,10 @@
 
 [Български](USER-MANUAL.bg.md) | [Hrvatski](USER-MANUAL.hr.md) | [Čeština](USER-MANUAL.cs.md) | [Dansk](USER-MANUAL.da.md) | [Nederlands](USER-MANUAL.nl.md) | [English](USER-MANUAL.md) | [Eesti](USER-MANUAL.et.md) | [Suomi](USER-MANUAL.fi.md) | [Français](USER-MANUAL.fr.md) | [Deutsch](BEDIENUNGSANLEITUNG.md) | [Ελληνικά](USER-MANUAL.el.md) | [Magyar](USER-MANUAL.hu.md) | [**Gaeilge**](USER-MANUAL.ga.md) | [Italiano](USER-MANUAL.it.md) | [Latviešu](USER-MANUAL.lv.md) | [Lietuvių](USER-MANUAL.lt.md) | [Malti](USER-MANUAL.mt.md) | [Polski](USER-MANUAL.pl.md) | [Português](USER-MANUAL.pt.md) | [Română](USER-MANUAL.ro.md) | [Slovenčina](USER-MANUAL.sk.md) | [Slovenščina](USER-MANUAL.sl.md) | [Español](USER-MANUAL.es.md) | [Svenska](USER-MANUAL.sv.md)
 
+**Studio 1.3.0** — Roghnaigh ceann de shé stíl ionsuite nó iompórtáil comhad .cube. Socraigh déine na héifeachta (0–100 %) don cheamara fíorúil agus do NDI.
+
+Roghnaigh stíl, múch an chomparáid agus cliceáil ar “Apply to virtual camera and NDI”. Chun an stíl a chur in eagar, cliceáil ar “Disable output and edit”. Fanann an stíl i bhfeidhm ar an aschur go dtí go n-atosófar an tseirbhís, mura múchann tú í roimhe sin. Ní fheictear na háiseanna monatóireachta ach sa réamhamharc.
+
 Clúdaíonn an lámhleabhar seo **an cosán iomlán ón suiteáil go pictiúr atá ag rith**: an ceamara a phéireáil,
 dul isteach ina Wi-Fi, an pictiúr a chothú isteach in OBS/Teams, an ceann a bhogadh, dara ceamara,
 uathnuashonrú, fabhtcheartú agus díshuiteáil. Baineann sé le LunaBridge **1.1.5** agus níos nuaí.

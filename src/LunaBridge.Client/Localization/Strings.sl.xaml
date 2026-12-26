@@ -61,6 +61,15 @@
     <sys:String x:Key="Lb_Track">Deep Tracking:</sys:String>
     <sys:String x:Key="Grp_Preview">Predogled v živo v aplikaciji</sys:String>
     <sys:String x:Key="Chk_Preview">Prikaži predogled</sys:String>
+    <sys:String x:Key="Monitor_Histogram">Histogram</sys:String>
+    <sys:String x:Key="Monitor_Peaking">Poudarjanje ostrine</sys:String>
+    <sys:String x:Key="Monitor_Thirds">Tretjine</sys:String>
+    <sys:String x:Key="Studio_Connections">Povezava</sys:String>
+    <sys:String x:Key="Studio_Color">Barva</sys:String>
+    <sys:String x:Key="Studio_Monitor">Monitor</sys:String>
+    <sys:String x:Key="Studio_Scene">Prizor</sys:String>
+    <sys:String x:Key="Studio_Replace">Zamenjam shranjeni prizor?</sys:String>
+    <sys:String x:Key="Monitor_Zebra">Zebra ≥95 IRE</sys:String>
     <sys:String x:Key="Txt_PreviewNote">Predogled bere isti slikovni pomnilnik, ki ga uporablja virtualna kamera — brez druge zahteve za sliko kameri. Sledeni pravokotnik je narisan čez.</sys:String>
     <sys:String x:Key="Val_RecordIdle">pripravljeno</sys:String>
     <sys:String x:Key="Val_RecordUnknown">neznano</sys:String>

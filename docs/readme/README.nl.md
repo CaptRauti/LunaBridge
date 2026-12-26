@@ -2,6 +2,8 @@
 
 [Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [**Nederlands**](README.nl.md) | [English](../../README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Ελληνικά](README.el.md) | [Magyar](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [Lietuvių](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
 
+**Studio 1.3.0** — Kies uit zes ingebouwde looks of importeer een .cube-bestand. Stel de sterkte in (0–100 %) en pas de look toe op de virtuele camera en NDI.
+
 **Je Insta360 Luna Ultra als een gewone Windows-camera — via Wi-Fi, zonder capture-kaart, zonder HDMI, geen
 telefoon ertussen.** Beeld *en* bediening tegelijk op de pc, in de software die je al
 gebruikt: gimbal, zoom met objectiefkeuze, belichting, witbalans, opname, deep tracking, live-voorbeeld.

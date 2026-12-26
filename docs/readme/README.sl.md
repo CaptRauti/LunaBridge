@@ -2,6 +2,8 @@
 
 [Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](../../README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Ελληνικά](README.el.md) | [Magyar](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [Lietuvių](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [**Slovenščina**](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
 
+**Studio 1.3.0** — Izberite enega od šestih vgrajenih slogov ali uvozite datoteko .cube. Nastavite jakost učinka (0–100 %) in uporabite slog za navidezno kamero in izhod NDI.
+
 **Vaš Insta360 Luna Ultra kot običajna kamera Windows — prek omrežja Wi-Fi, brez kartice za zajem, brez HDMI, brez
 telefona v verigi.** Slika *in* krmiljenje hkrati na računalniku, v programski opremi, ki jo že
 uporabljate: gimbal, zoom z izbiro objektiva, osvetlitev, ravnovesje beline, snemanje, globoko sledenje, predogled v živo.

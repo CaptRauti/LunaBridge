@@ -61,6 +61,15 @@
     <sys:String x:Key="Lb_Track">Deep Tracking:</sys:String>
     <sys:String x:Key="Grp_Preview">Преглед на живо в приложението</sys:String>
     <sys:String x:Key="Chk_Preview">Показване на прегледа</sys:String>
+    <sys:String x:Key="Monitor_Histogram">Хистограма</sys:String>
+    <sys:String x:Key="Monitor_Peaking">Контури</sys:String>
+    <sys:String x:Key="Monitor_Thirds">Третини</sys:String>
+    <sys:String x:Key="Studio_Connections">Връзка</sys:String>
+    <sys:String x:Key="Studio_Color">Цвят</sys:String>
+    <sys:String x:Key="Studio_Monitor">Монитор</sys:String>
+    <sys:String x:Key="Studio_Scene">Сцена</sys:String>
+    <sys:String x:Key="Studio_Replace">Да се замени ли запазената сцена?</sys:String>
+    <sys:String x:Key="Monitor_Zebra">Zebra ≥95 IRE</sys:String>
     <sys:String x:Key="Txt_PreviewNote">Прегледът чете същата памет за изображението, която използва виртуалната камера — без второ запитване за видео към камерата. Проследяваният правоъгълник се рисува отгоре.</sys:String>
     <sys:String x:Key="Val_RecordIdle">в готовност</sys:String>
     <sys:String x:Key="Val_RecordUnknown">неизвестно</sys:String>

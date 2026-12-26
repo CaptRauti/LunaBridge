@@ -2,6 +2,10 @@
 
 [**Български**](USER-MANUAL.bg.md) | [Hrvatski](USER-MANUAL.hr.md) | [Čeština](USER-MANUAL.cs.md) | [Dansk](USER-MANUAL.da.md) | [Nederlands](USER-MANUAL.nl.md) | [English](USER-MANUAL.md) | [Eesti](USER-MANUAL.et.md) | [Suomi](USER-MANUAL.fi.md) | [Français](USER-MANUAL.fr.md) | [Deutsch](BEDIENUNGSANLEITUNG.md) | [Ελληνικά](USER-MANUAL.el.md) | [Magyar](USER-MANUAL.hu.md) | [Gaeilge](USER-MANUAL.ga.md) | [Italiano](USER-MANUAL.it.md) | [Latviešu](USER-MANUAL.lv.md) | [Lietuvių](USER-MANUAL.lt.md) | [Malti](USER-MANUAL.mt.md) | [Polski](USER-MANUAL.pl.md) | [Português](USER-MANUAL.pt.md) | [Română](USER-MANUAL.ro.md) | [Slovenčina](USER-MANUAL.sk.md) | [Slovenščina](USER-MANUAL.sl.md) | [Español](USER-MANUAL.es.md) | [Svenska](USER-MANUAL.sv.md)
 
+**Studio 1.3.0** — Изберете един от шестте вградени стила или импортирайте файл .cube. Задайте интензитет от 0–100 % за виртуалната камера и NDI.
+
+Изберете стил, изключете сравнението и натиснете „Apply to virtual camera and NDI“. За редактиране натиснете „Disable output and edit“. Стилът остава активен на изхода до рестартиране на услугата. Помощните инструменти за наблюдение се виждат само в предварителния преглед.
+
 Това ръководство обхваща **целия път от инсталацията до работещо изображение**: сдвояване на камерата,
 свързване към нейния Wi-Fi, подаване на изображението към OBS/Teams, движение на главата, втора камера,
 автоматична актуализация, отстраняване на проблеми и деинсталиране. Отнася се за LunaBridge **1.1.5** и по-нови версии.

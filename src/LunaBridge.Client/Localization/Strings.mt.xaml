@@ -61,6 +61,15 @@
     <sys:String x:Key="Lb_Track">Deep Tracking:</sys:String>
     <sys:String x:Key="Grp_Preview">Preview dirett fl-app</sys:String>
     <sys:String x:Key="Chk_Preview">Uri l-preview</sys:String>
+    <sys:String x:Key="Monitor_Histogram">Istogramma</sys:String>
+    <sys:String x:Key="Monitor_Peaking">Enfasi tal-fokus</sys:String>
+    <sys:String x:Key="Monitor_Thirds">Terzi</sys:String>
+    <sys:String x:Key="Studio_Connections">Konnessjoni</sys:String>
+    <sys:String x:Key="Studio_Color">Kulur</sys:String>
+    <sys:String x:Key="Studio_Monitor">Monitor</sys:String>
+    <sys:String x:Key="Studio_Scene">Xena</sys:String>
+    <sys:String x:Key="Studio_Replace">Tissostitwixxi x-xena ssejvjata?</sys:String>
+    <sys:String x:Key="Monitor_Zebra">Zebra ≥95 IRE</sys:String>
     <sys:String x:Key="Txt_PreviewNote">Il-preview jaqra l-istess memorja tal-immaġni li tuża l-kamera virtwali — l-ebda talba oħra tal-vidjow lill-kamera. Ir-rettangolu segwit jinġibed fuq.</sys:String>
     <sys:String x:Key="Val_RecordIdle">lesta</sys:String>
     <sys:String x:Key="Val_RecordUnknown">mhux magħruf</sys:String>

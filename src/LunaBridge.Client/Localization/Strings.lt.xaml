@@ -61,6 +61,15 @@
     <sys:String x:Key="Lb_Track">Deep Tracking:</sys:String>
     <sys:String x:Key="Grp_Preview">Tiesioginė peržiūra programėlėje</sys:String>
     <sys:String x:Key="Chk_Preview">Rodyti peržiūrą</sys:String>
+    <sys:String x:Key="Monitor_Histogram">Histograma</sys:String>
+    <sys:String x:Key="Monitor_Peaking">Ryškumo kontūrai</sys:String>
+    <sys:String x:Key="Monitor_Thirds">Trečdaliai</sys:String>
+    <sys:String x:Key="Studio_Connections">Ryšys</sys:String>
+    <sys:String x:Key="Studio_Color">Spalva</sys:String>
+    <sys:String x:Key="Studio_Monitor">Monitorius</sys:String>
+    <sys:String x:Key="Studio_Scene">Scena</sys:String>
+    <sys:String x:Key="Studio_Replace">Pakeisti išsaugotą sceną?</sys:String>
+    <sys:String x:Key="Monitor_Zebra">Zebra ≥95 IRE</sys:String>
     <sys:String x:Key="Txt_PreviewNote">Peržiūra skaito tą patį vaizdo atmintį, kurią naudoja virtuali kamera — jokio antro vaizdo užklausimo kamerai. Sekamas stačiakampis nubrėžiamas viršuje.</sys:String>
     <sys:String x:Key="Val_RecordIdle">parengta</sys:String>
     <sys:String x:Key="Val_RecordUnknown">nežinoma</sys:String>

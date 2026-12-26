@@ -61,6 +61,15 @@
     <sys:String x:Key="Lb_Track">Deep Tracking:</sys:String>
     <sys:String x:Key="Grp_Preview">Tiešraides priekšskatījums lietotnē</sys:String>
     <sys:String x:Key="Chk_Preview">Rādīt priekšskatījumu</sys:String>
+    <sys:String x:Key="Monitor_Histogram">Histogramma</sys:String>
+    <sys:String x:Key="Monitor_Peaking">Fokusa kontūras</sys:String>
+    <sys:String x:Key="Monitor_Thirds">Trešdaļas</sys:String>
+    <sys:String x:Key="Studio_Connections">Savienojums</sys:String>
+    <sys:String x:Key="Studio_Color">Krāsa</sys:String>
+    <sys:String x:Key="Studio_Monitor">Monitors</sys:String>
+    <sys:String x:Key="Studio_Scene">Aina</sys:String>
+    <sys:String x:Key="Studio_Replace">Aizstāt saglabāto ainu?</sys:String>
+    <sys:String x:Key="Monitor_Zebra">Zebra ≥95 IRE</sys:String>
     <sys:String x:Key="Txt_PreviewNote">Priekšskatījums nolasa to pašu attēla atmiņu, ko izmanto virtuālā kamera — nekāds otrs attēla pieprasījums kamerai. Izsekotais taisnstūris tiek uzzīmēts virsū.</sys:String>
     <sys:String x:Key="Val_RecordIdle">gatavs</sys:String>
     <sys:String x:Key="Val_RecordUnknown">nezināms</sys:String>

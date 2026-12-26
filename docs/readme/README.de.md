@@ -2,6 +2,8 @@
 
 [Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](../../README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [**Deutsch**](README.de.md) | [Ελληνικά](README.el.md) | [Magyar](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [Lietuvių](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
 
+**Studio 1.3.0** — Prüfen Sie Belichtung und Schärfe mit Zebra, Histogramm und Fokus-Peaking. Wählen Sie einen von sechs integrierten Looks oder importieren Sie eine .cube-Datei. Vergleichen Sie die Wirkung bei 0–100 % Stärke mit dem Original, bevor Sie die Farbe für virtuelle Kamera und NDI übernehmen. Die Hilfslinien bleiben in der Vorschau. Standard bleibt 720p ohne Filter.
+
 **Ihre Insta360 Luna Ultra als ganz normale Windows-Kamera — über WLAN, ohne Capture-Karte, ohne
 HDMI, ohne Handy dazwischen.** Bild *und* Steuerung gleichzeitig am PC, in der Software, die Sie
 ohnehin benutzen: Gimbal, Zoom mit Objektivwahl, Belichtung, Weißabgleich, Aufnahme, Deep Tracking,
@@ -152,7 +154,7 @@ beide liegen auch im Release-Archiv und neben dem Client in `help\`.
 Das Release-Archiv selbst bauen:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.2.10
+powershell -ExecutionPolicy Bypass -File packaging\build-release.ps1 -Version 1.3.0
 ```
 
 ## Zwei Kameras, zwei Adapter
@@ -394,7 +396,7 @@ kein Geometrie-Problem, sondern Doppelbetrieb.
 
 ```bash
 dotnet build
-dotnet test          # 575 Tests, inkl. echter HEVC-Roundtrip, mit ffprobe verifiziert
+dotnet test          # Core und Portable, inkl. echtem HEVC-Roundtrip mit ffprobe
 ```
 
 ## Session-Hygiene (warum der Gimbal wach bleibt)

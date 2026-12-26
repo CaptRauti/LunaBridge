@@ -2,6 +2,8 @@
 
 [Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](../../README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Ελληνικά](README.el.md) | [Magyar](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [Lietuvių](README.lt.md) | [**Malti**](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
 
+**Studio 1.3.0** — Agħżel wieħed mis-sitt stili integrati jew importa fajl .cube. Aġġusta l-intensità tal-effett (0–100 %) għall-kamera virtwali u għall-NDI.
+
 **L-Insta360 Luna Ultra tiegħek bħala kamera ordinarja tal-Windows — bil-Wi-Fi, mingħajr capture card, mingħajr HDMI, mingħajr
 telefon fil-loop.** Stampa *u* kontroll fuq il-PC fl-istess ħin, fis-software li diġà tuża:
 gimbal, zoom bl-għażla tal-lenti, espożizzjoni, bilanċ tal-abjad, rekording, deep tracking, preview dirett.

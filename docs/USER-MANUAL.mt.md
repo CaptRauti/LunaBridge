@@ -2,6 +2,10 @@
 
 [Български](USER-MANUAL.bg.md) | [Hrvatski](USER-MANUAL.hr.md) | [Čeština](USER-MANUAL.cs.md) | [Dansk](USER-MANUAL.da.md) | [Nederlands](USER-MANUAL.nl.md) | [English](USER-MANUAL.md) | [Eesti](USER-MANUAL.et.md) | [Suomi](USER-MANUAL.fi.md) | [Français](USER-MANUAL.fr.md) | [Deutsch](BEDIENUNGSANLEITUNG.md) | [Ελληνικά](USER-MANUAL.el.md) | [Magyar](USER-MANUAL.hu.md) | [Gaeilge](USER-MANUAL.ga.md) | [Italiano](USER-MANUAL.it.md) | [Latviešu](USER-MANUAL.lv.md) | [Lietuvių](USER-MANUAL.lt.md) | [**Malti**](USER-MANUAL.mt.md) | [Polski](USER-MANUAL.pl.md) | [Português](USER-MANUAL.pt.md) | [Română](USER-MANUAL.ro.md) | [Slovenčina](USER-MANUAL.sk.md) | [Slovenščina](USER-MANUAL.sl.md) | [Español](USER-MANUAL.es.md) | [Svenska](USER-MANUAL.sv.md)
 
+**Studio 1.3.0** — Agħżel wieħed mis-sitt stili integrati jew importa fajl .cube. Aġġusta l-intensità tal-effett (0–100 %) għall-kamera virtwali u għall-NDI.
+
+Agħżel stil, itfi t-tqabbil u kklikkja “Apply to virtual camera and NDI”. Biex teditja l-istil, ikklikkja “Disable output and edit”. Jekk ma titfihx qabel, l-istil jibqa’ attiv fuq il-ħruġ sakemm jerġa’ jinbeda s-servizz. L-għodod ta’ monitoraġġ jidhru biss fil-previżjoni.
+
 Dan il-manwal ikopri **it-triq kollha mill-installazzjoni sa stampa li qed timxi**: it-tqabbid tal-kamera,
 il-konnessjoni mal-Wi-Fi tagħha, it-tħaddim tal-istampa f'OBS/Teams, il-moviment tar-ras, tieni kamera,
 l-aġġornament awtomatiku, is-soluzzjoni tal-problemi u d-disinstallazzjoni. Japplika għal LunaBridge **1.1.5** u verżjonijiet aktar ġodda.

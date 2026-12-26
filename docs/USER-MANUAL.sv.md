@@ -2,6 +2,10 @@
 
 [Български](USER-MANUAL.bg.md) | [Hrvatski](USER-MANUAL.hr.md) | [Čeština](USER-MANUAL.cs.md) | [Dansk](USER-MANUAL.da.md) | [Nederlands](USER-MANUAL.nl.md) | [English](USER-MANUAL.md) | [Eesti](USER-MANUAL.et.md) | [Suomi](USER-MANUAL.fi.md) | [Français](USER-MANUAL.fr.md) | [Deutsch](BEDIENUNGSANLEITUNG.md) | [Ελληνικά](USER-MANUAL.el.md) | [Magyar](USER-MANUAL.hu.md) | [Gaeilge](USER-MANUAL.ga.md) | [Italiano](USER-MANUAL.it.md) | [Latviešu](USER-MANUAL.lv.md) | [Lietuvių](USER-MANUAL.lt.md) | [Malti](USER-MANUAL.mt.md) | [Polski](USER-MANUAL.pl.md) | [Português](USER-MANUAL.pt.md) | [Română](USER-MANUAL.ro.md) | [Slovenčina](USER-MANUAL.sk.md) | [Slovenščina](USER-MANUAL.sl.md) | [Español](USER-MANUAL.es.md) | [**Svenska**](USER-MANUAL.sv.md)
 
+**Studio 1.3.0** — Välj en av sex inbyggda bildstilar eller importera en .cube-fil. Ställ in styrkan (0–100 %) och använd bildstilen för den virtuella kameran och NDI-utgången.
+
+Välj en bildstil, stäng av jämförelsen och klicka på ”Apply to virtual camera and NDI”. Klicka på ”Disable output and edit” för att redigera bildstilen. Bildstilen förblir aktiv på utgångarna tills tjänsten startas om. Hjälpmedlen för bildkontroll visas bara i förhandsvisningen.
+
 Denna handbok täcker **hela vägen från installation till en körande bild**: att parkoppla kameran,
 ansluta till dess Wi-Fi, mata in bilden i OBS/Teams, röra huvudet, en andra kamera,
 automatisk uppdatering, felsökning och avinstallation. Den gäller LunaBridge **1.1.5** och nyare.

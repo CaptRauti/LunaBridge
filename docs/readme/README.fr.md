@@ -2,6 +2,8 @@
 
 [Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](../../README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [**Français**](README.fr.md) | [Deutsch](README.de.md) | [Ελληνικά](README.el.md) | [Magyar](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [Lietuvių](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
 
+**Studio 1.3.0** — Choisissez parmi six styles intégrés ou importez un fichier .cube. Réglez l’intensité (0–100 %) pour la caméra virtuelle et la sortie NDI.
+
 **Votre Insta360 Luna Ultra comme une caméra Windows ordinaire — en Wi-Fi, sans carte de capture, sans HDMI, sans
 téléphone dans la boucle.** Image *et* commande en même temps sur le PC, dans le logiciel que vous utilisez
 déjà : tête motorisée, zoom avec choix de l'objectif, exposition, balance des blancs, enregistrement, Deep Tracking,

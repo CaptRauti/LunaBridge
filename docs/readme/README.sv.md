@@ -2,6 +2,8 @@
 
 [Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](../../README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Ελληνικά](README.el.md) | [Magyar](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [Lietuvių](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [**Svenska**](README.sv.md)
 
+**Studio 1.3.0** — Välj en av sex inbyggda bildstilar eller importera en .cube-fil. Ställ in styrkan (0–100 %) och använd bildstilen för den virtuella kameran och NDI-utgången.
+
 **Din Insta360 Luna Ultra som en vanlig Windows-kamera — över Wi-Fi, inget capture-kort, ingen
 HDMI, ingen telefon i kedjan.** Bild *och* kontroll på datorn samtidigt, i programvaran du redan
 använder: gimbal, zoom med objektivval, exponering, vitbalans, inspelning, Deep Tracking,

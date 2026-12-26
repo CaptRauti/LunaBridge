@@ -2,6 +2,10 @@
 
 [Български](USER-MANUAL.bg.md) | [Hrvatski](USER-MANUAL.hr.md) | [Čeština](USER-MANUAL.cs.md) | [Dansk](USER-MANUAL.da.md) | [Nederlands](USER-MANUAL.nl.md) | [English](USER-MANUAL.md) | [Eesti](USER-MANUAL.et.md) | [Suomi](USER-MANUAL.fi.md) | [Français](USER-MANUAL.fr.md) | [Deutsch](BEDIENUNGSANLEITUNG.md) | [Ελληνικά](USER-MANUAL.el.md) | [Magyar](USER-MANUAL.hu.md) | [Gaeilge](USER-MANUAL.ga.md) | [Italiano](USER-MANUAL.it.md) | [Latviešu](USER-MANUAL.lv.md) | [Lietuvių](USER-MANUAL.lt.md) | [Malti](USER-MANUAL.mt.md) | [Polski](USER-MANUAL.pl.md) | [Português](USER-MANUAL.pt.md) | [**Română**](USER-MANUAL.ro.md) | [Slovenčina](USER-MANUAL.sk.md) | [Slovenščina](USER-MANUAL.sl.md) | [Español](USER-MANUAL.es.md) | [Svenska](USER-MANUAL.sv.md)
 
+**Studio 1.3.0** — Alege unul dintre cele șase stiluri integrate sau importă un fișier .cube. Reglează intensitatea (0–100 %) și aplică stilul camerei virtuale și ieșirii NDI.
+
+Alege un stil, dezactivează comparația și apasă pe „Apply to virtual camera and NDI”. Pentru a edita stilul, apasă pe „Disable output and edit”. Stilul rămâne activ la ieșire până la repornirea serviciului. Instrumentele de monitorizare apar doar în previzualizare.
+
 Acest manual acoperă **întregul parcurs de la instalare până la o imagine funcțională**: împerecherea camerei,
 conectarea la Wi-Fi-ul acesteia, alimentarea imaginii către OBS/Teams, mișcarea capului, o a doua cameră,
 actualizarea automată, depanarea și dezinstalarea. Se aplică pentru LunaBridge **1.1.5** și versiunile mai noi.

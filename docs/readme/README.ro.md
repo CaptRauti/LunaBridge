@@ -2,6 +2,8 @@
 
 [Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](../../README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Ελληνικά](README.el.md) | [Magyar](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [Lietuvių](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [**Română**](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
 
+**Studio 1.3.0** — Alege unul dintre cele șase stiluri integrate sau importă un fișier .cube. Reglează intensitatea (0–100 %) și aplică stilul camerei virtuale și ieșirii NDI.
+
 **Insta360 Luna Ultra a ta ca o cameră Windows obișnuită — prin Wi-Fi, fără placă de captură, fără HDMI, fără
 telefon în buclă.** Imagine *și* control pe PC în același timp, în software-ul pe care îl folosești deja:
 gimbal, zoom cu alegerea obiectivului, expunere, balans de alb, înregistrare, urmărire profundă, previzualizare live.

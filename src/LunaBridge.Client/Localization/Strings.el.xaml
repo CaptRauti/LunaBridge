@@ -61,6 +61,15 @@
     <sys:String x:Key="Lb_Track">Deep Tracking:</sys:String>
     <sys:String x:Key="Grp_Preview">Ζωντανή προεπισκόπηση στην εφαρμογή</sys:String>
     <sys:String x:Key="Chk_Preview">Εμφάνιση προεπισκόπησης</sys:String>
+    <sys:String x:Key="Monitor_Histogram">Ιστόγραμμα</sys:String>
+    <sys:String x:Key="Monitor_Peaking">Επισήμανση εστίασης</sys:String>
+    <sys:String x:Key="Monitor_Thirds">Τρίτα</sys:String>
+    <sys:String x:Key="Studio_Connections">Σύνδεση</sys:String>
+    <sys:String x:Key="Studio_Color">Χρώμα</sys:String>
+    <sys:String x:Key="Studio_Monitor">Οθόνη</sys:String>
+    <sys:String x:Key="Studio_Scene">Σκηνή</sys:String>
+    <sys:String x:Key="Studio_Replace">Αντικατάσταση αποθηκευμένης σκηνής;</sys:String>
+    <sys:String x:Key="Monitor_Zebra">Zebra ≥95 IRE</sys:String>
     <sys:String x:Key="Txt_PreviewNote">Η προεπισκόπηση διαβάζει την ίδια μνήμη εικόνας που χρησιμοποιεί η εικονική κάμερα — κανένα δεύτερο αίτημα βίντεο στην κάμερα. Το πλαίσιο παρακολούθησης σχεδιάζεται από πάνω.</sys:String>
     <sys:String x:Key="Val_RecordIdle">έτοιμο</sys:String>
     <sys:String x:Key="Val_RecordUnknown">άγνωστο</sys:String>

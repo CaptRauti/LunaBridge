@@ -2,6 +2,10 @@
 
 [Български](USER-MANUAL.bg.md) | [Hrvatski](USER-MANUAL.hr.md) | [Čeština](USER-MANUAL.cs.md) | [**Dansk**](USER-MANUAL.da.md) | [Nederlands](USER-MANUAL.nl.md) | [English](USER-MANUAL.md) | [Eesti](USER-MANUAL.et.md) | [Suomi](USER-MANUAL.fi.md) | [Français](USER-MANUAL.fr.md) | [Deutsch](BEDIENUNGSANLEITUNG.md) | [Ελληνικά](USER-MANUAL.el.md) | [Magyar](USER-MANUAL.hu.md) | [Gaeilge](USER-MANUAL.ga.md) | [Italiano](USER-MANUAL.it.md) | [Latviešu](USER-MANUAL.lv.md) | [Lietuvių](USER-MANUAL.lt.md) | [Malti](USER-MANUAL.mt.md) | [Polski](USER-MANUAL.pl.md) | [Português](USER-MANUAL.pt.md) | [Română](USER-MANUAL.ro.md) | [Slovenčina](USER-MANUAL.sk.md) | [Slovenščina](USER-MANUAL.sl.md) | [Español](USER-MANUAL.es.md) | [Svenska](USER-MANUAL.sv.md)
 
+**Studio 1.3.0** — Vælg mellem seks indbyggede looks, eller importér en .cube-fil. Justér styrken (0–100 %) for det virtuelle kamera og NDI.
+
+Vælg et look, slå sammenligning fra, og klik på »Apply to virtual camera and NDI«. Klik på »Disable output and edit« for at redigere. Det valgte look forbliver aktivt på udgangen, indtil tjenesten genstartes. Hjælpeværktøjerne til billedkontrol vises kun i forhåndsvisningen.
+
 Denne vejledning dækker **hele vejen fra installation til et kørende billede**: parring af kameraet,
 tilslutning til dets Wi-Fi, føring af billedet ind i OBS/Teams, flytning af hovedet, et andet kamera,
 automatisk opdatering, fejlfinding og afinstallation. Den gælder for LunaBridge **1.1.5** og nyere.

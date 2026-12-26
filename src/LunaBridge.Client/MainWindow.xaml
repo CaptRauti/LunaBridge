@@ -129,8 +129,17 @@
                             <RowDefinition Height="*"/>
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
-                        <CheckBox x:Name="PreviewChk" Grid.Row="0" Content="{DynamicResource Chk_Preview}"
-                                  Checked="PreviewChk_Changed" Unchecked="PreviewChk_Changed"/>
+                        <WrapPanel Grid.Row="0">
+                            <CheckBox x:Name="PreviewChk" Content="{DynamicResource Chk_Preview}"
+                                      Checked="PreviewChk_Changed" Unchecked="PreviewChk_Changed"/>
+                            <WrapPanel IsEnabled="{Binding IsChecked, ElementName=PreviewChk}" Margin="8,0,0,0">
+                                <CheckBox x:Name="MonitorHistogram" Content="{DynamicResource Monitor_Histogram}" Margin="4,0" Click="MonitorChanged"/>
+                                <CheckBox x:Name="MonitorZebra" Content="{DynamicResource Monitor_Zebra}" Margin="4,0" Click="MonitorChanged"/>
+                                <CheckBox x:Name="MonitorPeaking" Content="{DynamicResource Monitor_Peaking}" Margin="4,0" Click="MonitorChanged"/>
+                                <CheckBox x:Name="MonitorThirds" Content="{DynamicResource Monitor_Thirds}" Margin="4,0" Click="MonitorChanged"/>
+                                <CheckBox x:Name="MonitorPortrait" Content="9:16" Margin="4,0" Click="MonitorChanged"/>
+                            </WrapPanel>
+                        </WrapPanel>
                         <!-- Bild und Rechteck-Overlay teilen sich eine Zelle: die Canvas liegt deckungsgleich
                              ueber dem Image, damit das Tracking-Rechteck auf dem Bild sitzt und nicht
                              daneben, wenn das Fenster die Proportionen aendert. Die Zelle waechst mit dem
@@ -167,9 +176,22 @@
                                 </Border>
                             </StackPanel>
                         </Grid>
-                        <TextBlock Grid.Row="2" TextWrapping="Wrap" Margin="0,4,0,0"
-                                   Foreground="{DynamicResource Brush_TextFaint}"
-                                   Text="{DynamicResource Txt_PreviewNote}"/>
+                        <StackPanel Grid.Row="2" Margin="0,6,0,0">
+                            <WrapPanel>
+                                <Button x:Name="ConnectionsButton" Click="OpenConnections" Content="{DynamicResource Studio_Connections}" Margin="0,2,6,2"/>
+                                <Button x:Name="ColorButton" Click="OpenStudioColor" Content="{DynamicResource Studio_Color}" Margin="0,2,6,2"/>
+                                <Button x:Name="MonitorButton" Click="OpenStudioMonitor" Content="{DynamicResource Studio_Monitor}" Margin="0,2,6,2"/>
+                            </WrapPanel>
+                            <WrapPanel x:Name="SceneStrip" Margin="0,4,0,0">
+                                <TextBlock x:Name="SceneLabel" Text="{DynamicResource Studio_Scene}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                <ComboBox x:Name="SceneSlot" AutomationProperties.LabeledBy="{Binding ElementName=SceneLabel}" MinWidth="58" Margin="0,2,6,2" VerticalAlignment="Center"/>
+                                <Button x:Name="SceneRecall" Click="SceneCommand" Content="{DynamicResource Menu_PresetRecall}" Margin="0,2,6,2"/>
+                                <Button x:Name="SceneSave" Click="SceneCommand" Content="{DynamicResource Set_Save}" Margin="0,2,6,2"/>
+                                <TextBlock x:Name="SceneFeedback" VerticalAlignment="Center" FontWeight="Bold"/>
+                            </WrapPanel>
+                            <TextBlock TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{DynamicResource Brush_TextFaint}"
+                                       Text="{DynamicResource Txt_PreviewNote}"/>
+                        </StackPanel>
                     </Grid>
                 </GroupBox>
 

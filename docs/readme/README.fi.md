@@ -2,6 +2,8 @@
 
 [Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](../../README.md) | [Eesti](README.et.md) | [**Suomi**](README.fi.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Ελληνικά](README.el.md) | [Magyar](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [Lietuvių](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
 
+**Studio 1.3.0** — Valitse jokin kuudesta valmiista kuvatyylistä tai tuo .cube-tiedosto. Säädä tyylin voimakkuutta (0–100 %) virtuaalikameran ja NDI:n lähtökuvassa.
+
 **Insta360 Luna Ultra tavallisena Windows-kamerana — Wi-Fi:n yli, ilman kaappauskorttia, ilman
 HDMI:tä, ilman puhelinta ketjussa.** Kuva *ja* hallinta tietokoneella samaan aikaan, ohjelmistoissa
 joita jo käytät: gimbaali, zoom objektiivin valinnalla, valotus, valkotasapaino, tallennus, Deep

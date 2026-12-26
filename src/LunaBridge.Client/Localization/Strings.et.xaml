@@ -61,6 +61,15 @@
     <sys:String x:Key="Lb_Track">Deep Tracking:</sys:String>
     <sys:String x:Key="Grp_Preview">Otsevaade rakenduses</sys:String>
     <sys:String x:Key="Chk_Preview">Näita eelvaadet</sys:String>
+    <sys:String x:Key="Monitor_Histogram">Histogramm</sys:String>
+    <sys:String x:Key="Monitor_Peaking">Teravuskontuurid</sys:String>
+    <sys:String x:Key="Monitor_Thirds">Kolmandikud</sys:String>
+    <sys:String x:Key="Studio_Connections">Ühendus</sys:String>
+    <sys:String x:Key="Studio_Color">Värv</sys:String>
+    <sys:String x:Key="Studio_Monitor">Monitor</sys:String>
+    <sys:String x:Key="Studio_Scene">Stseen</sys:String>
+    <sys:String x:Key="Studio_Replace">Kas kirjutada salvestatud stseen üle?</sys:String>
+    <sys:String x:Key="Monitor_Zebra">Zebra ≥95 IRE</sys:String>
     <sys:String x:Key="Txt_PreviewNote">Eelvaade loeb sama pildimälu, mida kasutab virtuaalne kaamera — teist pildipäringut kaamerale ei tehta. Jälgitud ristkülik joonistatakse selle peale.</sys:String>
     <sys:String x:Key="Val_RecordIdle">valmis</sys:String>
     <sys:String x:Key="Val_RecordUnknown">teadmata</sys:String>

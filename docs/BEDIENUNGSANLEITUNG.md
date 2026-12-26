@@ -2,6 +2,10 @@
 
 [Български](USER-MANUAL.bg.md) | [Hrvatski](USER-MANUAL.hr.md) | [Čeština](USER-MANUAL.cs.md) | [Dansk](USER-MANUAL.da.md) | [Nederlands](USER-MANUAL.nl.md) | [English](USER-MANUAL.md) | [Eesti](USER-MANUAL.et.md) | [Suomi](USER-MANUAL.fi.md) | [Français](USER-MANUAL.fr.md) | [**Deutsch**](BEDIENUNGSANLEITUNG.md) | [Ελληνικά](USER-MANUAL.el.md) | [Magyar](USER-MANUAL.hu.md) | [Gaeilge](USER-MANUAL.ga.md) | [Italiano](USER-MANUAL.it.md) | [Latviešu](USER-MANUAL.lv.md) | [Lietuvių](USER-MANUAL.lt.md) | [Malti](USER-MANUAL.mt.md) | [Polski](USER-MANUAL.pl.md) | [Português](USER-MANUAL.pt.md) | [Română](USER-MANUAL.ro.md) | [Slovenčina](USER-MANUAL.sk.md) | [Slovenščina](USER-MANUAL.sl.md) | [Español](USER-MANUAL.es.md) | [Svenska](USER-MANUAL.sv.md)
 
+**Studio 1.3.0 — einen Look vor der Übertragung testen.** Wählen Sie die Kamera und öffnen Sie die Studiofarben. Wählen Sie Studio Natural, Warm Portrait, Product Pop, Teal Amber, Soft Light oder Noir oder laden Sie eine .cube-Datei. Beginnen Sie mit 50 % LUT-Stärke und vergleichen Sie mit dem Original. Bei 0 % entfällt nur die LUT. Helligkeit, Kontrast und Sättigung wirken weiterhin.
+
+Schalten Sie den Originalvergleich aus und wählen Sie „Auf virtuelle Kamera und NDI anwenden“. Bleibt die Schaltfläche grau, wählen Sie eine sichtbare Änderung und prüfen Sie die Verbindung zum aktualisierten Dienst. „Ausgabe ausschalten und bearbeiten“ stellt das Original für beide Ausgänge wieder her. Beim Schließen speichert die App die Vorschau pro Kamera. Nach einem Dienstneustart ist die Farbkorrektur der Ausgabe aus. Histogramm, Zebra, Drittelraster, Fokus-Peaking und Fokuslupe erscheinen nur in der Vorschau.
+
 Diese Anleitung beschreibt den **kompletten Weg von der Installation bis zum laufenden Bild**:
 Kamera koppeln, WLAN verbinden, Bild an OBS/Teams geben, Kopf steuern, zweite Kamera,
 Auto-Update, Fehlersuche und Deinstallation. Sie gilt für LunaBridge **1.1.5** und neuer.

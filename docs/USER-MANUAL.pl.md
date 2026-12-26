@@ -2,6 +2,10 @@
 
 [Български](USER-MANUAL.bg.md) | [Hrvatski](USER-MANUAL.hr.md) | [Čeština](USER-MANUAL.cs.md) | [Dansk](USER-MANUAL.da.md) | [Nederlands](USER-MANUAL.nl.md) | [English](USER-MANUAL.md) | [Eesti](USER-MANUAL.et.md) | [Suomi](USER-MANUAL.fi.md) | [Français](USER-MANUAL.fr.md) | [Deutsch](BEDIENUNGSANLEITUNG.md) | [Ελληνικά](USER-MANUAL.el.md) | [Magyar](USER-MANUAL.hu.md) | [Gaeilge](USER-MANUAL.ga.md) | [Italiano](USER-MANUAL.it.md) | [Latviešu](USER-MANUAL.lv.md) | [Lietuvių](USER-MANUAL.lt.md) | [Malti](USER-MANUAL.mt.md) | [**Polski**](USER-MANUAL.pl.md) | [Português](USER-MANUAL.pt.md) | [Română](USER-MANUAL.ro.md) | [Slovenčina](USER-MANUAL.sk.md) | [Slovenščina](USER-MANUAL.sl.md) | [Español](USER-MANUAL.es.md) | [Svenska](USER-MANUAL.sv.md)
 
+**Studio 1.3.0** — Wybierz jeden z sześciu wbudowanych stylów lub zaimportuj plik .cube. Ustaw intensywność (0–100 %) i zastosuj styl do obrazu z kamery wirtualnej i sygnału NDI.
+
+Wybierz styl, wyłącz porównanie i kliknij „Apply to virtual camera and NDI”. Aby edytować styl, kliknij „Disable output and edit”. Styl pozostaje aktywny na wyjściach do ponownego uruchomienia usługi. Narzędzia do monitorowania obrazu są widoczne tylko w podglądzie.
+
 Niniejsza instrukcja obejmuje **całą drogę od instalacji do działającego obrazu**: parowanie kamery,
 przyłączanie jej sieci Wi-Fi, wprowadzanie obrazu do OBS/Teams, ruch głowicy, drugą kamerę,
 automatyczną aktualizację, rozwiązywanie problemów i odinstalowanie. Dotyczy LunaBridge **1.1.5** i nowszych.

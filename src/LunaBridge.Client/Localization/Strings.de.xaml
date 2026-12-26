@@ -62,6 +62,15 @@
     <sys:String x:Key="Lb_Track">Deep Tracking:</sys:String>
     <sys:String x:Key="Grp_Preview">Live-Vorschau in der App</sys:String>
     <sys:String x:Key="Chk_Preview">Vorschau zeigen</sys:String>
+    <sys:String x:Key="Monitor_Histogram">Histogramm</sys:String>
+    <sys:String x:Key="Monitor_Peaking">Fokus-Peaking</sys:String>
+    <sys:String x:Key="Monitor_Thirds">Drittelraster</sys:String>
+    <sys:String x:Key="Studio_Connections">Verbindung</sys:String>
+    <sys:String x:Key="Studio_Color">Farbe</sys:String>
+    <sys:String x:Key="Studio_Monitor">Monitor</sys:String>
+    <sys:String x:Key="Studio_Scene">Szene</sys:String>
+    <sys:String x:Key="Studio_Replace">Gespeicherte Szene überschreiben?</sys:String>
+    <sys:String x:Key="Monitor_Zebra">Zebra ≥95 IRE</sys:String>
     <sys:String x:Key="Txt_PreviewNote">Die Vorschau liest denselben Bildspeicher, den die virtuelle Kamera benutzt — kein zweiter Bildabruf an die Kamera. Das verfolgte Rechteck wird darüber gezeichnet.</sys:String>
     <sys:String x:Key="Val_RecordIdle">bereit</sys:String>
     <sys:String x:Key="Val_RecordUnknown">unbekannt</sys:String>

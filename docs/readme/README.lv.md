@@ -2,6 +2,8 @@
 
 [Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](../../README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Ελληνικά](README.el.md) | [Magyar](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [**Latviešu**](README.lv.md) | [Lietuvių](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
 
+**Studio 1.3.0** — Izvēlieties kādu no sešiem iebūvētajiem attēla stiliem vai importējiet .cube failu. Pielāgojiet efekta intensitāti (0–100 %) virtuālās kameras un NDI izvadei.
+
 **Jūsu Insta360 Luna Ultra kā parasta Windows kamera — pa Wi-Fi, bez uztveršanas kartes, bez HDMI, bez
 telefona ķēdē.** Attēls *un* vadība vienlaikus datorā, programmatūrā, ko jau lietojat: gimbals, tālummaiņa
 ar objektīva izvēli, ekspozīcija, baltā balanss, ieraksts, Deep Tracking, tiešraides priekšskatījums.

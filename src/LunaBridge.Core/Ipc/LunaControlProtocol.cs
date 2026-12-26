@@ -176,7 +176,8 @@ public sealed record LunaRequest(
     /// auf die Leitung; mit Protokoll waeren das 50 Zeilen je Sekunde, und das Protokoll ist zum Lesen
     /// da, nicht zum Zuschuetten. Fehler werden trotzdem gemeldet.
     /// </summary>
-    bool? Quiet = null);
+    bool? Quiet = null,
+    Video.ColorProfile? Color = null);
 
 /// <summary>
 /// One response line. Either <c>Ok</c> with a payload (<c>Status</c> and/or an angle) or an error -
@@ -410,7 +411,8 @@ public sealed record LunaStatus(
     LunaReplayState? Replay = null,
     /// <summary>Bildkomposition dieses Dienstes (cmd 244/245 bzw. Meldung 8318), null solange keine
     /// gesetzt oder gemeldet wurde.</summary>
-    LunaCompositionState? Composition = null);
+    LunaCompositionState? Composition = null,
+    bool? StudioColorActive = null);
 
 /// <summary>
 /// Die Bildkomposition einer Kamera in normalisierten Bildkoordinaten <c>0..1</c>: wo im Bild die

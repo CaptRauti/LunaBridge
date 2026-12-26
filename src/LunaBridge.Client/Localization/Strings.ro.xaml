@@ -61,6 +61,15 @@
     <sys:String x:Key="Lb_Track">Deep Tracking:</sys:String>
     <sys:String x:Key="Grp_Preview">Previzualizare live în aplicație</sys:String>
     <sys:String x:Key="Chk_Preview">Afișează previzualizarea</sys:String>
+    <sys:String x:Key="Monitor_Histogram">Histogramă</sys:String>
+    <sys:String x:Key="Monitor_Peaking">Evidențiere focalizare</sys:String>
+    <sys:String x:Key="Monitor_Thirds">Treimi</sys:String>
+    <sys:String x:Key="Studio_Connections">Conexiune</sys:String>
+    <sys:String x:Key="Studio_Color">Culoare</sys:String>
+    <sys:String x:Key="Studio_Monitor">Monitor</sys:String>
+    <sys:String x:Key="Studio_Scene">Scenă</sys:String>
+    <sys:String x:Key="Studio_Replace">Înlocuiți scena salvată?</sys:String>
+    <sys:String x:Key="Monitor_Zebra">Zebra ≥95 IRE</sys:String>
     <sys:String x:Key="Txt_PreviewNote">Previzualizarea citește aceeași memorie de imagine pe care o folosește camera virtuală — nicio a doua cerere de imagine către cameră. Dreptunghiul urmărit este desenat deasupra.</sys:String>
     <sys:String x:Key="Val_RecordIdle">pregătit</sys:String>
     <sys:String x:Key="Val_RecordUnknown">necunoscut</sys:String>

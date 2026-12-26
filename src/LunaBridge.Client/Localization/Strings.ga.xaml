@@ -61,6 +61,15 @@
     <sys:String x:Key="Lb_Track">Rianú domhain:</sys:String>
     <sys:String x:Key="Grp_Preview">Réamhamharc beo san fheidhmchlár</sys:String>
     <sys:String x:Key="Chk_Preview">Taispeáin réamhamharc</sys:String>
+    <sys:String x:Key="Monitor_Histogram">Histeagram</sys:String>
+    <sys:String x:Key="Monitor_Peaking">Aibhsiú fócais</sys:String>
+    <sys:String x:Key="Monitor_Thirds">Triananna</sys:String>
+    <sys:String x:Key="Studio_Connections">Nasc</sys:String>
+    <sys:String x:Key="Studio_Color">Dath</sys:String>
+    <sys:String x:Key="Studio_Monitor">Monatóir</sys:String>
+    <sys:String x:Key="Studio_Scene">Radharc</sys:String>
+    <sys:String x:Key="Studio_Replace">Ionadaigh an radharc sábháilte?</sys:String>
+    <sys:String x:Key="Monitor_Zebra">Zebra ≥95 IRE</sys:String>
     <sys:String x:Key="Txt_PreviewNote">Léann an réamhamharc an chuimhne íomhá chéanna a úsáideann an ceamara fíorúil — níl aon dara iarratas físeáin chuig an gceamara. Tarraingítear an bosca rianta os a chionn.</sys:String>
     <sys:String x:Key="Val_RecordIdle">díomhaoin</sys:String>
     <sys:String x:Key="Val_RecordUnknown">anaithnid</sys:String>

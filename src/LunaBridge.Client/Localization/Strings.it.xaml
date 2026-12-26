@@ -61,6 +61,15 @@
     <sys:String x:Key="Lb_Track">Deep Tracking:</sys:String>
     <sys:String x:Key="Grp_Preview">Anteprima live nell'app</sys:String>
     <sys:String x:Key="Chk_Preview">Mostra anteprima</sys:String>
+    <sys:String x:Key="Monitor_Histogram">Istogramma</sys:String>
+    <sys:String x:Key="Monitor_Peaking">Contorni a fuoco</sys:String>
+    <sys:String x:Key="Monitor_Thirds">Terzi</sys:String>
+    <sys:String x:Key="Studio_Connections">Connessione</sys:String>
+    <sys:String x:Key="Studio_Color">Colore</sys:String>
+    <sys:String x:Key="Studio_Monitor">Monitor</sys:String>
+    <sys:String x:Key="Studio_Scene">Scena</sys:String>
+    <sys:String x:Key="Studio_Replace">Sostituire la scena salvata?</sys:String>
+    <sys:String x:Key="Monitor_Zebra">Zebra ≥95 IRE</sys:String>
     <sys:String x:Key="Txt_PreviewNote">L'anteprima legge la stessa memoria video usata dalla fotocamera virtuale — nessuna seconda richiesta video alla fotocamera. Il rettangolo monitorato viene disegnato sopra.</sys:String>
     <sys:String x:Key="Val_RecordIdle">inattivo</sys:String>
     <sys:String x:Key="Val_RecordUnknown">sconosciuto</sys:String>

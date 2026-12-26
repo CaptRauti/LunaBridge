@@ -2,6 +2,10 @@
 
 [Български](USER-MANUAL.bg.md) | [Hrvatski](USER-MANUAL.hr.md) | [Čeština](USER-MANUAL.cs.md) | [Dansk](USER-MANUAL.da.md) | [Nederlands](USER-MANUAL.nl.md) | [English](USER-MANUAL.md) | [Eesti](USER-MANUAL.et.md) | [Suomi](USER-MANUAL.fi.md) | [Français](USER-MANUAL.fr.md) | [Deutsch](BEDIENUNGSANLEITUNG.md) | [**Ελληνικά**](USER-MANUAL.el.md) | [Magyar](USER-MANUAL.hu.md) | [Gaeilge](USER-MANUAL.ga.md) | [Italiano](USER-MANUAL.it.md) | [Latviešu](USER-MANUAL.lv.md) | [Lietuvių](USER-MANUAL.lt.md) | [Malti](USER-MANUAL.mt.md) | [Polski](USER-MANUAL.pl.md) | [Português](USER-MANUAL.pt.md) | [Română](USER-MANUAL.ro.md) | [Slovenčina](USER-MANUAL.sk.md) | [Slovenščina](USER-MANUAL.sl.md) | [Español](USER-MANUAL.es.md) | [Svenska](USER-MANUAL.sv.md)
 
+**Studio 1.3.0** — Επιλέξτε ένα από τα έξι ενσωματωμένα στυλ ή εισαγάγετε ένα αρχείο .cube. Ρυθμίστε την ένταση (0–100 %) για την εικονική κάμερα και το NDI.
+
+Επιλέξτε στυλ, απενεργοποιήστε τη σύγκριση και πατήστε «Apply to virtual camera and NDI». Για επεξεργασία, πατήστε «Disable output and edit». Το στυλ παραμένει ενεργό στην έξοδο μέχρι την επανεκκίνηση της υπηρεσίας. Τα βοηθήματα ελέγχου της εικόνας εμφανίζονται μόνο στην προεπισκόπηση.
+
 Αυτό το εγχειρίδιο καλύπτει **ολόκληρη τη διαδρομή από την εγκατάσταση έως μια εικόνα σε λειτουργία**: τη σύζευξη της κάμερας,
 τη σύνδεσή της στο Wi-Fi, τη ροή της εικόνας στα OBS/Teams, τη μετακίνηση της κεφαλής, μια δεύτερη κάμερα,
 την αυτόματη ενημέρωση, την αντιμετώπιση προβλημάτων και την απεγκατάσταση. Ισχύει για το LunaBridge **1.1.5** και νεότερο.

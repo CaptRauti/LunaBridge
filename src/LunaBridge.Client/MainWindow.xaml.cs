@@ -287,6 +287,11 @@ public partial class MainWindow : Window
 
         // Preset-Leiste und Steuer-Endpoint, nachdem die Kameraliste steht.
         InitStudio();
+        SceneSlot.ItemsSource = Enumerable.Range(1, LunaBridge.Core.Presets.PtzPresetSet.SlotCount);
+        SceneSlot.SelectedIndex = 0;
+        SceneSlot.SelectionChanged += (_, _) => SceneFeedback.Text = string.Empty;
+        SetupStudioMonitor();
+        StudioColorCameraChanged();
     }
 
     private void UpdateCameraValue()
@@ -492,6 +497,9 @@ public partial class MainWindow : Window
     {
         if (!_ready || CameraBox.SelectedIndex < 0) return;
         _selected = CameraBox.SelectedIndex;
+        SceneFeedback.Text = string.Empty;
+        MonitorCameraChanged();
+        StudioColorCameraChanged();
 
         // Die Regler gelten fuer die gewaehlte Kamera: die zuletzt gesendeten Werte der anderen
         // duerfen nicht als "steht schon so" gelten, sonst faellt die erste Geste aus.
@@ -2991,7 +2999,11 @@ public partial class MainWindow : Window
 
                     last = seq;
 
+                    var original = _lookSampleRequested && _colorCamera?.Status?.StudioColorActive != true
+                        ? LookThumbnail.Capture(nv12, w, h, stride, false) : null;
+                    ApplyStudioColor(nv12, w, h, stride);
                     Nv12.ToBgra32(nv12, w, h, stride, bgra);
+                    DrawStudioMonitor(nv12, w, h, stride, bgra);
 
                     // Der WriteableBitmap gehoert dem UI-Thread. Das await haelt den Loop an, bis er
                     // das Bild uebernommen hat - deshalb genuegt ein Puffer, und die Vorschau kann
@@ -3010,6 +3022,11 @@ public partial class MainWindow : Window
                             PreviewImage.Source = bitmap;
                             TrackBox.Visibility = Visibility.Collapsed;
                             rebuildBitmap = false;
+                        }
+                        if (original != null && _lookSampleRequested && _previewCts == cts)
+                        {
+                            _lookSample = original;
+                            _lookSampleRequested = false;
                         }
                         bitmap.WritePixels(new Int32Rect(0, 0, w, h), bgra, w * 4, 0);
                         PreviewHint.Visibility = Visibility.Collapsed;
@@ -3048,6 +3065,7 @@ public partial class MainWindow : Window
         _previewRing = null;
         _previewRingName = null;
         _previewBitmap = null;
+        _lookSample = null;
         _previewNv12 = null;
         _previewBgra = null;
 

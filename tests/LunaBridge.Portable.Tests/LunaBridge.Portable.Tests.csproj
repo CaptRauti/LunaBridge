@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <Suite>../LunaBridge.Core.Tests</Suite>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />
+    <PackageReference Include="xunit" Version="2.5.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.5.3" />
+    <Using Include="Xunit" />
+    <ProjectReference Include="../../src/LunaBridge.Portable/LunaBridge.Portable.csproj" />
+    <ProjectReference Include="../../src/LunaBridge.Mock/LunaBridge.Mock.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="$(Suite)/TestData.cs" />
+    <None Include="$(Suite)/TestData/preview.hevc;$(Suite)/TestData/get-file-list-real.hex" LinkBase="TestData" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="$(Suite)/MockIntegrationTests.cs" />
+    <Compile Include="$(Suite)/Ucd2ChecksumTests.cs;$(Suite)/Ucd2CodecTests.cs;$(Suite)/ProtoVarintTests.cs" />
+    <Compile Include="$(Suite)/LunaCaptureTests.cs;$(Suite)/LunaFileListTests.cs;$(Suite)/LunaImageSettingsTests.cs" />
+    <Compile Include="$(Suite)/LunaClipDownloadTests.cs;$(Suite)/LunaClipFilesTests.cs;$(Suite)/GimbalAngleTests.cs" />
+    <Compile Include="$(Suite)/ImageTransformTests.cs;$(Suite)/VideoPipelineOptionsTests.cs" />
+    <Compile Include="$(Suite)/ColorCorrectionTests.cs;$(Suite)/Mixer720Tests.cs;$(Suite)/PreviewMonitorTests.cs" />
+    <Compile Include="$(Suite)/StickThrottleTests.cs;$(Suite)/TrackingOffsetTests.cs;$(Suite)/PatrolRunnerTests.cs" />
+    <Compile Include="$(Suite)/PtzPresetTests.cs;$(Suite)/ReplayBufferTests.cs" />
+  </ItemGroup>
+</Project>

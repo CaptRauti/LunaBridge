@@ -61,6 +61,15 @@
     <sys:String x:Key="Lb_Track">Deep Tracking:</sys:String>
     <sys:String x:Key="Grp_Preview">Élő előnézet az alkalmazásban</sys:String>
     <sys:String x:Key="Chk_Preview">Előnézet megjelenítése</sys:String>
+    <sys:String x:Key="Monitor_Histogram">Hisztogram</sys:String>
+    <sys:String x:Key="Monitor_Peaking">Élkiemelés</sys:String>
+    <sys:String x:Key="Monitor_Thirds">Harmadolás</sys:String>
+    <sys:String x:Key="Studio_Connections">Kapcsolat</sys:String>
+    <sys:String x:Key="Studio_Color">Szín</sys:String>
+    <sys:String x:Key="Studio_Monitor">Monitor</sys:String>
+    <sys:String x:Key="Studio_Scene">Jelenet</sys:String>
+    <sys:String x:Key="Studio_Replace">Felülírja a mentett jelenetet?</sys:String>
+    <sys:String x:Key="Monitor_Zebra">Zebra ≥95 IRE</sys:String>
     <sys:String x:Key="Txt_PreviewNote">Az előnézet ugyanazt a képmemóriát olvassa, amelyet a virtuális kamera használ — nincs második képkérés a kamerának. A követett téglalap fölé rajzolódik.</sys:String>
     <sys:String x:Key="Val_RecordIdle">kész</sys:String>
     <sys:String x:Key="Val_RecordUnknown">ismeretlen</sys:String>

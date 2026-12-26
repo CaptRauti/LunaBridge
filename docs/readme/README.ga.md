@@ -2,6 +2,8 @@
 
 [Български](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](../../README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Ελληνικά](README.el.md) | [Magyar](README.hu.md) | [**Gaeilge**](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [Lietuvių](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
 
+**Studio 1.3.0** — Roghnaigh ceann de shé stíl ionsuite nó iompórtáil comhad .cube. Socraigh déine na héifeachta (0–100 %) don cheamara fíorúil agus do NDI.
+
 **Do Insta360 Luna Ultra mar ghnáth-cheamara Windows — thar Wi-Fi, gan cárta gabhála, gan HDMI, gan
 fón sa lúb.** Pictiúr *agus* rialú ar an ríomhaire ag an am céanna, sna bogearraí a úsáideann tú
 cheana: gimbal, zúmáil le rogha lionsa, nochtadh, iarmheáchan bán, taifeadadh, rianú domhain, réamhamharc beo.

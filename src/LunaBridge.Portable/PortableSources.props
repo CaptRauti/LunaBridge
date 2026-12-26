@@ -1,0 +1,16 @@
+<Project>
+  <!-- Relative to LunaBridge.Core. Both projects consume the same explicit allowlist. -->
+  <ItemGroup>
+    <PortableSource Include="Protocol/LunaCapture.cs;Protocol/LunaClipDownload.cs;Protocol/LunaClipFiles.cs;Protocol/LunaFileList.cs" />
+    <PortableSource Include="Protocol/LunaGimbal.cs;Protocol/LunaImageSettings.cs;Protocol/LunaPhotography.cs;Protocol/LunaProtocol.cs" />
+    <PortableSource Include="Protocol/LunaTelemetry.cs;Protocol/LunaTracking.cs;Protocol/ProtoVarint.cs;Protocol/TrackingComposition.cs" />
+    <PortableSource Include="Protocol/Ucd2Checksum.cs;Protocol/Ucd2Codec.cs;Protocol/Ucd2Frame.cs;Protocol/Ucd2StreamParser.cs" />
+    <PortableSource Include="Pairing/LunaBleCodec.cs;Hevc/AnnexB.cs;Imaging/PngWriter.cs" />
+    <PortableSource Include="Video/PreviewMonitor.cs;Video/ColorCorrection.cs;Video/ColorCube.cs;Video/Mixer720.cs" />
+    <PortableSource Include="Video/ImageTransform.cs;Video/Nv12.cs;Video/ParkedFrameDetector.cs;Video/StudioMonitorSettings.cs" />
+    <PortableSource Include="Video/FfmpegHevcDecoder.cs;Video/VideoPipelineOptions.cs" />
+    <PortableSource Include="Patrol/PatrolRunner.cs;Patrol/PatrolSettings.cs;Patrol/StickThrottle.cs;Patrol/TrackingOffset.cs" />
+    <PortableSource Include="Presets/PtzPreset.cs;Presets/CameraScene.cs" />
+    <PortableSource Include="Replay/ReplayBuffer.cs;Replay/ReplayClip.cs;Replay/ReplayClipWriter.cs" />
+  </ItemGroup>
+</Project>

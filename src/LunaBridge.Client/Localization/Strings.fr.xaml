@@ -61,6 +61,15 @@
     <sys:String x:Key="Lb_Track">Deep Tracking :</sys:String>
     <sys:String x:Key="Grp_Preview">Aperçu en direct dans l'application</sys:String>
     <sys:String x:Key="Chk_Preview">Afficher l'aperçu</sys:String>
+    <sys:String x:Key="Monitor_Histogram">Histogramme</sys:String>
+    <sys:String x:Key="Monitor_Peaking">Contours nets</sys:String>
+    <sys:String x:Key="Monitor_Thirds">Tiers</sys:String>
+    <sys:String x:Key="Studio_Connections">Connexion</sys:String>
+    <sys:String x:Key="Studio_Color">Couleur</sys:String>
+    <sys:String x:Key="Studio_Monitor">Moniteur</sys:String>
+    <sys:String x:Key="Studio_Scene">Scène</sys:String>
+    <sys:String x:Key="Studio_Replace">Remplacer la scène enregistrée ?</sys:String>
+    <sys:String x:Key="Monitor_Zebra">Zebra ≥95 IRE</sys:String>
     <sys:String x:Key="Txt_PreviewNote">L'aperçu lit la même mémoire d'image que celle utilisée par la caméra virtuelle — aucune seconde requête vidéo vers la caméra. Le rectangle suivi est dessiné par-dessus.</sys:String>
     <sys:String x:Key="Val_RecordIdle">inactif</sys:String>
     <sys:String x:Key="Val_RecordUnknown">inconnu</sys:String>

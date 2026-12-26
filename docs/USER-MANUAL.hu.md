@@ -2,6 +2,10 @@
 
 [Български](USER-MANUAL.bg.md) | [Hrvatski](USER-MANUAL.hr.md) | [Čeština](USER-MANUAL.cs.md) | [Dansk](USER-MANUAL.da.md) | [Nederlands](USER-MANUAL.nl.md) | [English](USER-MANUAL.md) | [Eesti](USER-MANUAL.et.md) | [Suomi](USER-MANUAL.fi.md) | [Français](USER-MANUAL.fr.md) | [Deutsch](BEDIENUNGSANLEITUNG.md) | [Ελληνικά](USER-MANUAL.el.md) | [**Magyar**](USER-MANUAL.hu.md) | [Gaeilge](USER-MANUAL.ga.md) | [Italiano](USER-MANUAL.it.md) | [Latviešu](USER-MANUAL.lv.md) | [Lietuvių](USER-MANUAL.lt.md) | [Malti](USER-MANUAL.mt.md) | [Polski](USER-MANUAL.pl.md) | [Português](USER-MANUAL.pt.md) | [Română](USER-MANUAL.ro.md) | [Slovenčina](USER-MANUAL.sk.md) | [Slovenščina](USER-MANUAL.sl.md) | [Español](USER-MANUAL.es.md) | [Svenska](USER-MANUAL.sv.md)
 
+**Studio 1.3.0** — Válasszon a hat beépített képi stílus közül, vagy importáljon egy .cube fájlt. Állítsa be a hatás erősségét (0–100 %) a virtuális kamera és az NDI kimenetén.
+
+Válasszon stílust, kapcsolja ki az összehasonlítást, majd kattintson az „Apply to virtual camera and NDI” gombra. A szerkesztéshez kattintson a „Disable output and edit” gombra. Ha nem kapcsolja ki korábban, a stílus a szolgáltatás újraindításáig aktív marad a kimeneten. A képellenőrző segédeszközök csak az előnézetben láthatók.
+
 Ez a kézikönyv a **telepítéstől a futó képig vezető teljes utat** tárgyalja: a kamera párosítása,
 csatlakozás a Wi-Fi-jéhez, a kép betáplálása az OBS-be/Teamsbe, a fej mozgatása, egy második kamera, az
 automatikus frissítés, a hibaelhárítás és az eltávolítás. A LunaBridge **1.1.5** és újabb verzióira érvényes.

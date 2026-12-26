@@ -2,6 +2,10 @@
 
 [Български](USER-MANUAL.bg.md) | [Hrvatski](USER-MANUAL.hr.md) | [Čeština](USER-MANUAL.cs.md) | [Dansk](USER-MANUAL.da.md) | [Nederlands](USER-MANUAL.nl.md) | [English](USER-MANUAL.md) | [Eesti](USER-MANUAL.et.md) | [Suomi](USER-MANUAL.fi.md) | [Français](USER-MANUAL.fr.md) | [Deutsch](BEDIENUNGSANLEITUNG.md) | [Ελληνικά](USER-MANUAL.el.md) | [Magyar](USER-MANUAL.hu.md) | [Gaeilge](USER-MANUAL.ga.md) | [Italiano](USER-MANUAL.it.md) | [Latviešu](USER-MANUAL.lv.md) | [Lietuvių](USER-MANUAL.lt.md) | [Malti](USER-MANUAL.mt.md) | [Polski](USER-MANUAL.pl.md) | [Português](USER-MANUAL.pt.md) | [Română](USER-MANUAL.ro.md) | [Slovenčina](USER-MANUAL.sk.md) | [**Slovenščina**](USER-MANUAL.sl.md) | [Español](USER-MANUAL.es.md) | [Svenska](USER-MANUAL.sv.md)
 
+**Studio 1.3.0** — Izberite enega od šestih vgrajenih slogov ali uvozite datoteko .cube. Nastavite jakost učinka (0–100 %) in uporabite slog za navidezno kamero in izhod NDI.
+
+Izberite slog, izklopite primerjavo in kliknite »Apply to virtual camera and NDI«. Za urejanje sloga kliknite »Disable output and edit«. Slog ostane na izhodih aktiven do ponovnega zagona storitve. Pripomočki za spremljanje slike so vidni le v predogledu.
+
 Ta priročnik zajema **celotno pot od namestitve do delujoče slike**: seznanjanje kamere,
 povezovanje z njenim omrežjem Wi-Fi, posredovanje slike v OBS/Teams, premikanje glave, drugo kamero,
 samodejno posodabljanje, odpravljanje težav in odstranitev. Velja za LunaBridge **1.1.5** in novejše.

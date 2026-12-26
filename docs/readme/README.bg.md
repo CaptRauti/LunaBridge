@@ -2,6 +2,8 @@
 
 [**Български**](README.bg.md) | [Hrvatski](README.hr.md) | [Čeština](README.cs.md) | [Dansk](README.da.md) | [Nederlands](README.nl.md) | [English](../../README.md) | [Eesti](README.et.md) | [Suomi](README.fi.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [Ελληνικά](README.el.md) | [Magyar](README.hu.md) | [Gaeilge](README.ga.md) | [Italiano](README.it.md) | [Latviešu](README.lv.md) | [Lietuvių](README.lt.md) | [Malti](README.mt.md) | [Polski](README.pl.md) | [Português](README.pt.md) | [Română](README.ro.md) | [Slovenčina](README.sk.md) | [Slovenščina](README.sl.md) | [Español](README.es.md) | [Svenska](README.sv.md)
 
+**Studio 1.3.0** — Изберете един от шестте вградени стила или импортирайте файл .cube. Задайте интензитет от 0–100 % за виртуалната камера и NDI.
+
 **Вашата Insta360 Luna Ultra като обикновена Windows камера — по Wi-Fi, без карта за захващане, без HDMI, без
 телефон във веригата.** Картина *и* управление на компютъра едновременно, в софтуера, който вече
 използвате: гимбал, зум с избор на обектив, експозиция, баланс на бялото, запис, Deep Tracking, преглед на живо.

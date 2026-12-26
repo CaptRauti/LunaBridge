@@ -422,6 +422,10 @@ public partial class MainWindow
             case LocalControlAction.Status:
                 return LocalControlReply.Ok(BuildLocalStatus());
 
+            case LocalControlAction.SaveScene:
+            case LocalControlAction.RecallScene:
+                return await ExecuteSceneAsync(request);
+
             case LocalControlAction.RecallPreset:
                 return await RecallPresetAsync(request.Slot)
                     ? LocalControlReply.Ok(new LocalControlDone(Slot: request.Slot))

@@ -2,6 +2,10 @@
 
 [Български](USER-MANUAL.bg.md) | [Hrvatski](USER-MANUAL.hr.md) | [Čeština](USER-MANUAL.cs.md) | [Dansk](USER-MANUAL.da.md) | [Nederlands](USER-MANUAL.nl.md) | [English](USER-MANUAL.md) | [Eesti](USER-MANUAL.et.md) | [**Suomi**](USER-MANUAL.fi.md) | [Français](USER-MANUAL.fr.md) | [Deutsch](BEDIENUNGSANLEITUNG.md) | [Ελληνικά](USER-MANUAL.el.md) | [Magyar](USER-MANUAL.hu.md) | [Gaeilge](USER-MANUAL.ga.md) | [Italiano](USER-MANUAL.it.md) | [Latviešu](USER-MANUAL.lv.md) | [Lietuvių](USER-MANUAL.lt.md) | [Malti](USER-MANUAL.mt.md) | [Polski](USER-MANUAL.pl.md) | [Português](USER-MANUAL.pt.md) | [Română](USER-MANUAL.ro.md) | [Slovenčina](USER-MANUAL.sk.md) | [Slovenščina](USER-MANUAL.sl.md) | [Español](USER-MANUAL.es.md) | [Svenska](USER-MANUAL.sv.md)
 
+**Studio 1.3.0** — Valitse jokin kuudesta valmiista kuvatyylistä tai tuo .cube-tiedosto. Säädä tyylin voimakkuutta (0–100 %) virtuaalikameran ja NDI:n lähtökuvassa.
+
+Valitse kuvatyyli, poista vertailu käytöstä ja napsauta ”Apply to virtual camera and NDI”. Voit muokata tyyliä napsauttamalla ”Disable output and edit”. Tyyli pysyy käytössä lähtökuvassa, kunnes palvelu käynnistetään uudelleen. Kuvan tarkkailun apuvälineet näkyvät vain esikatselussa.
+
 Tämä käyttöohje kattaa **koko polun asennuksesta käynnissä olevaan kuvaan**: kameran liittämisen,
 sen Wi-Fi-verkkoon liittymisen, kuvan viemisen OBS:ään/Teamsiin, pään liikuttamisen, toisen kameran,
 automaattisen päivityksen, vianmäärityksen ja asennuksen poiston. Se koskee LunaBridge-versiota **1.1.5**

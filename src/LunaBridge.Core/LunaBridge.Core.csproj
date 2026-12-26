@@ -6,7 +6,10 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <Import Project="../LunaBridge.Portable/PortableSources.props" />
   <ItemGroup>
+    <Compile Remove="@(PortableSource)" />
+    <ProjectReference Include="../LunaBridge.Portable/LunaBridge.Portable.csproj" />
     <PackageReference Include="System.IO.Pipes.AccessControl" Version="5.0.0" />
   </ItemGroup>
 

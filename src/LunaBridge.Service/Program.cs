@@ -29,6 +29,11 @@ using LunaBridge.Service;
 //                      [--denoise off|hqdn3d]
 // Beispiel 1080p auf NVIDIA:  --width 1920 --height 1080 --upscale cuda --hwdec cuda --sharpen cas
 //
+// Optional nach ffmpeg auf der CPU, je Instanz beim Start, fuer alle Ring-Leser (nicht HEVC-Replay):
+//   --color 0.02,1.05,0.95 --lut "C:\Looks\Studio.cube"   (auch einzeln nutzbar)
+//   Helligkeit -1..1, Kontrast 0..2, Saettigung 0..2; neutral 0,1,1. Danach RGB-LUT
+//   (BT.709, trilinear, LUT_3D_SIZE 2..65, optional DOMAIN_MIN/MAX, keine 1D-Stufe).
+//   Absoluter, fuer das Dienstkonto lesbarer Pfad. Fehler: Startabbruch mit Code 2.
 // Mehr-Kamera: ein Prozess je Kamera, jeder mit eigenem Ring und eigenem Steuerkanal.
 // Die Kamera steckt an GENAU EINEM Adapter; ohne --if-index waere unbestimmt, welche
 // gemeint ist (alle Kameras sind 192.168.42.1).

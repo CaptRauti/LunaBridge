@@ -61,6 +61,15 @@
     <sys:String x:Key="Lb_Track">Deep tracking:</sys:String>
     <sys:String x:Key="Grp_Preview">Live-voorbeeld in de app</sys:String>
     <sys:String x:Key="Chk_Preview">Voorbeeld tonen</sys:String>
+    <sys:String x:Key="Monitor_Histogram">Histogram</sys:String>
+    <sys:String x:Key="Monitor_Peaking">Focus peaking</sys:String>
+    <sys:String x:Key="Monitor_Thirds">Derden</sys:String>
+    <sys:String x:Key="Studio_Connections">Verbinding</sys:String>
+    <sys:String x:Key="Studio_Color">Kleur</sys:String>
+    <sys:String x:Key="Studio_Monitor">Monitor</sys:String>
+    <sys:String x:Key="Studio_Scene">Scène</sys:String>
+    <sys:String x:Key="Studio_Replace">Opgeslagen scène vervangen?</sys:String>
+    <sys:String x:Key="Monitor_Zebra">Zebra ≥95 IRE</sys:String>
     <sys:String x:Key="Txt_PreviewNote">Het voorbeeld leest hetzelfde beeldgeheugen dat de virtuele camera gebruikt — geen tweede beeldopvraag aan de camera. De gevolgde rechthoek wordt eroverheen getekend.</sys:String>
     <sys:String x:Key="Val_RecordIdle">gereed</sys:String>
     <sys:String x:Key="Val_RecordUnknown">onbekend</sys:String>

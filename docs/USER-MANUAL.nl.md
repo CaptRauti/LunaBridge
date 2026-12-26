@@ -2,6 +2,10 @@
 
 [Български](USER-MANUAL.bg.md) | [Hrvatski](USER-MANUAL.hr.md) | [Čeština](USER-MANUAL.cs.md) | [Dansk](USER-MANUAL.da.md) | [**Nederlands**](USER-MANUAL.nl.md) | [English](USER-MANUAL.md) | [Eesti](USER-MANUAL.et.md) | [Suomi](USER-MANUAL.fi.md) | [Français](USER-MANUAL.fr.md) | [Deutsch](BEDIENUNGSANLEITUNG.md) | [Ελληνικά](USER-MANUAL.el.md) | [Magyar](USER-MANUAL.hu.md) | [Gaeilge](USER-MANUAL.ga.md) | [Italiano](USER-MANUAL.it.md) | [Latviešu](USER-MANUAL.lv.md) | [Lietuvių](USER-MANUAL.lt.md) | [Malti](USER-MANUAL.mt.md) | [Polski](USER-MANUAL.pl.md) | [Português](USER-MANUAL.pt.md) | [Română](USER-MANUAL.ro.md) | [Slovenčina](USER-MANUAL.sk.md) | [Slovenščina](USER-MANUAL.sl.md) | [Español](USER-MANUAL.es.md) | [Svenska](USER-MANUAL.sv.md)
 
+**Studio 1.3.0** — Kies uit zes ingebouwde looks of importeer een .cube-bestand. Stel de sterkte in (0–100 %) en pas de look toe op de virtuele camera en NDI.
+
+Kies een look, schakel de vergelijking uit en klik op ‘Apply to virtual camera and NDI’. Klik op ‘Disable output and edit’ om de look te bewerken. De look blijft actief op de uitgangen totdat de service opnieuw wordt gestart. De monitorhulpmiddelen zijn alleen zichtbaar in het voorbeeld.
+
 Deze handleiding behandelt **het hele traject van installatie tot een lopend beeld**: de camera koppelen,
 verbinding maken met zijn Wi-Fi, het beeld naar OBS/Teams brengen, de kop bewegen, een tweede camera,
 automatische updates, probleemoplossing en verwijderen. Ze geldt voor LunaBridge **1.1.5** en nieuwer.
